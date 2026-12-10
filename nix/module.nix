@@ -15,7 +15,7 @@ let
   # arguments.
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd ])
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale ])
       ++ [ config.system.build.nixos-rebuild ];
     text = builtins.readFile ./fleet.sh;
   };

@@ -155,7 +155,15 @@ Steps that are already done are skipped, so `fleet login` is safe to rerun. Repe
 fleet pair
 ```
 
-It prints that context's pairing link. On your Mac or phone, with Tailscale connected: **Orca → Settings → Remote Orca Servers → Add Server**, name it (`fleet personal`) and paste the link. Repeat for `work`. Treat these links like passwords.
+It prints that context's pairing link. In the Orca desktop app, with Tailscale connected: **Orca → Settings → Remote Orca Servers → Add Server**, name it (`fleet personal`) and paste the link. Repeat for `work`. Treat these links like passwords.
+
+Orca Mobile does not take that link. For the phone, run:
+
+```bash
+fleet pair --mobile
+```
+
+It asks the running Orca server for a mobile pairing offer on its Tailscale address and prints a QR code and a link. With Tailscale connected on the phone, scan the code in Orca Mobile (**Pair**) or paste the link. Nothing restarts and paired clients stay connected.
 
 ## Notifications on the phone
 
