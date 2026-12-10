@@ -240,7 +240,12 @@ rebuild() {
   took=$((SECONDS - start))
   if [ "$took" -ge 60 ]; then took="$((took / 60)) min"; else took="${took}s"; fi
   if [ "$status" -ne 0 ]; then
-    echo "fleet: update failed (exit $status after $took)" >&2
+    # Only a failure before the switch leaves the old system running for sure.
+    if [ "$(readlink /run/current-system)" = "$system" ]; then
+      echo "fleet: update failed (exit $status after $took). Still on $old." >&2
+    else
+      echo "fleet: update failed (exit $status after $took)." >&2
+    fi
   elif [ "$rev" != "$old" ]; then
     echo "fleet: updated to $target ($rev), up from $old. Took $took."
   elif [ "$(readlink /run/current-system)" != "$system" ]; then
@@ -256,7 +261,6 @@ rebuild() {
 locked_rev() {
   jq -r '.nodes.fleet.locked.rev // "?" | .[0:7]' /etc/nixos/flake.lock 2>/dev/null || echo "?"
 }
-
 
 login() {
   local name email
