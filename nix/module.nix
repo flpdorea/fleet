@@ -20,11 +20,11 @@ let
     text = builtins.readFile ./fleet.sh;
   };
 
-  # Claude Code hooks that notify the phone and open Lavish boards in
-  # Orca's browser (homes/claude-settings.json).
+  # Claude Code hook that opens Lavish boards in Orca's browser
+  # (homes/claude-settings.json).
   claudeHook = pkgs.writeShellApplication {
     name = "fleet-claude-hook";
-    runtimeInputs = (with pkgs; [ coreutils findutils gnugrep gnused util-linux jq git ]) ++ [ fleetCli agents.orca ];
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused util-linux jq git ]) ++ [ agents.orca ];
     text = builtins.readFile ./claude-hook.sh;
   };
 
