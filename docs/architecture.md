@@ -54,7 +54,6 @@ Per context (`<ctx>` is `personal` or `work`):
 |---|---|---|
 | `fleet-setup-<ctx>` | oneshot, as the user | Installs Orca's `orca-cli` and `orchestration` skills globally for the context's harness, and removes what firstmate left on older installs (its clone, `no-mistakes`, `treehouse`, the `*-axi` tools and their hooks). Reruns when the repo or Orca changes. |
 | `orca-serve-<ctx>` | long-running, as the user | Waits for the Tailscale IP, then runs `orca-ide serve --port <port> --pairing-address <tailscale ip>`. Logs to `/var/log/fleet/orca-<ctx>.log`. Not restarted by rebuilds. |
-| `fleet-pr-ready-<ctx>` | oneshot, as the user, every 5 minutes (timer) | Notifies the phone at each step of the user's open pull requests where the user acts next: a draft whose checks are green (or none) with no conflict ("Draft ready": the agent is done, review it); a review by someone else ("Changes asked", "Comment", "Approved"); and a pull request out of draft that is ready to merge (checks green or none, approved or no review required, every thread resolved, no conflict). A step notifies once per head commit, a review once; an approval that makes the pull request ready to merge in the same run only notifies "Ready to merge". The pull requests of a stack (`gh stack`), which is reviewed and merged as a whole, notify "Draft ready" and "Ready to merge" once for the stack, when all its open pull requests are, and their reviews give their place in the stack; finding stacks takes one REST call per pull request chained to another by its branches. Titles stay short and bodies under 200 characters for a smartwatch. The first run records what is there already without notifying. |
 | `fleet-agent-comments-<ctx>` | oneshot, as the user, every minute (timer) | Starts an agent in a new worktree for each new `/agent` comment of the user's GitHub account on an issue of a repo in the context's Orca, then reacts to the comment and replies with the worktree. See [Daily use](operations.md#starting-an-agent-from-an-issue). The first run records the time without starting anything. |
 | `docker` (user unit) | long-running, in the user's systemd manager | The context's rootless Docker daemon, on `/run/user/<uid>/docker.sock`. Lingering starts it at boot; `orca-serve-<ctx>` points agents at it with `DOCKER_HOST`. |
 
@@ -71,7 +70,7 @@ Machine-wide: `sshd`, `tailscaled`, the firewall, `ntfy-sh` (push notifications 
 | `/etc/fleet/contexts.json` | Context list read by the `fleet` command | The module |
 | `/etc/fleet/ntfy-url`, `/etc/fleet/ntfy-base-url` | Local and tailnet addresses of the ntfy server, read by `fleet notify` and `fleet pair` | The module |
 | `/home/<ctx>/fleet/` | `.context` and `.ready` markers read by `fleet`, and `.ntfy-topic`, the context's secret ntfy topic (mode 600) | `fleet-setup-<ctx>` |
-| `/var/log/fleet/<service>-<ctx>.log` | Each service's log (`orca`, `setup`, `pr-ready`, `agent-comments`), the Orca one with the pairing link; mode 600, owned by the user; all but Orca's rotated weekly | The services; read with `fleet logs` |
+| `/var/log/fleet/<service>-<ctx>.log` | Each service's log (`orca`, `setup`, `agent-comments`), the Orca one with the pairing link; mode 600, owned by the user; all but Orca's rotated weekly | The services; read with `fleet logs` |
 
 ## Version pinning
 

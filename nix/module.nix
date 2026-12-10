@@ -28,14 +28,6 @@ let
     text = builtins.readFile ./claude-hook.sh;
   };
 
-  # Notifies the phone at each step of a pull request where you act next
-  # (fleet-pr-ready-<ctx>).
-  prReady = pkgs.writeShellApplication {
-    name = "fleet-pr-ready";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep jq gh ]) ++ [ fleetCli ];
-    text = builtins.readFile ./pr-ready.sh;
-  };
-
   # Starts an agent for each new /agent comment of yours on an issue
   # (fleet-agent-comments-<ctx>).
   agentComments = pkgs.writeShellApplication {
@@ -65,8 +57,6 @@ let
   ctxUnits = ctx: [
     "orca-serve-${ctx}.service"
     "fleet-setup-${ctx}.service"
-    "fleet-pr-ready-${ctx}.service"
-    "fleet-pr-ready-${ctx}.timer"
     "fleet-agent-comments-${ctx}.service"
     "fleet-agent-comments-${ctx}.timer"
   ];
@@ -107,7 +97,7 @@ in
     };
 
     disabledServices = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "pr-ready" "agent-comments" ]));
+      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "agent-comments" ]));
       default = { };
       example = { work = [ "agent-comments" ]; };
       description = ''
@@ -228,7 +218,7 @@ in
       # `fleet pair` reads it there. copytruncate keeps each file's owner, so
       # its context user can still read it.
       services.logrotate.settings.fleet = {
-        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "pr-ready" "agent-comments" ];
+        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" ];
         frequency = "weekly";
         rotate = 4;
         compress = true;
@@ -264,7 +254,7 @@ in
       systemd.tmpfiles.rules =
         lib.concatLists (lib.mapAttrsToList (ctx: _:
           map (svc: "f /var/log/fleet/${svc}-${ctx}.log 0600 ${ctx} users -")
-            [ "orca" "setup" "pr-ready" "agent-comments" ]) contexts);
+            [ "orca" "setup" "agent-comments" ]) contexts);
 
       systemd.services = forContexts (ctx: c: {
         # Prepares the user: installs Orca's orca-cli and orchestration skills
@@ -358,21 +348,6 @@ in
           };
         };
 
-        # Polls GitHub for the steps of the context's pull requests where you
-        # act next and notifies the phone (nix/pr-ready.sh).
-        "fleet-pr-ready-${ctx}" = {
-          description = "fleet: notify the steps of ${ctx}'s pull requests";
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" "fleet-setup-${ctx}.service" ];
-          serviceConfig = {
-            Type = "oneshot";
-            User = ctx;
-            ExecStart = lib.getExe prReady;
-            StandardOutput = "append:/var/log/fleet/pr-ready-${ctx}.log";
-            StandardError = "append:/var/log/fleet/pr-ready-${ctx}.log";
-          };
-        };
-
         # Polls GitHub for new /agent comments of the user on issues of the
         # repos in the context's Orca, and starts an agent in a new worktree
         # for each (nix/agent-comments.sh). Polling keeps everything on the
@@ -398,15 +373,7 @@ in
       # A polled service turned off in fleet.disabledServices gets no timer.
       systemd.timers = forContexts (ctx: _:
         let on = svc: !lib.elem svc (cfg.disabledServices.${ctx} or [ ]); in
-        lib.optionalAttrs (on "pr-ready") {
-          "fleet-pr-ready-${ctx}" = {
-            wantedBy = [ "timers.target" ];
-            timerConfig = {
-              OnBootSec = "5min";
-              OnUnitActiveSec = "5min";
-            };
-          };
-        } // lib.optionalAttrs (on "agent-comments") {
+        lib.optionalAttrs (on "agent-comments") {
           "fleet-agent-comments-${ctx}" = {
             wantedBy = [ "timers.target" ];
             timerConfig = {

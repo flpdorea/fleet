@@ -14,7 +14,7 @@ fleet services          # the context's services, and when the polled ones run n
 
 ### Managing the services
 
-Each context runs four services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`), `pr-ready` and `agent-comments` (the last two poll GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
+Each context runs three services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`) and `agent-comments` (which polls GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
 
 ```bash
 fleet restart orca            # asks first: it kills the agents running in Orca
@@ -22,7 +22,7 @@ fleet restart setup           # rerun the setup
 fleet stop agent-comments     # pause the polling until the next boot or rebuild
                               # (for good: fleet.disabledServices, see configuration)
 fleet start agent-comments    # resume it
-fleet run pr-ready            # poll once, now
+fleet run agent-comments      # poll once, now
 fleet logs agent-comments -f  # its log, following what it writes next
 ```
 
