@@ -97,7 +97,7 @@ in
     };
 
     disabledServices = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "agent-comments" ]));
+      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "agent-comments" "pr-ready" ]));
       default = { };
       example = { work = [ "agent-comments" ]; };
       description = ''
@@ -114,6 +114,10 @@ in
         assertion = lib.all (ctx: lib.elem ctx cfg.contexts) (builtins.attrNames cfg.disabledServices);
         message = "fleet.disabledServices names a context missing from fleet.contexts.";
       }];
+      # "pr-ready" is still accepted so that machines which turned it off keep
+      # evaluating after the service was removed.
+      warnings = lib.optional (lib.any (lib.elem "pr-ready") (builtins.attrValues cfg.disabledServices))
+        "fleet.disabledServices: pr-ready no longer exists; remove it from /etc/nixos/fleet.nix.";
 
       nix.settings = {
         experimental-features = [ "nix-command" "flakes" ];
