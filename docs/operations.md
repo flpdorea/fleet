@@ -97,7 +97,7 @@ Rebuilds **never restart** the Orca servers, because a restart kills the workers
 fleet restart orca
 ```
 
-Paired clients should reconnect by themselves. If one stays disconnected, pair it again with the link from `fleet pair`.
+Paired clients should reconnect by themselves. If one stays disconnected, pair it again with the link from `fleet pair` (`fleet pair --mobile` for a phone).
 
 ### Rolling back
 

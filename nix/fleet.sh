@@ -10,6 +10,7 @@ Usage: fleet <command>
 As a context user (personal, work):
   login     set up the git identity, GitHub and the agent's login
   pair      print the links that connect the Orca app and the ntfy app to this server
+            [--mobile: the QR code and link for Orca Mobile instead]
   status    show whether setup ran and whether the Orca server is ready
   notify    push a notification to the phone: <title> <message>
             [--url <link>] [--priority min|low|default|high|max]
@@ -316,6 +317,11 @@ login() {
 }
 
 pair() {
+  if [ "${1:-}" = "--mobile" ]; then
+    pair_mobile
+    return
+  fi
+  [ $# -eq 0 ] || { echo "usage: fleet pair [--mobile]" >&2; exit 1; }
   local url
   url=$(grep -oE '[a-z][a-z0-9+.-]*://[^[:space:]"]+' "$LOG" 2>/dev/null \
     | grep -v -E '://(127\.0\.0\.1|localhost)' | tail -1 || true)
@@ -328,6 +334,19 @@ pair() {
     printf 'Notifications: in the ntfy app, subscribe to\n  topic %s on server %s\n  Treat the topic like a password.\n' \
       "$(cat "$FLEET/.ntfy-topic")" "$(cat /etc/fleet/ntfy-base-url)"
   fi
+}
+
+# Orca Mobile does not take the server's access link: it pairs with an offer
+# the running server makes on request, pointed at the Tailscale address the
+# server advertises. Nothing restarts and existing clients stay connected.
+pair_mobile() {
+  local ip
+  ip=$(tailscale ip -4 2>/dev/null | head -1 || true)
+  if [ -z "$ip" ]; then
+    echo "$CTX: no Tailscale IP; as root, run: tailscale up" >&2
+    exit 1
+  fi
+  orca pair --mobile --address "$ip"
 }
 
 status() {
@@ -383,7 +402,7 @@ publish() {
 case "${1:-}" in
   ""|help|-h|--help) usage ;;
   login)   context; login ;;
-  pair)    context; pair ;;
+  pair)    shift; context; pair "$@" ;;
   status)  context; status ;;
   notify)  shift; context; notify "$@" ;;
   rebuild) shift; rebuild "$@" ;;

@@ -44,7 +44,7 @@ The full walkthrough, including what to watch during the first boot, is in [docs
 |---|---|---|
 | `fleet` | anyone | list the commands |
 | `fleet status` | context user | setup and Orca server state |
-| `fleet pair` | context user | link that connects the Orca app to this server |
+| `fleet pair` | context user | link that connects the Orca app to this server; `--mobile` for Orca Mobile |
 | `fleet login` | context user | git identity, GitHub and the agent's login |
 | `fleet services` | context user or root | state of the context's services and when the polled ones run next |
 | `fleet start\|stop\|restart <service>` | context user or root | manage `orca`, `setup`, `pr-ready` or `agent-comments`; root acts on every context unless given `--context <ctx>` |
