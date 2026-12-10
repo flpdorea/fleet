@@ -79,10 +79,13 @@ if [ "$FLEET_PRIMARY" = claude ]; then
   jq -s '
     .[0] as $user | .[1] as $ours
     | ($user * ($ours | del(.hooks)))
-    | .hooks = reduce (($ours.hooks // {}) | to_entries[]) as $e (
+    | .hooks = (reduce (($ours.hooks // {}) | to_entries[]) as $e (
         ($user.hooks // {})
         | map_values(map(select(any(.hooks[]?; (.command // "") | startswith("fleet-claude-hook")) | not)));
-        .[$e.key] = (.[$e.key] // []) + $e.value)' \
+        .[$e.key] = (.[$e.key] // []) + $e.value)
+      # Events left with no hook once ours are dropped (Notification and Stop,
+      # which fleet no longer uses) go too.
+      | with_entries(select(.value != [])))' \
     "$settings" "$FLEET_CLAUDE_SETTINGS" >"$tmp" && cat "$tmp" >"$settings"
   rm -f "$tmp"
 
