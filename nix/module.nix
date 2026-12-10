@@ -61,13 +61,14 @@ let
     "fleet-agent-comments-${ctx}.timer"
   ];
 
-  # The ntfy server that pushes notifications to the phone.
-  ntfyPort = 2586;
-
   # mise shims come first so project and default runtimes win over nodejs_22.
   userPath = ctx: "/home/${ctx}/.local/share/mise/shims:/home/${ctx}/.local/bin:/home/${ctx}/.npm-global/bin:/run/wrappers/bin:/run/current-system/sw/bin";
 in
 {
+  imports = [
+    (lib.mkRemovedOptionModule [ "fleet" "ntfyBaseUrl" ] "fleet no longer runs ntfy: the Orca app notifies the phone.")
+  ];
+
   options.fleet = {
     enable = lib.mkEnableOption "fleet (headless Orca + its orchestration skills)";
 
@@ -87,13 +88,6 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = "File holding a Tailscale auth key (kept outside the Nix store).";
-    };
-
-    ntfyBaseUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://fleet:${toString ntfyPort}";
-      example = "http://fleet.tail1234.ts.net:${toString ntfyPort}";
-      description = "Address the phone uses to reach the ntfy server, through the tailnet.";
     };
 
     disabledServices = lib.mkOption {
@@ -142,19 +136,6 @@ in
         authKeyFile = cfg.tailscaleAuthKeyFile;
         extraUpFlags = [ "--hostname=fleet" ];
       };
-      # Push notifications to the phone: one ntfy topic per context, named
-      # with a secret only that user and the phone know (~/fleet/.ntfy-topic),
-      # which `fleet notify` publishes to. Like Orca's, the port is not in
-      # allowedTCPPorts, so only the tailnet reaches it. No attachments: no
-      # one can fill the disk through it.
-      services.ntfy-sh = {
-        enable = true;
-        settings = {
-          base-url = cfg.ntfyBaseUrl;
-          listen-http = ":${toString ntfyPort}";
-          attachment-cache-dir = "";
-        };
-      };
       networking.firewall = {
         enable = true;
         allowedTCPPorts = [ 22 ];
@@ -200,8 +181,6 @@ in
       environment.etc."mise/config.toml".source = ../homes/mise.toml;
 
       environment.etc."fleet/contexts.json".text = builtins.toJSON contexts;
-      environment.etc."fleet/ntfy-url".text = "http://127.0.0.1:${toString ntfyPort}";
-      environment.etc."fleet/ntfy-base-url".text = cfg.ntfyBaseUrl;
 
       # Lets each context user start, stop and restart its own context's
       # units (ctxUnits) without sudo, through `fleet`. Nothing else.
