@@ -15,18 +15,18 @@ As a context user (personal, work):
   notify    push a notification to the phone: <title> <message>
             [--url <link>] [--priority min|low|default|high|max]
 
-Services (orca, setup, pr-ready, agent-comments) of your context, or as root
+Services (orca, setup, agent-comments) of your context, or as root
 of every context, or of the one given with --context <ctx>:
-  services           list them: state, and for pr-ready and agent-comments
+  services           list them: state, and for agent-comments
                      the last and next runs
-  start <service>    start it; for pr-ready and agent-comments, resume polling
-  stop <service>     stop it; for pr-ready and agent-comments, pause polling
+  start <service>    start it; for agent-comments, resume polling
+  stop <service>     stop it; for agent-comments, pause polling
                      until the next boot or fleet rebuild
                      (fleet.disabledServices in /etc/nixos/fleet.nix turns it
                      off for good)
   restart <service>  restart it; restarting orca kills the agents running in
                      it, so it asks first (--force does not)
-  run <service>      run pr-ready or agent-comments once, now
+  run <service>      run agent-comments once, now
   logs <service>     show the end of its log
                      [-n <lines>] [-f to follow what it writes next]
 
@@ -52,7 +52,7 @@ context() {
 }
 
 # The services a context runs, by the names fleet takes for them.
-SERVICES="orca setup pr-ready agent-comments"
+SERVICES="orca setup agent-comments"
 
 # unit <ctx> <service>: the systemd unit fleet acts on for a service. The
 # polled services act on their timer, so stopping one pauses the polling.
@@ -60,7 +60,7 @@ unit() {
   case "$2" in
     orca)  echo "orca-serve-$1.service" ;;
     setup) echo "fleet-setup-$1.service" ;;
-    pr-ready|agent-comments) echo "fleet-$2-$1.timer" ;;
+    agent-comments) echo "fleet-$2-$1.timer" ;;
     *) echo "fleet: unknown service: $2 (one of: $SERVICES)" >&2; return 1 ;;
   esac
 }
@@ -162,8 +162,8 @@ run() {
   local ctx job
   targets "$@"
   case "$SVC" in
-    pr-ready|agent-comments) ;;
-    *) echo "usage: fleet run pr-ready|agent-comments" >&2; exit 1 ;;
+    agent-comments) ;;
+    *) echo "usage: fleet run agent-comments" >&2; exit 1 ;;
   esac
   local status=0
   for ctx in "${CTXS[@]}"; do
