@@ -344,7 +344,10 @@ in
             # setSocketVariable; this service has no XDG_RUNTIME_DIR.
             export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
             cd "$HOME"
-            exec orca-ide serve --port ${toString c.orcaPort} --pairing-address "$ip"
+            # The absolute path: the PATH above puts ~/.local/bin first, where
+            # an old orca-ide link can be left over and would pin the server
+            # to the Orca it points to, whatever version the rebuild installed.
+            exec ${agents.orca}/bin/orca-ide serve --port ${toString c.orcaPort} --pairing-address "$ip"
           '';
           serviceConfig = {
             User = ctx;
