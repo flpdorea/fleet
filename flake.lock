@@ -66,22 +66,6 @@
         "type": "github"
       }
     },
-    "lavish-axi": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795966141,
-        "narHash": "sha256-vOiGY3eMXWhtCnTBYVBD1Nj1g+29TbDK2E+D7WaVMOk=",
-        "owner": "kunchenguid",
-        "repo": "lavish-axi",
-        "rev": "952b80866d6076773667e1b2ff2abe22eb79fd97",
-        "type": "github"
-      },
-      "original": {
-        "owner": "kunchenguid",
-        "repo": "lavish-axi",
-        "type": "github"
-      }
-    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -100,6 +84,22 @@
       "original": {
         "owner": "numtide",
         "repo": "llm-agents.nix",
+        "type": "github"
+      }
+    },
+    "mattpocock-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796996986,
+        "narHash": "sha256-RPcdUwGU7SzAYaHYAIeFCTlageKF7TOx17rVgL659bE=",
+        "owner": "mattpocock",
+        "repo": "skills",
+        "rev": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattpocock",
+        "repo": "skills",
         "type": "github"
       }
     },
@@ -138,8 +138,8 @@
     "root": {
       "inputs": {
         "anthropic-skills": "anthropic-skills",
-        "lavish-axi": "lavish-axi",
         "llm-agents": "llm-agents",
+        "mattpocock-skills": "mattpocock-skills",
         "nixpkgs": "nixpkgs_2"
       }
     },

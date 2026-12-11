@@ -94,7 +94,7 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 | nixos-infect | Commit hard-coded in `install.sh` |
 | Orca skills | **Not pinned.** `orca skills install` fetches them from the Orca repo. |
 | Anthropic's `skill-creator` | `anthropic-skills` in `flake.lock` |
-| Lavish's `lavish` skill | `lavish-axi` in `flake.lock`. The `lavish-axi` CLI it runs through `npx` is **not pinned**. |
+| Matt Pocock's `grill-me` and `grilling` | `mattpocock-skills` in `flake.lock` |
 
 The machine's own `/etc/nixos/flake.lock` records which commit of this repo it runs. `fleet rebuild` moves it to the latest commit.
 

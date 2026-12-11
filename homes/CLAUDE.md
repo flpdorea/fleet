@@ -11,13 +11,13 @@
 - No emojis anywhere: replies, code, commits, PRs.
 - Caveman style is only for replies to me. Anything other people read is written in normal prose: PR and issue titles, bodies and comments, review replies, commit messages, docs and messages to anyone else.
 
-## HTML artifacts
+## Questions, plans and visuals
 
-- When a plan, comparison, decision, report or explanation would take more than a few dozen lines of markdown, or is clearer visually, make it an HTML artifact and open it with the `lavish` skill so I review and annotate it in the browser. Short answers stay in chat.
-- When I ask for planning, always build the plan in Lavish, however short it is.
-- Run `lavish-axi poll` with the Bash tool's `run_in_background`, so the session stays free and wakes up when my feedback arrives; re-run it if it times out. A hook opens each board's Tailscale URL in a tab of Orca's built-in browser; don't open it yourself. Give me that URL for my phone.
-- In frontend work, when the look or behavior of some UI is still open, prototype it in Lavish with the `ui-prototype` skill before implementing it.
-- Draft GitHub issues in Lavish too: the issue as an artifact first, then file it with `gh issue create` once I approve, as markdown that fills the repository's issue template, with images attached through `gh --attach`.
+- The chat is the default. Ask me things with the `AskUserQuestion` tool, never as loose text that waits for a typed reply: one call per round, a recommended option first, and short previews when they help me compare. This holds for every question, including approvals of a plan or of review replies, and decisions you escalate.
+- Before planning something large or open-ended, use the `grilling` skill (`/grill-me`) to settle the decisions with me first. Ask each of its rounds with `AskUserQuestion`, up to four questions per call, instead of its text format.
+- When a plan, comparison, decision, report or explanation is complex or clearer visually, show it as an HTML page inline in the chat (Orca's `orca-chat-visuals` skill), then ask for the decision with `AskUserQuestion`. Short answers stay plain markdown.
+- In frontend work, when the look or behavior of some UI is still open, prototype it with the `ui-prototype` skill before implementing it. Once the UI runs, I point at what to change with the Design Mode of Orca's browser.
+- Draft GitHub issues in the chat: show the issue first, then file it with `gh issue create` once I approve, as markdown that fills the repository's issue template, with images attached through `gh --attach`.
 
 ## Git
 
