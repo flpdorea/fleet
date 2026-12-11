@@ -23,7 +23,7 @@ A PR is not done when it is opened; it is done when its checks pass and nothing 
 | Merge conflict with the base branch | Merge the base into the branch (`git merge origin/<base>`), resolve, commit, push. Never rebase a pushed branch or force-push. If resolving needs a judgment about someone else's code, escalate. |
 | Actionable review comment (bug, missing case, convention) | Verify it, fix it in a new commit, and reply on the thread saying what changed. |
 | Review comment you disagree with, or that changes scope | Don't silently ignore it or silently comply: escalate with your view. |
-| All checks green, no open comments | Stop and report. |
+| All checks green, no open comments, no conflict, and the change's own reviews done (`auto-review`, `visual-validation` when they apply) | If the PR is a draft, mark it ready for review with `gh pr ready <number>`: a draft means the agent is still on it, ready means it is the user's turn. For a PR in a stack, wait until every PR of the stack is there, then mark them all ready at once with `gh stack submit --open`. Then stop and report. |
 
 Each fix push restarts the loop. Stay on the PR's branch and scope: don't fix unrelated breakage in the same PR.
 
@@ -47,7 +47,8 @@ Either way, state the PR link, the failing check or comment, what you found, wha
 
 ## Don't
 
-- Don't merge the PR or mark a draft ready for review unless the user asked.
+- Don't merge the PR unless the user asked.
+- Don't mark a draft ready while anything is still pending or escalated: an escalated PR stays a draft until the user decides.
 - Don't mark someone else's review thread resolved without having addressed it.
 - Don't bypass checks: no `[skip ci]`, no disabling tests, no `--admin` merges.
 - Don't keep polling once there is nothing left to wait for; reviews that arrive after you finish are the user's to bring back.
