@@ -57,6 +57,7 @@ let
   ctxUnits = ctx: [
     "orca-serve-${ctx}.service"
     "fleet-setup-${ctx}.service"
+    "fleet-keyring-${ctx}.service"
     "fleet-agent-comments-${ctx}.service"
     "fleet-agent-comments-${ctx}.timer"
   ];
@@ -71,20 +72,23 @@ let
   # lingering, so it is up from boot without a login).
   userBus = c: "unix:path=/run/user/${toString c.uid}/bus";
 
-  # Waits until the default keyring answers on the user's bus, unlocked.
-  # fleet-keyring-<ctx> is only active once this returns, so Orca, which
-  # checks for a keyring once when it starts, starts after it.
+  # Waits, for 60 s at most, until the default keyring answers unlocked on
+  # the bus that DBUS_SESSION_BUS_ADDRESS names. It runs after the daemon
+  # starts in fleet-keyring-<ctx>, so that unit is only active once the
+  # keyring is usable, and before orca-serve-<ctx>, which checks for a
+  # keyring once when it starts: Orca must not start without it.
   keyringReady = pkgs.writeShellScript "fleet-keyring-ready" ''
-    for _ in $(seq 100); do
+    end=$((SECONDS + 60))
+    while [ "$SECONDS" -lt "$end" ]; do
       ${pkgs.glib.bin}/bin/gdbus call --session --timeout 1 \
         --dest org.freedesktop.secrets \
         --object-path /org/freedesktop/secrets/aliases/default \
         --method org.freedesktop.DBus.Properties.Get \
         org.freedesktop.Secret.Collection Locked 2>/dev/null \
         | ${pkgs.gnugrep}/bin/grep -q false && exit 0
-      ${pkgs.coreutils}/bin/sleep 0.1
+      ${pkgs.coreutils}/bin/sleep 0.5
     done
-    echo "fleet-keyring: the default keyring is still locked or missing" >&2
+    echo "fleet-keyring: the default keyring is still locked or missing after 60 s; see fleet logs keyring" >&2
     exit 1
   '';
 
@@ -228,7 +232,7 @@ in
       # `fleet pair` reads it there. copytruncate keeps each file's owner, so
       # its context user can still read it.
       services.logrotate.settings.fleet = {
-        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" ];
+        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" "keyring" ];
         frequency = "weekly";
         rotate = 4;
         compress = true;
@@ -253,7 +257,11 @@ in
             key=/var/lib/fleet/keyring/$ctx
             [ -s "$key" ] && continue
             head -c 32 /dev/urandom | base64 > "$key.tmp"
+            # On disk before the rename: a crash must not leave an empty key,
+            # which the next boot would replace, locking the keyring for good.
+            sync "$key.tmp"
             mv "$key.tmp" "$key"
+            sync /var/lib/fleet/keyring
           done
         '';
       };
@@ -286,7 +294,7 @@ in
       systemd.tmpfiles.rules =
         lib.concatLists (lib.mapAttrsToList (ctx: _:
           map (svc: "f /var/log/fleet/${svc}-${ctx}.log 0600 ${ctx} users -")
-            [ "orca" "setup" "agent-comments" ]) contexts);
+            [ "orca" "setup" "agent-comments" "keyring" ]) contexts);
 
       systemd.services = forContexts (ctx: c: {
         # Prepares the user: installs Orca's orca-cli and orchestration skills
@@ -295,10 +303,12 @@ in
         "fleet-setup-${ctx}" = {
           description = "fleet: prepare ${ctx}";
           wantedBy = [ "multi-user.target" ];
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
+          wants = [ "network-online.target" "fleet-keyring-${ctx}.service" ];
+          after = [ "network-online.target" "fleet-keyring-${ctx}.service" ];
           restartTriggers = [ agents.orca self.outPath claudeSkills ];
           environment = {
+            # gh finds its token in the keyring as well as in hosts.yml.
+            DBUS_SESSION_BUS_ADDRESS = userBus c;
             FLEET_CONTEXT = ctx;
             FLEET_PRIMARY = c.primary;
             FLEET_CLAUDE_SETTINGS = "${../homes/claude-settings.json}";
@@ -327,12 +337,25 @@ in
         # login, this runs it on the user's session bus and unlocks the
         # login keyring with the key from fleet-keyring-keys, which it reads
         # on stdin. The first start creates the keyring with that key.
+        #
+        # What this protects: the secrets at rest. login.keyring in the home
+        # is encrypted with a key outside it, so a copy or backup of
+        # /home/<ctx> alone does not reveal them. What it does not: once
+        # unlocked, gnome-keyring hands any secret to any process of the
+        # user that asks on the bus, agents included, and root can read
+        # everything. It gives no isolation from processes running as the
+        # user.
         "fleet-keyring-${ctx}" = {
           description = "fleet: ${ctx}'s keyring";
           wantedBy = [ "multi-user.target" ];
           requires = [ "fleet-keyring-keys.service" ];
           wants = [ "user@${toString c.uid}.service" ];
           after = [ "fleet-keyring-keys.service" "user@${toString c.uid}.service" ];
+          # A keyring that cannot be unlocked (the key and login.keyring out
+          # of step) fails every time: give up after 5 tries in 10 minutes
+          # instead of filling the log. docs/operations.md has the fix.
+          startLimitIntervalSec = 600;
+          startLimitBurst = 5;
           environment = {
             DBUS_SESSION_BUS_ADDRESS = userBus c;
             XDG_RUNTIME_DIR = "/run/user/${toString c.uid}";
@@ -342,10 +365,15 @@ in
             Slice = ctxSlice c;
             ExecStart = "${pkgs.gnome-keyring}/bin/gnome-keyring-daemon --foreground --unlock --components=secrets";
             ExecStartPost = keyringReady;
-            # Opened by systemd as root: the user never gets to read the key.
+            # Above keyringReady's 60 s, so its message reaches the log.
+            TimeoutStartSec = 90;
+            # Lets the daemon lock its memory, as the NixOS gnome-keyring
+            # wrapper does, so the unlocked secrets never reach swap.
+            AmbientCapabilities = "CAP_IPC_LOCK";
+            # Opened by systemd as root: the user never reads the key file.
             StandardInput = "file:/var/lib/fleet/keyring/${ctx}";
-            StandardOutput = "append:/var/log/fleet/orca-${ctx}.log";
-            StandardError = "append:/var/log/fleet/orca-${ctx}.log";
+            StandardOutput = "append:/var/log/fleet/keyring-${ctx}.log";
+            StandardError = "append:/var/log/fleet/keyring-${ctx}.log";
             Restart = "always";
             RestartSec = 10;
           };
@@ -365,6 +393,13 @@ in
           environment = {
             NPM_CONFIG_PREFIX = "/home/${ctx}/.npm-global";
             LIBGL_ALWAYS_SOFTWARE = "1";
+            # The user's session bus, where fleet-keyring-<ctx> serves the
+            # keyring. Finding it there unlocked, Orca starts its browser
+            # engine with --password-store=gnome-libsecret and seals its
+            # sign-in with it; it falls back to its unencrypted store when it
+            # is missing or locked. orca serve rejects Chromium switches, so
+            # the switch cannot be named on its command line instead.
+            DBUS_SESSION_BUS_ADDRESS = userBus c;
           };
           path = [ agents.orca pkgs.tailscale pkgs.coreutils pkgs.xvfb ];
           script = ''
@@ -396,13 +431,6 @@ in
             # The user's rootless Docker daemon. Login shells get this from
             # setSocketVariable; this service has no XDG_RUNTIME_DIR.
             export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
-            # The user's session bus, where fleet-keyring-<ctx> serves the
-            # keyring. Finding it there unlocked, Orca starts its browser
-            # engine with --password-store=gnome-libsecret and seals its
-            # sign-in with it; it falls back to its unencrypted store when it
-            # is missing or locked. orca serve rejects Chromium switches, so
-            # the switch cannot be named here instead.
-            export DBUS_SESSION_BUS_ADDRESS="${userBus c}"
             cd "$HOME"
             # The absolute path: the PATH above puts ~/.local/bin first, where
             # an old orca-ide link can be left over and would pin the server
@@ -412,6 +440,12 @@ in
           serviceConfig = {
             User = ctx;
             Slice = ctxSlice c;
+            # Orca checks for the keyring once, when it starts. Started
+            # without it, Orca would fall back to its unencrypted store and
+            # lose a sign-in the keyring sealed, so it waits for the keyring
+            # and fails without it; Restart= then tries again. Not Requires=:
+            # a keyring restart on rebuild must not kill the running agents.
+            ExecStartPre = keyringReady;
             Restart = "on-failure";
             RestartSec = 10;
             StandardOutput = "append:/var/log/fleet/orca-${ctx}.log";
@@ -426,8 +460,10 @@ in
         "fleet-agent-comments-${ctx}" = {
           description = "fleet: start ${ctx}'s agents from /agent comments";
           wants = [ "network-online.target" ];
-          after = [ "network-online.target" "orca-serve-${ctx}.service" ];
+          after = [ "network-online.target" "orca-serve-${ctx}.service" "fleet-keyring-${ctx}.service" ];
           environment = {
+            # gh finds its token in the keyring as well as in hosts.yml.
+            DBUS_SESSION_BUS_ADDRESS = userBus c;
             FLEET_CONTEXT = ctx;
             FLEET_PRIMARY = c.primary;
           };

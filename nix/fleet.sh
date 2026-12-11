@@ -50,7 +50,7 @@ context() {
 }
 
 # The services a context runs, by the names fleet takes for them.
-SERVICES="orca setup agent-comments"
+SERVICES="orca setup keyring agent-comments"
 
 # unit <ctx> <service>: the systemd unit fleet acts on for a service. The
 # polled services act on their timer, so stopping one pauses the polling.
@@ -58,6 +58,7 @@ unit() {
   case "$2" in
     orca)  echo "orca-serve-$1.service" ;;
     setup) echo "fleet-setup-$1.service" ;;
+    keyring) echo "fleet-keyring-$1.service" ;;
     agent-comments) echo "fleet-$2-$1.timer" ;;
     *) echo "fleet: unknown service: $2 (one of: $SERVICES)" >&2; return 1 ;;
   esac
@@ -275,9 +276,9 @@ login() {
   if ! gh auth status >/dev/null 2>&1; then
     echo "GitHub ($CTX): open the link, enter the code and sign in with this context's account."
     # --insecure-storage keeps the token in ~/.config/gh/hosts.yml (mode
-    # 600), as before the keyring: gh would otherwise put it in the keyring,
-    # which the services that use gh (fleet-agent-comments, fleet-setup)
-    # cannot reach, having no session bus.
+    # 600), as before the keyring. The services that use gh also reach the
+    # keyring, but only while fleet-keyring runs; hosts.yml does not
+    # depend on it.
     gh auth login --hostname github.com --git-protocol https --web --insecure-storage
   fi
   gh auth setup-git >/dev/null

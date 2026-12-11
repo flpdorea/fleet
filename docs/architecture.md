@@ -54,7 +54,7 @@ Per context (`<ctx>` is `personal` or `work`):
 |---|---|---|
 | `fleet-setup-<ctx>` | oneshot, as the user | Installs Orca's `orca-cli` and `orchestration` skills globally for the context's harness, and removes what firstmate left on older installs (its clone, `no-mistakes`, `treehouse`, the `*-axi` tools and their hooks). Reruns when the repo or Orca changes. |
 | `orca-serve-<ctx>` | long-running, as the user | Waits for the Tailscale IP, then runs `orca-ide serve --port <port> --pairing-address <tailscale ip>`, with `DBUS_SESSION_BUS_ADDRESS` set to the user's session bus so that Orca finds `fleet-keyring-<ctx>` and can save its account sign-in (`orca auth login`). Logs to `/var/log/fleet/orca-<ctx>.log`. Not restarted by rebuilds. |
-| `fleet-keyring-<ctx>` | long-running, as the user | gnome-keyring's Secret Service on the user's session bus (`/run/user/<uid>/bus`), with the login keyring unlocked by the key in `/var/lib/fleet/keyring/<ctx>`, which systemd passes on stdin. Orca seals its sign-in with it. Logs to the Orca log. |
+| `fleet-keyring-<ctx>` | long-running, as the user | gnome-keyring's Secret Service on the user's session bus (`/run/user/<uid>/bus`), with the login keyring unlocked by the key in `/var/lib/fleet/keyring/<ctx>`, which systemd passes on stdin. Orca seals its sign-in with it, and does not start until it is unlocked. Gives up after 5 failed starts in 10 minutes. Logs to `/var/log/fleet/keyring-<ctx>.log`. It encrypts the secrets at rest against a copy of the home directory alone; it gives no isolation from processes running as the user, agents included, which can read any secret while it is unlocked. |
 | `fleet-agent-comments-<ctx>` | oneshot, as the user, every minute (timer) | Starts an agent in a new worktree for each new `/agent` comment of the user's GitHub account on an issue of a repo in the context's Orca, then reacts to the comment and replies with the worktree. See [Daily use](operations.md#starting-an-agent-from-an-issue). The first run records the time without starting anything. |
 | `docker` (user unit) | long-running, in the user's systemd manager | The context's rootless Docker daemon, on `/run/user/<uid>/docker.sock`. Lingering starts it at boot; `orca-serve-<ctx>` points agents at it with `DOCKER_HOST`. |
 
@@ -83,7 +83,7 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 | `/var/lib/fleet/keyring/<ctx>` | Key that unlocks the context's gnome-keyring (`~/.local/share/keyrings/login.keyring`); mode 600, root only, random | `fleet-keyring-keys`, the first time it runs |
 | `/etc/fleet/contexts.json` | Context list read by the `fleet` command | The module |
 | `/home/<ctx>/fleet/` | `.context` and `.ready` markers read by `fleet` | `fleet-setup-<ctx>` |
-| `/var/log/fleet/<service>-<ctx>.log` | Each service's log (`orca`, `setup`, `agent-comments`), the Orca one with the pairing link; mode 600, owned by the user; all but Orca's rotated weekly | The services; read with `fleet logs` |
+| `/var/log/fleet/<service>-<ctx>.log` | Each service's log (`orca`, `setup`, `keyring`, `agent-comments`), the Orca one with the pairing link; mode 600, owned by the user; all but Orca's rotated weekly | The services; read with `fleet logs` |
 
 ## Version pinning
 
