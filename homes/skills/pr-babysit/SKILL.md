@@ -7,6 +7,10 @@ description: After opening a pull request or pushing to one, watch its CI checks
 
 A PR is not done when it is opened; it is done when its checks pass and nothing on it is waiting for you. Stay with it until then, fix what is yours to fix, and hand the rest to a human with enough context to decide.
 
+## Assign
+
+A pull request you open is assigned to the user. Create it with `gh pr create --assignee @me`; for a PR that is already open and has no assignee, run `gh pr edit <number> --add-assignee @me`. The user may lack permission to assign on some repositories: when GitHub refuses the assignment, go on without it and say so in the report. Never fail, block or retry because of it.
+
 ## Watch
 
 1. Find the PR: `gh pr view --json number,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefName`.
@@ -55,4 +59,4 @@ Either way, state the PR link, the failing check or comment, what you found, wha
 
 ## Report
 
-In one or two lines: final check state, what you fixed, what you reran, and anything escalated.
+In one or two lines: final check state, what you fixed, what you reran, anything escalated, and whether the assignment was refused.
