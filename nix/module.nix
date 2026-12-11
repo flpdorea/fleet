@@ -61,6 +61,12 @@ let
     "fleet-agent-comments-${ctx}.timer"
   ];
 
+  # Every process of a context runs in the user's own slice, user-<uid>.slice:
+  # its SSH sessions, its systemd manager (rootless Docker), the terminals
+  # Orca opens, and the system units below, which would otherwise sit in
+  # system.slice outside any per-user limit.
+  ctxSlice = c: "user-${toString c.uid}.slice";
+
   # mise shims come first so project and default runtimes win over nodejs_22.
   userPath = ctx: "/home/${ctx}/.local/share/mise/shims:/home/${ctx}/.local/bin:/home/${ctx}/.npm-global/bin:/run/wrappers/bin:/run/current-system/sw/bin";
 in
@@ -221,9 +227,10 @@ in
     # system reads them to find which options are defined, before cfg exists.
     # So the per-context loop goes inside each option's value.
     {
-      users.users = forContexts (ctx: _: {
+      users.users = forContexts (ctx: c: {
         ${ctx} = {
           isNormalUser = true;
+          uid = c.uid;
           openssh.authorizedKeys.keys = cfg.authorizedKeys;
           # Starts the user's systemd manager at boot, and with it the
           # rootless Docker daemon, without anyone logging in.
@@ -266,6 +273,7 @@ in
             Type = "oneshot";
             RemainAfterExit = true;
             User = ctx;
+            Slice = ctxSlice c;
             StandardOutput = "append:/var/log/fleet/setup-${ctx}.log";
             StandardError = "append:/var/log/fleet/setup-${ctx}.log";
           };
@@ -324,6 +332,7 @@ in
           '';
           serviceConfig = {
             User = ctx;
+            Slice = ctxSlice c;
             Restart = "on-failure";
             RestartSec = 10;
             StandardOutput = "append:/var/log/fleet/orca-${ctx}.log";
@@ -346,9 +355,31 @@ in
           serviceConfig = {
             Type = "oneshot";
             User = ctx;
+            Slice = ctxSlice c;
             ExecStart = lib.getExe agentComments;
             StandardOutput = "append:/var/log/fleet/agent-comments-${ctx}.log";
             StandardError = "append:/var/log/fleet/agent-comments-${ctx}.log";
+          };
+        };
+      });
+
+      # The same share of the machine for every context. The limits are
+      # relative, so they follow the hardware after a VPS upgrade: equal CPU
+      # and IO weights split the machine evenly while every context is busy
+      # and let one use it all while the others are idle; memory is a
+      # percentage of physical RAM, so one context cannot run the machine out
+      # of memory for the others. MemoryHigh throttles and reclaims first;
+      # MemoryMax is where the kernel OOM-kills inside that context only.
+      # logind creates user-<uid>.slice as a transient unit, so these are
+      # drop-ins on it.
+      systemd.slices = forContexts (ctx: c: {
+        "user-${toString c.uid}" = {
+          overrideStrategy = "asDropin";
+          sliceConfig = {
+            CPUWeight = 100;
+            IOWeight = 100;
+            MemoryHigh = "42%";
+            MemoryMax = "45%";
           };
         };
       });

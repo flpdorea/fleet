@@ -59,6 +59,18 @@ Per context (`<ctx>` is `personal` or `work`):
 
 Machine-wide: `sshd`, `tailscaled`, the firewall, `nix-ld`, weekly Nix garbage collection, weekly rotation of `/var/log/fleet`, a polkit rule that lets each context user start, stop and restart its own context's units, and (first boot only) `fleet-bootstrap`.
 
+## Resource limits
+
+Every context gets the same share of the machine. All of a context's processes run in its user's slice, `user-<uid>.slice`: SSH sessions, the user's systemd manager (rootless Docker), the terminals Orca opens, and the context's system units (`orca-serve-<ctx>`, `fleet-setup-<ctx>`, `fleet-agent-comments-<ctx>`), which are placed there with `Slice=`.
+
+| Setting | Value | Effect |
+|---|---|---|
+| `CPUWeight`, `IOWeight` | 100 for every context | While every context is busy, each gets an even share of CPU and disk. A context alone can use the whole machine. |
+| `MemoryHigh` | 42% of RAM | Above it, the context is throttled and its memory reclaimed. |
+| `MemoryMax` | 45% of RAM | The hard ceiling: the kernel OOM-kills inside that context only. The rest of RAM stays for the other context and the system. |
+
+The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows each slice's live usage; `systemctl status user-<uid>.slice` shows the limits applied.
+
 ## Where things live
 
 | Path | Contents | Source |
