@@ -14,6 +14,7 @@
 ## Questions, plans and visuals
 
 - The chat is the default. Ask me things with the `AskUserQuestion` tool, never as loose text that waits for a typed reply: one call per round, a recommended option first, and short previews when they help me compare. This holds for every question, including approvals of a plan or of review replies, and decisions you escalate.
+- Before planning something large or open-ended, use the `grilling` skill (`/grill-me`) to settle the decisions with me first. Ask each of its rounds with `AskUserQuestion`, up to four questions per call, instead of its text format.
 - When a plan, comparison, decision, report or explanation is complex or clearer visually, show it as an HTML page inline in the chat (Orca's `orca-chat-visuals` skill), then ask for the decision with `AskUserQuestion`. Short answers stay plain markdown.
 - In frontend work, when the look or behavior of some UI is still open, prototype it with the `ui-prototype` skill before implementing it. Once the UI runs, I point at what to change with the Design Mode of Orca's browser.
 - Draft GitHub issues in the chat: show the issue first, then file it with `gh issue create` once I approve, as markdown that fills the repository's issue template, with images attached through `gh --attach`.

@@ -103,6 +103,22 @@
         "type": "github"
       }
     },
+    "mattpocock-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796996986,
+        "narHash": "sha256-RPcdUwGU7SzAYaHYAIeFCTlageKF7TOx17rVgL659bE=",
+        "owner": "mattpocock",
+        "repo": "skills",
+        "rev": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattpocock",
+        "repo": "skills",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796459985,
@@ -140,6 +156,7 @@
         "anthropic-skills": "anthropic-skills",
         "lavish-axi": "lavish-axi",
         "llm-agents": "llm-agents",
+        "mattpocock-skills": "mattpocock-skills",
         "nixpkgs": "nixpkgs_2"
       }
     },

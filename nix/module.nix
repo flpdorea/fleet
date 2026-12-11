@@ -1,4 +1,4 @@
-{ self, llm-agents, anthropic-skills, lavish-axi }:
+{ self, llm-agents, anthropic-skills, mattpocock-skills, lavish-axi }:
 { config, lib, pkgs, ... }:
 
 let
@@ -43,11 +43,14 @@ let
   };
 
   # Skills installed globally for Claude Code contexts: ours (homes/skills),
-  # Anthropic's skill-creator and Lavish's skill, pinned by their inputs.
+  # Anthropic's skill-creator, Matt Pocock's grill-me (a slash command that
+  # loads grilling) and Lavish's skill, pinned by their inputs.
   claudeSkills = pkgs.runCommand "fleet-claude-skills" { } ''
     mkdir -p $out
     cp -r ${../homes/skills}/. $out/
     cp -r ${anthropic-skills}/skills/skill-creator $out/
+    cp -r ${mattpocock-skills}/skills/productivity/grill-me $out/
+    cp -r ${mattpocock-skills}/skills/productivity/grilling $out/
     cp -r ${lavish-axi}/skills/lavish $out/
   '';
 
