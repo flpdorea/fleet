@@ -274,7 +274,11 @@ login() {
 
   if ! gh auth status >/dev/null 2>&1; then
     echo "GitHub ($CTX): open the link, enter the code and sign in with this context's account."
-    gh auth login --hostname github.com --git-protocol https --web
+    # --insecure-storage keeps the token in ~/.config/gh/hosts.yml (mode
+    # 600), as before the keyring: gh would otherwise put it in the keyring,
+    # which the services that use gh (fleet-agent-comments, fleet-setup)
+    # cannot reach, having no session bus.
+    gh auth login --hostname github.com --git-protocol https --web --insecure-storage
   fi
   gh auth setup-git >/dev/null
 
