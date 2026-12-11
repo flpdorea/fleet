@@ -11,10 +11,5 @@
   },
   "enabledPlugins": {
     "caveman@caveman": true
-  },
-  "hooks": {
-    "PostToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "fleet-claude-hook bash" }] }
-    ]
   }
 }

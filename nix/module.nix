@@ -1,4 +1,4 @@
-{ self, llm-agents, anthropic-skills, mattpocock-skills, lavish-axi }:
+{ self, llm-agents, anthropic-skills, mattpocock-skills }:
 { config, lib, pkgs, ... }:
 
 let
@@ -20,14 +20,6 @@ let
     text = builtins.readFile ./fleet.sh;
   };
 
-  # Claude Code hook that opens Lavish boards in Orca's browser
-  # (homes/claude-settings.json).
-  claudeHook = pkgs.writeShellApplication {
-    name = "fleet-claude-hook";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused util-linux jq git ]) ++ [ agents.orca ];
-    text = builtins.readFile ./claude-hook.sh;
-  };
-
   # Starts an agent for each new /agent comment of yours on an issue
   # (fleet-agent-comments-<ctx>).
   agentComments = pkgs.writeShellApplication {
@@ -43,15 +35,14 @@ let
   };
 
   # Skills installed globally for Claude Code contexts: ours (homes/skills),
-  # Anthropic's skill-creator, Matt Pocock's grill-me (a slash command that
-  # loads grilling) and Lavish's skill, pinned by their inputs.
+  # Anthropic's skill-creator and Matt Pocock's grill-me (a slash command
+  # that loads grilling), pinned by their inputs.
   claudeSkills = pkgs.runCommand "fleet-claude-skills" { } ''
     mkdir -p $out
     cp -r ${../homes/skills}/. $out/
     cp -r ${anthropic-skills}/skills/skill-creator $out/
     cp -r ${mattpocock-skills}/skills/productivity/grill-me $out/
     cp -r ${mattpocock-skills}/skills/productivity/grilling $out/
-    cp -r ${lavish-axi}/skills/lavish $out/
   '';
 
   # The units `fleet start|stop|restart|run` acts on, which a context user may
@@ -175,7 +166,7 @@ in
         (with pkgs; [ git gh tmux jq curl nodejs_22 mise gcc gnumake pkg-config ])
         # agent-browser: headless browser for agents (visual-validation skill),
         # wrapped with its own Nix Chromium.
-        ++ [ agents.orca agents.agent-browser fleetCli claudeHook ]
+        ++ [ agents.orca agents.agent-browser fleetCli ]
         ++ lib.unique (lib.mapAttrsToList (_: c: primaryPkg.${c.primary}) contexts);
 
       # Per-user PATH (mise shims first) and global npm prefix, no sudo needed.
