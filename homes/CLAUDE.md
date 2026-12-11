@@ -23,7 +23,7 @@
 
 - Commit messages follow Conventional Commits: `type(scope): summary`, such as `fix(nix): ...` or `docs: ...`.
 - You may commit, push and open a draft PR without asking once a task is done. Never commit to the default branch: create a branch first.
-- Draft means you are still on it; ready for review means it is my turn. Once CI is green, the reviews these rules call for are done and nothing is left open, mark the PR ready yourself (`pr-babysit`). A PR you escalate stays a draft.
+- Draft means you are still on it; ready for review means it is my turn. Once CI is green, the reviews these rules call for are done and nothing is left open, mark the PR ready yourself (`pr-babysit`), then watch CI again: some checks run only on ready PRs. A PR you escalate stays a draft.
 - Never amend a pushed commit, rewrite published history or force-push. Fix things with a new commit. The one exception: the `--force-with-lease` pushes `gh stack` does when it rebases a stack.
 - Keep PRs small: one reviewable concern each. Split anything bigger into a stack of PRs, planned before coding, and manage it with `gh stack` (see the `gh-stack` skill), never by just pointing one branch's PR at another. Merge a stack as a whole.
 - After opening a PR or pushing to one, use the `pr-babysit` skill: watch its CI and reviews until green, fix what the change broke, and escalate to me what needs a human decision.
