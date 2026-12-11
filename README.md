@@ -69,7 +69,7 @@ fleet/
 │   ├── claude-settings.json  merged into each user's ~/.claude/settings.json
 │   ├── CLAUDE.md             installed as each user's ~/.claude/CLAUDE.md
 │   ├── mise.toml             default language runtimes, installed as /etc/mise/config.toml
-│   └── skills/               installed in ~/.claude/skills, with skill-creator, grill-me and lavish
+│   └── skills/               installed in ~/.claude/skills, with skill-creator and grill-me
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
@@ -93,7 +93,7 @@ fleet/
 
 ## Known limits
 
-- Orca's skills come from the Orca repo through `npx skills`, and the `lavish` skill runs the latest `lavish-axi` CLI through `npx`, and the caveman Claude Code plugin is updated from its GitHub repo on every rebuild; those are the only parts not pinned by `flake.lock`.
+- Orca's skills come from the Orca repo through `npx skills`, and the caveman Claude Code plugin is updated from its GitHub repo on every rebuild; those are the only parts not pinned by `flake.lock`.
 - Each Orca server uses a fair amount of memory. Contabo's guide recommends 12 GB for one; with two servers and several workers, size up.
 
 ## Contributing and license

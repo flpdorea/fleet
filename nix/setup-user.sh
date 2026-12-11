@@ -9,6 +9,11 @@ mkdir -p "$HOME/.local/bin" "$HOME/.npm-global" "$FLEET"
 printf '%s\n' "$FLEET_CONTEXT" >"$FLEET/.context"
 # Left over from the ntfy notifications that Orca's own replaced.
 rm -rf "$FLEET/.ntfy-topic" "$HOME/.cache/fleet/notify"
+# Left over from Lavish, which Orca's inline chat visuals replaced: its
+# skill (no longer in the skills fleet installs) and any board server
+# still running from npx.
+rm -rf "$HOME/.claude/skills/lavish"
+pkill -u "$(id -u)" -f lavish-axi || true
 rm -f "$FLEET/.ready"
 
 # Remove what firstmate left behind on machines set up before Orca's own
@@ -63,9 +68,10 @@ orca skills install --skill orca-cli --skill orchestration --agent "$agent"
 # Our Claude Code settings (homes/claude-settings.json), merged over the
 # user's: Orca writes its hooks and status line to the same file, so it
 # is never replaced. Keys set here win on every run, even over /config.
-# Hooks are lists that Orca fills too, so ours (fleet-claude-hook) are
-# appended to each event's list instead, after dropping the ones a previous
-# run added. The global instructions (homes/CLAUDE.md) belong to the repo
+# Hooks are lists that Orca fills too, so ours are appended to each
+# event's list instead, after dropping the fleet-claude-hook entries a
+# previous run added (fleet no longer ships that hook, so this only cleans
+# them up). The global instructions (homes/CLAUDE.md) belong to the repo
 # and are replaced on every run.
 if [ "$FLEET_PRIMARY" = claude ]; then
   echo "applying Claude Code settings and instructions"
