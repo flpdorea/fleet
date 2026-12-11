@@ -20,8 +20,8 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 
 ```nix
 {
-  personal = { primary = "claude"; orcaPort = 6768; };
-  work     = { primary = "claude"; orcaPort = 6769; };
+  personal = { primary = "claude"; orcaPort = 6768; uid = 1000; };
+  work     = { primary = "claude"; orcaPort = 6769; uid = 1001; };
 }
 ```
 
@@ -30,6 +30,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | attribute name | The context name. Also the Linux user name. |
 | `primary` | The harness installed for the context, logged in by `fleet login`, and the one that gets the Orca skills: `pi` or `claude`. |
 | `orcaPort` | The port that context's Orca server listens on. Must be unique. |
+| `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
 
 ## Orca skills
 
