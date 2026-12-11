@@ -69,7 +69,7 @@ fleet/
 │   ├── claude-settings.json  merged into each user's ~/.claude/settings.json
 │   ├── CLAUDE.md             installed as each user's ~/.claude/CLAUDE.md
 │   ├── mise.toml             default language runtimes, installed as /etc/mise/config.toml
-│   └── skills/               installed in ~/.claude/skills, with skill-creator and lavish
+│   └── skills/               installed in ~/.claude/skills, with skill-creator, grill-me and lavish
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
