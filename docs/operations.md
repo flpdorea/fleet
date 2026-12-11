@@ -14,7 +14,7 @@ fleet services          # the context's services, and when the polled ones run n
 
 ### Managing the services
 
-Each context runs four services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`), `pr-ready` and `agent-comments` (the last two poll GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
+Each context runs three services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`) and `agent-comments` (which polls GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
 
 ```bash
 fleet restart orca            # asks first: it kills the agents running in Orca
@@ -22,7 +22,7 @@ fleet restart setup           # rerun the setup
 fleet stop agent-comments     # pause the polling until the next boot or rebuild
                               # (for good: fleet.disabledServices, see configuration)
 fleet start agent-comments    # resume it
-fleet run pr-ready            # poll once, now
+fleet run agent-comments      # poll once, now
 fleet logs agent-comments -f  # its log, following what it writes next
 ```
 
@@ -52,7 +52,7 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
    fleet rebuild
    ```
 
-`fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so each harness gets fresh Orca skills. When it ends, every context's phone gets a notification: the release or branch and commit now live, or that the rebuild failed and with which exit code (see [Notifications on the phone](installation.md#notifications-on-the-phone)).
+`fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so each harness gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
 ### Versions (NixOS, Orca, Pi, Claude Code)
 
@@ -97,7 +97,7 @@ Rebuilds **never restart** the Orca servers, because a restart kills the workers
 fleet restart orca
 ```
 
-Paired clients should reconnect by themselves. If one stays disconnected, pair it again with the link from `fleet pair`.
+Paired clients should reconnect by themselves. If one stays disconnected, pair it again with the link from `fleet pair` (`fleet pair --mobile` for a phone).
 
 ### Rolling back
 
@@ -112,7 +112,7 @@ You can also pick an older generation from the boot menu.
 
 ## Things not to do
 
-- **Do not open the Orca or ntfy ports in the firewall.** Pair and subscribe over Tailscale.
+- **Do not open the Orca ports in the firewall.** Pair over Tailscale.
 
 ## Troubleshooting
 

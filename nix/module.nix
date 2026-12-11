@@ -15,24 +15,17 @@ let
   # arguments.
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd ])
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale ])
       ++ [ config.system.build.nixos-rebuild ];
     text = builtins.readFile ./fleet.sh;
   };
 
-  # Claude Code hooks that notify the phone and open Lavish boards in
-  # Orca's browser (homes/claude-settings.json).
+  # Claude Code hook that opens Lavish boards in Orca's browser
+  # (homes/claude-settings.json).
   claudeHook = pkgs.writeShellApplication {
     name = "fleet-claude-hook";
-    runtimeInputs = (with pkgs; [ coreutils findutils gnugrep gnused util-linux jq git gh ]) ++ [ fleetCli agents.orca ];
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused util-linux jq git ]) ++ [ agents.orca ];
     text = builtins.readFile ./claude-hook.sh;
-  };
-
-  # Notifies the phone when a pull request is ready to merge (fleet-pr-ready-<ctx>).
-  prReady = pkgs.writeShellApplication {
-    name = "fleet-pr-ready";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gh ]) ++ [ fleetCli ];
-    text = builtins.readFile ./pr-ready.sh;
   };
 
   # Starts an agent for each new /agent comment of yours on an issue
@@ -64,19 +57,24 @@ let
   ctxUnits = ctx: [
     "orca-serve-${ctx}.service"
     "fleet-setup-${ctx}.service"
-    "fleet-pr-ready-${ctx}.service"
-    "fleet-pr-ready-${ctx}.timer"
     "fleet-agent-comments-${ctx}.service"
     "fleet-agent-comments-${ctx}.timer"
   ];
 
-  # The ntfy server that pushes notifications to the phone.
-  ntfyPort = 2586;
+  # Every process of a context runs in the user's own slice, user-<uid>.slice:
+  # its SSH sessions, its systemd manager (rootless Docker), the terminals
+  # Orca opens, and the system units below, which would otherwise sit in
+  # system.slice outside any per-user limit.
+  ctxSlice = c: "user-${toString c.uid}.slice";
 
   # mise shims come first so project and default runtimes win over nodejs_22.
   userPath = ctx: "/home/${ctx}/.local/share/mise/shims:/home/${ctx}/.local/bin:/home/${ctx}/.npm-global/bin:/run/wrappers/bin:/run/current-system/sw/bin";
 in
 {
+  imports = [
+    (lib.mkRemovedOptionModule [ "fleet" "ntfyBaseUrl" ] "fleet no longer runs ntfy: the Orca app notifies the phone.")
+  ];
+
   options.fleet = {
     enable = lib.mkEnableOption "fleet (headless Orca + its orchestration skills)";
 
@@ -98,15 +96,8 @@ in
       description = "File holding a Tailscale auth key (kept outside the Nix store).";
     };
 
-    ntfyBaseUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://fleet:${toString ntfyPort}";
-      example = "http://fleet.tail1234.ts.net:${toString ntfyPort}";
-      description = "Address the phone uses to reach the ntfy server, through the tailnet.";
-    };
-
     disabledServices = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "pr-ready" "agent-comments" ]));
+      type = lib.types.attrsOf (lib.types.listOf (lib.types.enum [ "agent-comments" "pr-ready" ]));
       default = { };
       example = { work = [ "agent-comments" ]; };
       description = ''
@@ -123,6 +114,10 @@ in
         assertion = lib.all (ctx: lib.elem ctx cfg.contexts) (builtins.attrNames cfg.disabledServices);
         message = "fleet.disabledServices names a context missing from fleet.contexts.";
       }];
+      # "pr-ready" is still accepted so that machines which turned it off keep
+      # evaluating after the service was removed.
+      warnings = lib.optional (lib.any (lib.elem "pr-ready") (builtins.attrValues cfg.disabledServices))
+        "fleet.disabledServices: pr-ready no longer exists; remove it from /etc/nixos/fleet.nix.";
 
       nix.settings = {
         experimental-features = [ "nix-command" "flakes" ];
@@ -146,19 +141,6 @@ in
         enable = true;
         authKeyFile = cfg.tailscaleAuthKeyFile;
         extraUpFlags = [ "--hostname=fleet" ];
-      };
-      # Push notifications to the phone: one ntfy topic per context, named
-      # with a secret only that user and the phone know (~/fleet/.ntfy-topic),
-      # which `fleet notify` publishes to. Like Orca's, the port is not in
-      # allowedTCPPorts, so only the tailnet reaches it. No attachments: no
-      # one can fill the disk through it.
-      services.ntfy-sh = {
-        enable = true;
-        settings = {
-          base-url = cfg.ntfyBaseUrl;
-          listen-http = ":${toString ntfyPort}";
-          attachment-cache-dir = "";
-        };
       };
       networking.firewall = {
         enable = true;
@@ -205,8 +187,6 @@ in
       environment.etc."mise/config.toml".source = ../homes/mise.toml;
 
       environment.etc."fleet/contexts.json".text = builtins.toJSON contexts;
-      environment.etc."fleet/ntfy-url".text = "http://127.0.0.1:${toString ntfyPort}";
-      environment.etc."fleet/ntfy-base-url".text = cfg.ntfyBaseUrl;
 
       # Lets each context user start, stop and restart its own context's
       # units (ctxUnits) without sudo, through `fleet`. Nothing else.
@@ -227,7 +207,7 @@ in
       # `fleet pair` reads it there. copytruncate keeps each file's owner, so
       # its context user can still read it.
       services.logrotate.settings.fleet = {
-        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "pr-ready" "agent-comments" ];
+        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" ];
         frequency = "weekly";
         rotate = 4;
         compress = true;
@@ -247,9 +227,10 @@ in
     # system reads them to find which options are defined, before cfg exists.
     # So the per-context loop goes inside each option's value.
     {
-      users.users = forContexts (ctx: _: {
+      users.users = forContexts (ctx: c: {
         ${ctx} = {
           isNormalUser = true;
+          uid = c.uid;
           openssh.authorizedKeys.keys = cfg.authorizedKeys;
           # Starts the user's systemd manager at boot, and with it the
           # rootless Docker daemon, without anyone logging in.
@@ -263,7 +244,7 @@ in
       systemd.tmpfiles.rules =
         lib.concatLists (lib.mapAttrsToList (ctx: _:
           map (svc: "f /var/log/fleet/${svc}-${ctx}.log 0600 ${ctx} users -")
-            [ "orca" "setup" "pr-ready" "agent-comments" ]) contexts);
+            [ "orca" "setup" "agent-comments" ]) contexts);
 
       systemd.services = forContexts (ctx: c: {
         # Prepares the user: installs Orca's orca-cli and orchestration skills
@@ -292,6 +273,7 @@ in
             Type = "oneshot";
             RemainAfterExit = true;
             User = ctx;
+            Slice = ctxSlice c;
             StandardOutput = "append:/var/log/fleet/setup-${ctx}.log";
             StandardError = "append:/var/log/fleet/setup-${ctx}.log";
           };
@@ -343,29 +325,18 @@ in
             # setSocketVariable; this service has no XDG_RUNTIME_DIR.
             export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
             cd "$HOME"
-            exec orca-ide serve --port ${toString c.orcaPort} --pairing-address "$ip"
+            # The absolute path: the PATH above puts ~/.local/bin first, where
+            # an old orca-ide link can be left over and would pin the server
+            # to the Orca it points to, whatever version the rebuild installed.
+            exec ${agents.orca}/bin/orca-ide serve --port ${toString c.orcaPort} --pairing-address "$ip"
           '';
           serviceConfig = {
             User = ctx;
+            Slice = ctxSlice c;
             Restart = "on-failure";
             RestartSec = 10;
             StandardOutput = "append:/var/log/fleet/orca-${ctx}.log";
             StandardError = "append:/var/log/fleet/orca-${ctx}.log";
-          };
-        };
-
-        # Polls GitHub for the context's pull requests that are ready to
-        # merge and notifies the phone (nix/pr-ready.sh).
-        "fleet-pr-ready-${ctx}" = {
-          description = "fleet: notify ${ctx}'s pull requests ready to merge";
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" "fleet-setup-${ctx}.service" ];
-          serviceConfig = {
-            Type = "oneshot";
-            User = ctx;
-            ExecStart = lib.getExe prReady;
-            StandardOutput = "append:/var/log/fleet/pr-ready-${ctx}.log";
-            StandardError = "append:/var/log/fleet/pr-ready-${ctx}.log";
           };
         };
 
@@ -384,6 +355,7 @@ in
           serviceConfig = {
             Type = "oneshot";
             User = ctx;
+            Slice = ctxSlice c;
             ExecStart = lib.getExe agentComments;
             StandardOutput = "append:/var/log/fleet/agent-comments-${ctx}.log";
             StandardError = "append:/var/log/fleet/agent-comments-${ctx}.log";
@@ -391,18 +363,31 @@ in
         };
       });
 
+      # The same share of the machine for every context. The limits are
+      # relative, so they follow the hardware after a VPS upgrade: equal CPU
+      # and IO weights split the machine evenly while every context is busy
+      # and let one use it all while the others are idle; memory is a
+      # percentage of physical RAM, so one context cannot run the machine out
+      # of memory for the others. MemoryHigh throttles and reclaims first;
+      # MemoryMax is where the kernel OOM-kills inside that context only.
+      # logind creates user-<uid>.slice as a transient unit, so these are
+      # drop-ins on it.
+      systemd.slices = forContexts (ctx: c: {
+        "user-${toString c.uid}" = {
+          overrideStrategy = "asDropin";
+          sliceConfig = {
+            CPUWeight = 100;
+            IOWeight = 100;
+            MemoryHigh = "42%";
+            MemoryMax = "45%";
+          };
+        };
+      });
+
       # A polled service turned off in fleet.disabledServices gets no timer.
       systemd.timers = forContexts (ctx: _:
         let on = svc: !lib.elem svc (cfg.disabledServices.${ctx} or [ ]); in
-        lib.optionalAttrs (on "pr-ready") {
-          "fleet-pr-ready-${ctx}" = {
-            wantedBy = [ "timers.target" ];
-            timerConfig = {
-              OnBootSec = "5min";
-              OnUnitActiveSec = "5min";
-            };
-          };
-        } // lib.optionalAttrs (on "agent-comments") {
+        lib.optionalAttrs (on "agent-comments") {
           "fleet-agent-comments-${ctx}" = {
             wantedBy = [ "timers.target" ];
             timerConfig = {

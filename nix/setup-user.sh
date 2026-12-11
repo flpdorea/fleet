@@ -7,10 +7,8 @@ set -euo pipefail
 FLEET="$HOME/fleet"
 mkdir -p "$HOME/.local/bin" "$HOME/.npm-global" "$FLEET"
 printf '%s\n' "$FLEET_CONTEXT" >"$FLEET/.context"
-# The secret ntfy topic for push notifications (fleet notify), made once.
-if [ ! -s "$FLEET/.ntfy-topic" ]; then
-  (umask 077 && printf '%s-%s\n' "$FLEET_CONTEXT" "$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" >"$FLEET/.ntfy-topic")
-fi
+# Left over from the ntfy notifications that Orca's own replaced.
+rm -rf "$FLEET/.ntfy-topic" "$HOME/.cache/fleet/notify"
 rm -f "$FLEET/.ready"
 
 # Remove what firstmate left behind on machines set up before Orca's own
@@ -79,10 +77,13 @@ if [ "$FLEET_PRIMARY" = claude ]; then
   jq -s '
     .[0] as $user | .[1] as $ours
     | ($user * ($ours | del(.hooks)))
-    | .hooks = reduce (($ours.hooks // {}) | to_entries[]) as $e (
+    | .hooks = (reduce (($ours.hooks // {}) | to_entries[]) as $e (
         ($user.hooks // {})
         | map_values(map(select(any(.hooks[]?; (.command // "") | startswith("fleet-claude-hook")) | not)));
-        .[$e.key] = (.[$e.key] // []) + $e.value)' \
+        .[$e.key] = (.[$e.key] // []) + $e.value)
+      # Events left with no hook once ours are dropped (Notification and Stop,
+      # which fleet no longer uses) go too.
+      | with_entries(select(.value != [])))' \
     "$settings" "$FLEET_CLAUDE_SETTINGS" >"$tmp" && cat "$tmp" >"$settings"
   rm -f "$tmp"
 

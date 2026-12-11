@@ -9,23 +9,22 @@ Usage: fleet <command>
 
 As a context user (personal, work):
   login     set up the git identity, GitHub and the agent's login
-  pair      print the links that connect the Orca app and the ntfy app to this server
+  pair      print the link that connects the Orca app to this server
+            [--mobile: the QR code and link for Orca Mobile instead]
   status    show whether setup ran and whether the Orca server is ready
-  notify    push a notification to the phone: <title> <message>
-            [--url <link>] [--priority min|low|default|high|max]
 
-Services (orca, setup, pr-ready, agent-comments) of your context, or as root
+Services (orca, setup, agent-comments) of your context, or as root
 of every context, or of the one given with --context <ctx>:
-  services           list them: state, and for pr-ready and agent-comments
+  services           list them: state, and for agent-comments
                      the last and next runs
-  start <service>    start it; for pr-ready and agent-comments, resume polling
-  stop <service>     stop it; for pr-ready and agent-comments, pause polling
+  start <service>    start it; for agent-comments, resume polling
+  stop <service>     stop it; for agent-comments, pause polling
                      until the next boot or fleet rebuild
                      (fleet.disabledServices in /etc/nixos/fleet.nix turns it
                      off for good)
   restart <service>  restart it; restarting orca kills the agents running in
                      it, so it asks first (--force does not)
-  run <service>      run pr-ready or agent-comments once, now
+  run <service>      run agent-comments once, now
   logs <service>     show the end of its log
                      [-n <lines>] [-f to follow what it writes next]
 
@@ -51,7 +50,7 @@ context() {
 }
 
 # The services a context runs, by the names fleet takes for them.
-SERVICES="orca setup pr-ready agent-comments"
+SERVICES="orca setup agent-comments"
 
 # unit <ctx> <service>: the systemd unit fleet acts on for a service. The
 # polled services act on their timer, so stopping one pauses the polling.
@@ -59,7 +58,7 @@ unit() {
   case "$2" in
     orca)  echo "orca-serve-$1.service" ;;
     setup) echo "fleet-setup-$1.service" ;;
-    pr-ready|agent-comments) echo "fleet-$2-$1.timer" ;;
+    agent-comments) echo "fleet-$2-$1.timer" ;;
     *) echo "fleet: unknown service: $2 (one of: $SERVICES)" >&2; return 1 ;;
   esac
 }
@@ -161,8 +160,8 @@ run() {
   local ctx job
   targets "$@"
   case "$SVC" in
-    pr-ready|agent-comments) ;;
-    *) echo "usage: fleet run pr-ready|agent-comments" >&2; exit 1 ;;
+    agent-comments) ;;
+    *) echo "usage: fleet run agent-comments" >&2; exit 1 ;;
   esac
   local status=0
   for ctx in "${CTXS[@]}"; do
@@ -233,25 +232,34 @@ rebuild() {
     echo "fleet: $ref -> $target"
     sed -i "s|^\( *inputs\.fleet\.url = \"github:$repo/\).*\";$|\1$target\";|" "$flake"
   fi
-  local status=0 rev
-  { nix flake update fleet --flake /etc/nixos && nixos-rebuild switch --flake /etc/nixos#fleet "$@"; } || status=$?
-  rev=$(jq -r '.nodes.fleet.locked.rev // "?" | .[0:7]' /etc/nixos/flake.lock 2>/dev/null || echo "?")
-  if [ "$status" -eq 0 ]; then
-    announce "Deploy succeeded" "fleet $target ($rev) is live." 3
+  local status=0 old rev start=$SECONDS took system
+  old=$(locked_rev)
+  system=$(readlink /run/current-system)
+  nix flake update fleet --flake /etc/nixos && nixos-rebuild switch --flake /etc/nixos#fleet "$@" || status=$?
+  rev=$(locked_rev)
+  took=$((SECONDS - start))
+  if [ "$took" -ge 60 ]; then took="$((took / 60)) min"; else took="${took}s"; fi
+  if [ "$status" -ne 0 ]; then
+    # Only a failure before the switch leaves the old system running for sure.
+    if [ "$(readlink /run/current-system)" = "$system" ]; then
+      echo "fleet: update failed (exit $status after $took). Still on $old." >&2
+    else
+      echo "fleet: update failed (exit $status after $took)." >&2
+    fi
+  elif [ "$rev" != "$old" ]; then
+    echo "fleet: updated to $target ($rev), up from $old. Took $took."
+  elif [ "$(readlink /run/current-system)" != "$system" ]; then
+    # The same fleet commit, with a changed /etc/nixos (a context, a setting).
+    echo "fleet: new configuration of $target ($rev). Took $took."
   else
-    announce "Deploy failed" "fleet rebuild to $target ($rev) exited with $status; check it on the VPS." 4
+    echo "fleet: up to date on $target ($rev). Took $took."
   fi
   return "$status"
 }
 
-# Tells every context's phone how a rebuild went. Best effort: a notifier
-# outage, or a context whose setup has not run yet, never fails the rebuild.
-announce() {
-  local ctx topic
-  for ctx in $(jq -r 'keys[]' /etc/fleet/contexts.json 2>/dev/null); do
-    topic=$(cat "/home/$ctx/fleet/.ntfy-topic" 2>/dev/null) || continue
-    publish "$topic" "$1" "$2" "" "$3" || true
-  done
+# The fleet commit /etc/nixos/flake.lock pins, shortened.
+locked_rev() {
+  jq -r '.nodes.fleet.locked.rev // "?" | .[0:7]' /etc/nixos/flake.lock 2>/dev/null || echo "?"
 }
 
 login() {
@@ -292,6 +300,11 @@ login() {
 }
 
 pair() {
+  if [ "${1:-}" = "--mobile" ]; then
+    pair_mobile
+    return
+  fi
+  [ $# -eq 0 ] || { echo "usage: fleet pair [--mobile]" >&2; exit 1; }
   local url
   url=$(grep -oE '[a-z][a-z0-9+.-]*://[^[:space:]"]+' "$LOG" 2>/dev/null \
     | grep -v -E '://(127\.0\.0\.1|localhost)' | tail -1 || true)
@@ -300,10 +313,19 @@ pair() {
   else
     echo "$CTX: the Orca server has not printed a link yet. See: tail -n 50 $LOG"
   fi
-  if [ -s "$FLEET/.ntfy-topic" ]; then
-    printf 'Notifications: in the ntfy app, subscribe to\n  topic %s on server %s\n  Treat the topic like a password.\n' \
-      "$(cat "$FLEET/.ntfy-topic")" "$(cat /etc/fleet/ntfy-base-url)"
+}
+
+# Orca Mobile does not take the server's access link: it pairs with an offer
+# the running server makes on request, pointed at the Tailscale address the
+# server advertises. Nothing restarts and existing clients stay connected.
+pair_mobile() {
+  local ip
+  ip=$(tailscale ip -4 2>/dev/null | head -1 || true)
+  if [ -z "$ip" ]; then
+    echo "$CTX: no Tailscale IP; as root, run: tailscale up" >&2
+    exit 1
   fi
+  orca pair --mobile --address "$ip"
 }
 
 status() {
@@ -318,50 +340,11 @@ status() {
     || echo "no response (systemctl status orca-serve-$CTX)"
 }
 
-# Pushes a notification to this context's secret ntfy topic, which the phone
-# subscribes to. Hooks and scripts call it, never the agents themselves.
-notify() {
-  local title="" message="" url="" priority=3
-  local use="usage: fleet notify <title> <message> [--url <link>] [--priority <p>]"
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --url)      url=${2:?$use}; shift 2 ;;
-      --priority) priority=${2:?$use}; shift 2 ;;
-      *)
-        if [ -z "$title" ]; then title=$1; elif [ -z "$message" ]; then message=$1
-        else echo "fleet notify: unexpected argument: $1" >&2; exit 1; fi
-        shift ;;
-    esac
-  done
-  [ -n "$title" ] && [ -n "$message" ] ||
-    { echo "$use" >&2; exit 1; }
-  case "$priority" in
-    min) priority=1 ;; low) priority=2 ;; default) priority=3 ;; high) priority=4 ;; max|urgent) priority=5 ;;
-    [1-5]) ;;
-    *) echo "fleet notify: priority is 1-5 or min, low, default, high, max" >&2; exit 1 ;;
-  esac
-  local topic
-  topic=$(cat "$FLEET/.ntfy-topic") || { echo "fleet notify: no ntfy topic yet (systemctl status fleet-setup-$CTX)" >&2; exit 1; }
-  publish "$topic" "$title" "$message" "$url" "$priority"
-}
-
-# publish <topic> <title> <message> <click url or ""> <priority 1-5>
-publish() {
-  local topic=$1 title=$2 message=$3 url=$4 priority=$5 body
-  body=$(jq -n --arg topic "$topic" --arg title "$title" --arg message "$message" \
-    --arg click "$url" --argjson priority "$priority" \
-    '{topic: $topic, title: $title, message: $message, priority: $priority}
-     + (if $click == "" then {} else {click: $click} end)')
-  curl -fsS --max-time 10 --retry 2 --retry-connrefused -o /dev/null -H 'Content-Type: application/json' \
-    -d "$body" "$(cat /etc/fleet/ntfy-url)"
-}
-
 case "${1:-}" in
   ""|help|-h|--help) usage ;;
   login)   context; login ;;
-  pair)    context; pair ;;
+  pair)    shift; context; pair "$@" ;;
   status)  context; status ;;
-  notify)  shift; context; notify "$@" ;;
   rebuild) shift; rebuild "$@" ;;
   services) shift; targets "$@"; services ;;
   start|stop|restart) manage "$@" ;;

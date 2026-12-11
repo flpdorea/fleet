@@ -47,7 +47,7 @@ gh stack submit --auto                        # push all branches, open draft PR
 
 - `gh stack init a b c` creates (or adopts) several branches at once, bottom to top. `--base develop` for a trunk other than the default branch.
 - `gh stack submit --auto` creates new PRs as drafts with generated titles. Then set each PR's title and body with `gh pr edit <branch> --title ... --body ...` (Conventional Commit titles, the repo's PR template filled in, one PR per layer describing only that layer and naming its place in the stack).
-- `gh stack submit --open` marks the PRs ready for review, when the work is done.
+- `gh stack submit --open` marks the PRs ready for review. Run it once every PR of the stack is green and reviewed (see `pr-babysit`), so the whole stack goes ready together; never mark one layer ready alone.
 - In an Orca worktree, link every PR in the stack to it (see below).
 
 ## Linking the stack in Orca

@@ -20,8 +20,8 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 
 ```nix
 {
-  personal = { primary = "claude"; orcaPort = 6768; };
-  work     = { primary = "claude"; orcaPort = 6769; };
+  personal = { primary = "claude"; orcaPort = 6768; uid = 1000; };
+  work     = { primary = "claude"; orcaPort = 6769; uid = 1001; };
 }
 ```
 
@@ -30,6 +30,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | attribute name | The context name. Also the Linux user name. |
 | `primary` | The harness installed for the context, logged in by `fleet login`, and the one that gets the Orca skills: `pi` or `claude`. |
 | `orcaPort` | The port that context's Orca server listens on. Must be unique. |
+| `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
 
 ## Orca skills
 
@@ -60,7 +61,7 @@ For contexts whose harness is `claude`, `fleet-setup-<ctx>` merges `homes/claude
 | `spinnerTipsEnabled: false` | No feature tips under the spinner while Claude works. |
 | `feedbackSurveyRate: 0` | No session quality survey. |
 | `cleanupPeriodDays: 365` | Keep transcripts, and so `/resume`, for a year instead of the default 30 days. |
-| `hooks.Notification`, `hooks.Stop`, `hooks.PostToolUse` | Push notifications to the phone through `fleet notify` (see [installation](installation.md#notifications-on-the-phone)), run by `fleet-claude-hook` (`nix/claude-hook.sh`). A permission prompt, a question or a session left waiting for input notifies "Waiting for you" with its repo and worktree; a task that ran for 5 minutes or more since your last prompt notifies when it stops, with the start of the agent's last message, and its idle prompt a minute later stays quiet. A Bash command that opens a Lavish board (a plan, an issue draft, an escalation) opens its Tailscale link in a tab of Orca's built-in browser, in the session's worktree, unless a tab already shows it, and notifies with the board's title and link; and one that opens pull requests (`gh pr create`, `gh stack submit`) notifies once per PR with its title and link. The hook detaches and ignores every error, so a notifier outage never blocks an agent. |
+| `hooks.PostToolUse` | Run by `fleet-claude-hook` (`nix/claude-hook.sh`): a Bash command that opens a Lavish board (a plan, an issue draft, an escalation) opens its Tailscale link in a tab of Orca's built-in browser, in the session's worktree, unless a tab already shows it. The hook detaches and ignores every error, so it never blocks an agent. Notifications on the phone come from the Orca app itself. |
 | `extraKnownMarketplaces.caveman`, `enabledPlugins["caveman@caveman"]` | The [caveman](https://github.com/JuliusBrussee/caveman) plugin: terse replies that drop filler but keep code, commands and errors exact, to save output tokens. It starts on in every new session; say `stop caveman` to turn it off for a session, or put `{"defaultMode": "off"}` in `~/.config/caveman/config.json` to start sessions without it. `homes/CLAUDE.md` keeps it out of anything other people read (PRs, issues, comments, commits, docs). `fleet-setup-<ctx>` installs and updates it with `claude plugin`. |
 
 Auto-updates need no setting: the Nix package's wrapper already sets `DISABLE_AUTOUPDATER=1`, and `flake.lock` decides the version.
@@ -114,7 +115,7 @@ To change a default, edit `[tools]` in `homes/mise.toml`; the `mise` skill tells
 
 ## Turning off a polled service
 
-`pr-ready` and `agent-comments` poll GitHub on a timer. `fleet stop <service>` pauses one until the next boot or `fleet rebuild`, which starts it again. To turn one off for good on a machine, list it in `/etc/nixos/fleet.nix`, then run `fleet rebuild`:
+`agent-comments` polls GitHub on a timer. `fleet stop <service>` pauses it until the next boot or `fleet rebuild`, which starts it again. To turn it off for good on a machine, list it in `/etc/nixos/fleet.nix`, then run `fleet rebuild`:
 
 ```nix
 fleet.disabledServices = {
