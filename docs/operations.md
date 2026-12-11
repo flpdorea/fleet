@@ -14,7 +14,7 @@ fleet services          # the context's services, and when the polled ones run n
 
 ### Managing the services
 
-Each context runs three services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`) and `agent-comments` (which polls GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
+Each context runs four services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`), `keyring` (`fleet-keyring-<ctx>`, the gnome-keyring that holds Orca's sign-in) and `agent-comments` (which polls GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
 
 ```bash
 fleet restart orca            # asks first: it kills the agents running in Orca
@@ -125,6 +125,9 @@ You can also pick an older generation from the boot menu.
 | Worker dispatch fails | `fleet status` | Orca must report `ready`. Wait for the server or restart it. |
 | `fleet status` says setup `pending` | `fleet logs setup` | Installing the Orca skills needs the network (`npx skills`). `fleet restart setup` retries. |
 | A worker fails on a downloaded binary | | `nix-ld` is enabled for this; if a tool needs an extra library, add it to `programs.nix-ld.libraries` in `nix/module.nix`. |
+| `orca auth status` still says Orca can't save a sign-in, or `fleet logs orca` has no `[secrets] selected --password-store=gnome-libsecret`, right after the rebuild that added the keyring | `fleet services` | Rebuilds do not restart Orca, so the server that was running has no session bus and keeps storing its sign-in unencrypted. Restart it: `fleet restart orca`. Sign in again afterwards if you signed in before the restart. |
+| `keyring` is `failed`, or Orca does not start and `fleet logs orca` says `the default keyring is still locked or missing` | `fleet logs keyring` | The key in `/var/lib/fleet/keyring/<ctx>` no longer opens `~/.local/share/keyrings/login.keyring`, for example after `/home` was restored without `/var/lib/fleet`. As the user, remove `~/.local/share/keyrings/login.keyring` (this drops the secrets in it, including Orca's sign-in), then `fleet restart keyring` and `fleet restart orca`, and sign in again with `orca auth login`. |
+| `/agent` comments are ignored and `fleet logs agent-comments` says gh is not signed in | `gh auth status` | Sign in again with `fleet login`. gh keeps its token in `~/.config/gh/hosts.yml` when given `--insecure-storage`, and otherwise in the keyring; the services read both while the keyring runs. Pass `--insecure-storage` to `gh auth login` and `gh auth refresh` run by hand to keep the token out of the keyring. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

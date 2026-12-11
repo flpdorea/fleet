@@ -27,7 +27,10 @@ last=$(cat "$state/since")
 [ "$last" -ge $((now - 3600)) ] || last=$((now - 3600))
 since=$(date -u -d "@$((last - 120))" +%Y-%m-%dT%H:%M:%SZ)
 
-gh auth status >/dev/null 2>&1 || exit 0
+if ! out=$(gh auth status 2>&1); then
+  echo "gh is not signed in, so no /agent comments are read: $out" >&2
+  exit 0
+fi
 me=$(gh api user --jq .login) || exit 0
 repos=$(orca repo list --json 2>/dev/null | jq -r '
   .result.repos[]
