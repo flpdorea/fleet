@@ -168,7 +168,6 @@ Options, in `/etc/nixos/fleet.nix`:
 | `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
 | `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
 | `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. Give it in hours, a multiple of 24 (`"720h"`, not `"30d"`): Tempo only takes Go durations, and Loki applies retention by day. |
-| `fleet.monitoring.discord.<channel>` | `null` | The file holding the Discord webhook URL of each channel: `critical`, `warnings`, `cost`, `quality` and `summary`. See [Alerts](#alerts). |
 | `fleet.monitoring.summaryAt` | `"*-*-* 09:00:00"` | When the daily summary is posted: a systemd calendar expression, in the machine's time zone (UTC unless `time.timeZone` is set) unless it names one, such as `"*-*-* 09:00:00 America/Sao_Paulo"`. |
 | `fleet.monitoring.statusPages` | Claude and GitHub | The status pages to follow, by name: `{ claude = "https://status.claude.com"; github = "https://www.githubstatus.com"; }`. Any page run on Atlassian Statuspage works. `{ }` follows none. The names `claude` and `github` matter: the Claude Code and API dashboards read the page named `claude`; renaming or removing it leaves their status panels empty. |
 
@@ -214,29 +213,15 @@ Grafana evaluates the rules in `nix/monitoring/alerts.nix` every minute and post
 | `quality` | Over 10% of Claude's API requests failing, requests given up after every retry, an incident on Claude's status page |
 | `summary` | The daily summary, posted by `fleet-daily-summary` at `fleet.monitoring.summaryAt`: the plan, what the agents did and where the value went, errors, the machine, the status pages' incidents and hints drawn from the figures |
 
-The webhook URLs are secrets, so they stay out of the repository and the Nix store: create a webhook in each Discord channel (Edit channel, Integrations, Webhooks), then, as root on the VPS:
+The webhook URLs are secrets, so they stay out of the repository, the Nix store and `fleet.nix`. Create a webhook in each Discord channel (Edit channel, Integrations, Webhooks, New Webhook, Copy Webhook URL), then, as root on the VPS:
 
 ```bash
-install -d -m 750 -g grafana /var/lib/fleet/discord
-for ch in critical warnings cost quality summary; do
-  read -rp "$ch webhook: " url && printf '%s\n' "$url" > /var/lib/fleet/discord/$ch
-done
-chgrp grafana /var/lib/fleet/discord/* && chmod 640 /var/lib/fleet/discord/*
+fleet alerts
 ```
 
-and point the options at the files in `/etc/nixos/fleet.nix`, then `fleet rebuild`:
+It asks for each channel's URL (Enter keeps the current one, `-` removes it), posts a test message to the channel, saves the URL in `/var/lib/fleet/discord/<channel>` (readable by root and the `grafana` group only) and restarts Grafana: no rebuild. `fleet alerts test` posts a test message to every channel set, and `fleet alerts summary` posts the daily summary now.
 
-```nix
-fleet.monitoring.discord = {
-  critical = "/var/lib/fleet/discord/critical";
-  warnings = "/var/lib/fleet/discord/warnings";
-  cost = "/var/lib/fleet/discord/cost";
-  quality = "/var/lib/fleet/discord/quality";
-  summary = "/var/lib/fleet/discord/summary";
-};
-```
-
-Grafana reads the files when it starts, and does not start while one that is set is missing or unreadable by the `grafana` group: create the files before setting the options. A channel left `null` is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way. To see tomorrow's summary now, as root: `systemctl start fleet-daily-summary`.
+When Grafana starts, `fleet-grafana-alerting` sets up the channels that have a file. A channel without one is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way.
 
 ## Adding a context
 

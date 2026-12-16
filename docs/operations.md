@@ -37,6 +37,7 @@ Grafana runs on the VPS and is reachable from your devices on the tailnet only:
 ```bash
 fleet dashboards        # its address; as root, the admin password too
                         # (--reset-password: if it no longer works)
+fleet alerts            # as root: set, test and apply the Discord webhooks
 ```
 
 | Folder | Dashboard | Shows |
@@ -55,7 +56,7 @@ fleet dashboards        # its address; as root, the admin password too
 
 Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. Claude's status page shows on the Claude Code and API dashboards, and its incidents as red regions on their graphs. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
 
-Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), plus a daily summary; [Alerts](configuration.md#alerts) says how to set the webhooks.
+Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), plus a daily summary; `fleet alerts` sets the webhooks, as root ([Alerts](configuration.md#alerts)).
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 

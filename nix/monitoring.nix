@@ -125,10 +125,45 @@ let
   };
 
   alerts = import ./monitoring/alerts.nix { inherit lib; };
-  # The channels with a webhook, in alerts.channels' order: the first one
-  # also takes the alerts of channels that have none.
-  webhooks = lib.filterAttrs (_: f: f != null) cfg.discord;
-  alertChannels = lib.filter (ch: webhooks ? ${ch} && ch != "summary") alerts.channels;
+  # Each Discord channel's webhook URL, one file each, written by
+  # `fleet alerts`: kept out of the store and out of fleet.nix.
+  discordDir = "/var/lib/fleet/discord";
+  alertingDir = "/run/fleet-grafana-alerting";
+
+  # Grafana's contact points and notification policy, written when Grafana
+  # starts for the channels that have a webhook then: one without sends its
+  # alerts to the first channel set, and with none Grafana only shows them.
+  grafanaAlerting = pkgs.writeShellApplication {
+    name = "fleet-grafana-alerting";
+    runtimeInputs = with pkgs; [ coreutils jq ];
+    text = ''
+      set=()
+      for ch in ${lib.concatStringsSep " " (lib.remove "summary" alerts.channels)}; do
+        [ -s "${discordDir}/$ch" ] && set+=("$ch")
+      done
+      channels=$(printf '%s\n' "''${set[@]}" | jq -R . | jq -sc 'map(select(. != ""))')
+      all='${builtins.toJSON (lib.remove "summary" alerts.channels)}'
+      install -d -m 0750 -g grafana ${alertingDir}
+      # A channel whose file was removed is deleted from Grafana too.
+      jq -n --argjson chs "$channels" --argjson all "$all" '{apiVersion: 1,
+        deleteContactPoints: [($all - $chs)[] | {orgId: 1, uid: "discord-\(.)"}],
+        contactPoints: [$chs[] | {
+        orgId: 1, name: "discord-\(.)",
+        receivers: [{uid: "discord-\(.)", type: "discord", disableResolveMessage: false, settings: {
+          url: "$__file{${discordDir}/\(.)}",
+          title: "{{ template \"fleet.title\" . }}",
+          message: "{{ template \"fleet.message\" . }}",
+          use_discord_username: false}}]}]}' > ${alertingDir}/contact-points.yaml
+      jq -n --argjson chs "$channels" '{apiVersion: 1, policies: (if $chs == [] then [] else [{
+        orgId: 1, receiver: "discord-\($chs[0])",
+        group_by: ["alertname", "grafana_folder"],
+        group_wait: "30s", group_interval: "5m", repeat_interval: "4h",
+        routes: [$chs[] | {receiver: "discord-\(.)", object_matchers: [["channel", "=", .]]}]}] end)}' > ${alertingDir}/policies.yaml
+      chgrp grafana ${alertingDir}/*.yaml
+      chmod 0640 ${alertingDir}/*.yaml
+      echo "alert channels: ''${set[*]:-none}"
+    '';
+  };
 
   dailySummary = pkgs.writeShellApplication {
     name = "fleet-daily-summary";
@@ -169,31 +204,14 @@ in
       description = "How long Loki keeps logs and Tempo keeps traces (a Go duration).";
     };
 
-    discord = lib.mapAttrs (channel: what: lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "/var/lib/fleet/discord/${channel}";
-      description = ''
-        File holding the Discord webhook URL of the channel for ${what}
-        (kept out of the Nix store; Grafana must be able to read it). Null
-        turns the channel off: its alerts go to the first channel set, in
-        the order critical, warnings, cost, quality.
-      '';
-    }) {
-      critical = "the machine or a context down, or about to be";
-      warnings = "what is drifting and needs a look this week";
-      cost = "the plan's windows close to their limits, or on pace to hit them";
-      quality = "Claude failing: API errors, requests given up, incidents on its status page";
-      summary = "the daily summary";
-    };
-
     summaryAt = lib.mkOption {
       type = lib.types.str;
       default = "*-*-* 09:00:00";
       example = "*-*-* 09:00:00 America/Sao_Paulo";
       description = ''
-        When to post the daily summary to the summary channel: a systemd
-        calendar expression, in the machine's time zone unless it names one.
+        When to post the daily summary to the summary channel (set with
+        `fleet alerts`): a systemd calendar expression, in the machine's time
+        zone unless it names one.
       '';
     };
 
@@ -706,59 +724,38 @@ in
   })
 
   # Alerts, to Discord (nix/monitoring/alerts.nix). The rules are always
-  # there, in Grafana's Alerting page; they reach Discord once a channel has
-  # a webhook.
+  # there, in Grafana's Alerting page; they reach Discord once `fleet alerts`
+  # sets a channel's webhook.
   (lib.mkIf (config.fleet.enable && cfg.enable) {
-    # A webhook URL in the store would be readable by every user.
-    assertions = lib.mapAttrsToList (channel: file: {
-      assertion = !lib.hasPrefix builtins.storeDir (toString file);
-      message = "fleet.monitoring.discord.${channel} is in the Nix store, readable by everyone: point it at a file outside it, such as /var/lib/fleet/discord/${channel}.";
-    }) webhooks;
-
     services.grafana.provision.alerting = {
       rules.settings = alerts.rules;
       templates.settings = alerts.templates;
-    } // lib.optionalAttrs (alertChannels != [ ]) {
-      contactPoints.settings = {
-        apiVersion = 1;
-        contactPoints = map (channel: {
-          orgId = 1;
-          name = "discord-${channel}";
-          receivers = [{
-            uid = "discord-${channel}";
-            type = "discord";
-            settings = {
-              url = "$__file{${webhooks.${channel}}}";
-              title = ''{{ template "fleet.title" . }}'';
-              message = ''{{ template "fleet.message" . }}'';
-              use_discord_username = false;
-            };
-            disableResolveMessage = false;
-          }];
-        }) alertChannels;
-      };
-      policies.settings = {
-        apiVersion = 1;
-        policies = [{
-          orgId = 1;
-          receiver = "discord-${builtins.head alertChannels}";
-          group_by = [ "alertname" "grafana_folder" ];
-          group_wait = "30s";
-          group_interval = "5m";
-          repeat_interval = "4h";
-          routes = map (channel: {
-            receiver = "discord-${channel}";
-            object_matchers = [ [ "channel" "=" channel ] ];
-          }) alertChannels;
-        }];
+      contactPoints.path = "${alertingDir}/contact-points.yaml";
+      policies.path = "${alertingDir}/policies.yaml";
+    };
+
+    systemd.services.fleet-grafana-alerting = {
+      description = "fleet: provision Grafana's Discord channels";
+      before = [ "grafana.service" ];
+      requiredBy = [ "grafana.service" ];
+      # Restarting Grafana (as fleet alerts does) rewrites the channels.
+      partOf = [ "grafana.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = lib.getExe grafanaAlerting;
       };
     };
+
+    systemd.tmpfiles.rules = [ "d ${discordDir} 0750 root grafana -" ];
   })
 
   # The daily summary (nix/daily-summary.sh).
-  (lib.mkIf (config.fleet.enable && cfg.enable && cfg.discord.summary != null) {
+  (lib.mkIf (config.fleet.enable && cfg.enable) {
     systemd.services.fleet-daily-summary = {
       description = "fleet: post the daily summary to Discord";
+      # Only once `fleet alerts` has set the summary channel.
+      unitConfig.ConditionFileNotEmpty = "${discordDir}/summary";
       after = [ "prometheus.service" "loki.service" ];
       environment = {
         FLEET_PROMETHEUS = "http://${local ports.prometheus}";
@@ -768,7 +765,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         DynamicUser = true;
-        LoadCredential = "webhook:${cfg.discord.summary}";
+        LoadCredential = "webhook:${discordDir}/summary";
         ExecStart = lib.getExe dailySummary;
       };
     };

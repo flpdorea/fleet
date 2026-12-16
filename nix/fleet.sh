@@ -37,6 +37,10 @@ Anyone:
 As root:
   rebuild   update to the latest release (or the branch it follows) and apply it
             --ref <tag|branch>  switch to another release or branch
+  alerts    set the Discord webhook of each alert channel, test each one,
+            and apply them (no rebuild)
+            [test: post a test message to every channel set]
+            [summary: post the daily summary now]
 
   help      show this message
 EOF
@@ -374,6 +378,95 @@ dashboards() {
   fi
 }
 
+# --- Alerts ---------------------------------------------------------------
+# Each Discord channel's webhook URL lives in its own file, read by Grafana
+# (the alerts) and fleet-daily-summary (the summary). fleet-grafana-alerting
+# provisions the channels that have one when Grafana starts.
+
+DISCORD=/var/lib/fleet/discord
+CHANNELS="critical warnings cost quality summary"
+
+channel_about() {
+  case "$1" in
+    critical) echo "the machine or a context down, or about to be" ;;
+    warnings) echo "what is drifting and needs a look this week" ;;
+    cost)     echo "the plan's windows close to their limits, or on pace to hit them" ;;
+    quality)  echo "Claude failing: API errors, requests given up, incidents" ;;
+    summary)  echo "the daily summary" ;;
+  esac
+}
+
+# post <url> <message>: posts to a Discord webhook, the URL on stdin so it
+# stays out of the process list.
+post() {
+  local body
+  body=$(jq -nc --arg m "$2" '{username: "fleet", content: $m}')
+  printf 'url = "%s"\n' "$1" \
+    | curl -fsS --max-time 15 -K - -H 'Content-Type: application/json' -d "$body" >/dev/null
+}
+
+alerts() {
+  [ "$(id -u)" -eq 0 ] || { echo "fleet alerts: run as root" >&2; exit 1; }
+  case "${1:-}" in
+    "") alerts_setup ;;
+    test) alerts_test ;;
+    summary) systemctl start fleet-daily-summary && echo "Posted the daily summary." ;;
+    *) echo "usage: fleet alerts [test|summary]" >&2; exit 1 ;;
+  esac
+}
+
+alerts_setup() {
+  install -d -m 0750 -o root -g grafana "$DISCORD"
+  echo "For each channel, paste its Discord webhook URL (Edit channel,"
+  echo "Integrations, Webhooks, New Webhook, Copy Webhook URL)."
+  echo "Enter keeps the current one, - removes it. Nothing is shown as you paste."
+  local ch url changed=false
+  for ch in $CHANNELS; do
+    echo
+    if [ -s "$DISCORD/$ch" ]; then echo "$ch: $(channel_about "$ch") [set]"
+    else echo "$ch: $(channel_about "$ch") [not set]"; fi
+    while :; do
+      read -rsp "  webhook URL: " url; echo
+      case "$url" in
+        "") break ;;
+        -) rm -f "$DISCORD/$ch"; changed=true; echo "  removed"; break ;;
+        https://discord.com/api/webhooks/*|https://discordapp.com/api/webhooks/*)
+          if post "$url" "fleet: $ch alerts ($(channel_about "$ch")) will arrive here."; then
+            ( umask 0137; printf '%s\n' "$url" > "$DISCORD/$ch" )
+            chgrp grafana "$DISCORD/$ch"
+            changed=true
+            echo "  saved; a test message was posted to the channel"
+            break
+          fi
+          echo "  Discord refused it; check the URL and paste it again (Enter to skip)" ;;
+        *) echo "  not a Discord webhook URL (https://discord.com/api/webhooks/...)" ;;
+      esac
+    done
+  done
+  if $changed; then
+    systemctl restart grafana
+    echo
+    echo "Applied: Grafana restarted with the channels set."
+  fi
+  echo
+  for ch in $CHANNELS; do
+    if [ -s "$DISCORD/$ch" ]; then printf '  %-9s set\n' "$ch"; else printf '  %-9s not set\n' "$ch"; fi
+  done
+  [ -s "$DISCORD/critical" ] || [ -s "$DISCORD/warnings" ] || [ -s "$DISCORD/cost" ] || [ -s "$DISCORD/quality" ] \
+    || echo "No alert channel set: alerts show in Grafana only."
+}
+
+alerts_test() {
+  local ch any=false
+  for ch in $CHANNELS; do
+    [ -s "$DISCORD/$ch" ] || continue
+    any=true
+    if post "$(cat "$DISCORD/$ch")" "fleet: test message for the $ch channel."; then echo "$ch: posted"
+    else echo "$ch: Discord refused it; run fleet alerts to set it again"; fi
+  done
+  $any || echo "No channel set; run fleet alerts."
+}
+
 case "${1:-}" in
   ""|help|-h|--help) usage ;;
   dashboards) shift; dashboards "$@" ;;
@@ -381,6 +474,7 @@ case "${1:-}" in
   pair)    shift; context; pair "$@" ;;
   status)  context; status ;;
   rebuild) shift; rebuild "$@" ;;
+  alerts)  shift; alerts "$@" ;;
   services) shift; targets "$@"; services ;;
   start|stop|restart) manage "$@" ;;
   run)     shift; run "$@" ;;
