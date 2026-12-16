@@ -438,7 +438,7 @@ in
         };
         overrides.defaults.metrics_generator.processors = [ "local-blocks" ];
         # TraceQL metrics over as long as traces are kept, not Tempo's
-        # default 3h (the dashboards open on a week).
+        # default 3h: the Tools dashboard opens on 24h and can go further.
         query_frontend.metrics.max_duration = cfg.logsRetention;
         usage_report.reporting_enabled = false;
       };
