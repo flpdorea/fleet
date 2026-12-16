@@ -82,7 +82,7 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
    fleet rebuild
    ```
 
-`fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so each harness gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
+`fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so Claude Code gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
 ### Versions (NixOS, Orca, Claude Code, agent-browser)
 
