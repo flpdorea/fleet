@@ -91,6 +91,22 @@ if [ "$FLEET_PRIMARY" = claude ]; then
       # which fleet no longer uses) go too.
       | with_entries(select(.value != [])))' \
     "$settings" "$FLEET_CLAUDE_SETTINGS" >"$tmp" && cat "$tmp" >"$settings"
+
+  # OpenTelemetry (nix/monitoring.nix): with monitoring on, its variables go
+  # into the env block, plus fleet.context so every metric, event and span
+  # says which context it came from; with monitoring off, they come out.
+  if [ -n "${FLEET_CLAUDE_TELEMETRY:-}" ]; then
+    echo "applying Claude Code telemetry settings"
+    jq -s --arg ctx "$FLEET_CONTEXT" '
+      .[0] as $user | .[1] as $tel
+      | ($tel.env + {OTEL_RESOURCE_ATTRIBUTES: "fleet.context=\($ctx)"}) as $env
+      | if $tel.enable
+        then $user | .env = ((.env // {}) + $env)
+        else $user | .env = ((.env // {}) | with_entries(select(.key as $k | $env | has($k) | not)))
+        end
+      | if .env == {} then del(.env) else . end' \
+      "$settings" "$FLEET_CLAUDE_TELEMETRY" >"$tmp" && cat "$tmp" >"$settings"
+  fi
   rm -f "$tmp"
 
   # Our skills (homes/skills) and Anthropic's skill-creator, replaced on

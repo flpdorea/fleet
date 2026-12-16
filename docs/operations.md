@@ -14,7 +14,7 @@ fleet services          # the context's services, and when the polled ones run n
 
 ### Managing the services
 
-Each context runs four services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`), `keyring` (`fleet-keyring-<ctx>`, the gnome-keyring that holds Orca's sign-in) and `agent-comments` (which polls GitHub on a timer). A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
+Each context runs four services, which `fleet` names `orca` (the Orca server), `setup` (`fleet-setup-<ctx>`), `keyring` (`fleet-keyring-<ctx>`, the gnome-keyring that holds Orca's sign-in) and `agent-comments` (which polls GitHub on a timer). A fifth, `fleet-plan-usage-<ctx>`, reads the plan's usage for the dashboards every minute; `fleet` does not manage it, and root reads its log with `journalctl -u fleet-plan-usage-<ctx>`. A context user manages its own context's services, without sudo; root manages every context's, or one with `--context <ctx>`:
 
 ```bash
 fleet restart orca            # asks first: it kills the agents running in Orca
@@ -147,6 +147,8 @@ You can also pick an older generation from the boot menu.
 | Grafana does not start | `journalctl -u grafana -u fleet-grafana-secrets` | Grafana needs `fleet-grafana-secrets` to have created `/var/lib/fleet/grafana/`; its journal says which step failed. |
 | A dashboard shows No data | Grafana's Explore (as `admin`): `up` in Prometheus | A target at `0` is down: `systemctl status` its exporter. With every target up, check the time range, and the Services dashboard's collector panels for data refused. |
 | The collector refuses or drops data | Services dashboard, Collector losses; `journalctl -u opentelemetry-collector` | It refuses data above 1 GiB of memory (`memory_limiter`), and Loki rejects bursts above its ingestion limits; both are in `nix/monitoring.nix`. |
+| The Claude Code dashboards show nothing for a context | `jq .env ~/.claude/settings.json` as the user | The `OTEL_*` variables must be there; `fleet restart setup` writes them. Sessions started before that do not send anything: start a new one. |
+| The plan panels show No data, or the "Plan usage not updating" alert fires | `journalctl -u fleet-plan-usage-<ctx>` as root; `orca account list --json` as the user | Orca must be signed in to the Claude account (`orca auth status`) and its server running. A failed read reports the plan as down rather than stopping. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

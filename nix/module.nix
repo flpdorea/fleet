@@ -92,7 +92,7 @@ let
 in
 {
   imports = [
-    ./monitoring.nix
+    (import ./monitoring.nix { inherit llm-agents; })
     (lib.mkRemovedOptionModule [ "fleet" "ntfyBaseUrl" ] "fleet no longer runs ntfy: the Orca app notifies the phone.")
   ];
 

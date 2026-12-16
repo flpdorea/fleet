@@ -63,7 +63,8 @@ fleet/
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
-│   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana
+│   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
+│   ├── plan-usage.sh         sends each context's subscription usage (from Orca) to the collector
 │   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
 │   ├── fleet.sh              the fleet command (packaged by Nix)
 │   └── setup-user.sh         installs Orca's skills, Claude settings, the caveman plugin and mise runtimes, removes firstmate leftovers
