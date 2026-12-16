@@ -95,6 +95,13 @@ nix flake update llm-agents  # just one input
 
 Then open a pull request, merge it and run `fleet rebuild`.
 
+Orca is not a flake input: `pkgs/orca/source.json` holds its version and the hash of its `.deb`. To move to another release, set the version and the hash that this prints, then build:
+
+```bash
+nix store prefetch-file --json https://github.com/stablyai/orca/releases/download/v<version>/orca-ide_<version>_amd64.deb | jq -r .hash
+nix build .#orca
+```
+
 ### Releases
 
 A machine follows one of two tracks, set by `inputs.fleet.url` in its `/etc/nixos/flake.nix`:
