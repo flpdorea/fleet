@@ -5,4 +5,5 @@
 
 {
   orca = pkgs.callPackage ./orca/package.nix { };
+  claude-code = pkgs.callPackage ./claude-code/package.nix { };
 }
