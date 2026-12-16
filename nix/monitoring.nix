@@ -124,7 +124,7 @@ let
     text = builtins.readFile ./plan-usage.sh;
   };
 
-  alerts = import ./monitoring/alerts.nix { inherit lib; };
+  alerts = import ./monitoring/alerts.nix { inherit lib; inherit (dashboards) panel; };
   # Each Discord channel's webhook URL, one file each, written by
   # `fleet alerts`: kept out of the store and out of fleet.nix.
   discordDir = "/var/lib/fleet/discord";

@@ -10,10 +10,12 @@
 #
 # A rule fires while its query returns a series: each query filters
 # itself down to what is wrong, and returns a positive number then.
-{ lib }:
+{ lib, panel }:
 
 let
-  rule = { uid, title, channel, expr, for ? "5m", summary, description ? "", datasource ? "prometheus", range ? 600 }: {
+  # `link`: the panel that explains the alert (`panel <dashboard uid>
+  # <title>`); the notification links to it.
+  rule = { uid, title, channel, expr, link, for ? "5m", summary, description ? "", datasource ? "prometheus", range ? 600 }: {
     inherit uid title for;
     condition = "C";
     data = [
@@ -40,7 +42,7 @@ let
     noDataState = "OK";
     execErrState = "KeepLast";
     labels = { inherit channel; };
-    annotations = { inherit summary description; };
+    annotations = { inherit summary description; } // link;
     isPaused = false;
   };
 
@@ -59,6 +61,7 @@ let
       (rule {
         uid = "fleet-disk-full";
         title = "Disk almost full";
+        link = panel "fleet-machine" "Free on / and the 7-day forecast";
         channel = "critical";
         expr = "100 * (1 - node_filesystem_avail_bytes{${root}} / node_filesystem_size_bytes{${root}}) > 90";
         summary = "/ is ${value}% full";
@@ -67,6 +70,7 @@ let
       (rule {
         uid = "fleet-memory";
         title = "Memory exhausted";
+        link = panel "fleet-machine" "Memory";
         channel = "critical";
         expr = "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 95";
         for = "10m";
@@ -76,6 +80,7 @@ let
       (rule {
         uid = "fleet-tailnet";
         title = "Tailnet down";
+        link = panel "fleet-machine" "Tailnet";
         channel = "critical";
         expr = ''(1 - max(node_network_carrier{device="tailscale0"}) > 0) or absent(node_network_carrier{device="tailscale0"})'';
         summary = "tailscale0 has no carrier: the VPS is unreachable over SSH and Orca";
@@ -84,6 +89,7 @@ let
       (rule {
         uid = "fleet-disk-week";
         title = "Disk full within a week";
+        link = panel "fleet-machine" "Free on / and the 7-day forecast";
         channel = "warnings";
         expr = "node_filesystem_avail_bytes{${root}} / clamp_min(-deriv(node_filesystem_avail_bytes{${root}}[1d]), 1e-9) / 86400 < 7";
         for = "1h";
@@ -92,6 +98,7 @@ let
       (rule {
         uid = "fleet-oom";
         title = "Out of memory kill";
+        link = panel "fleet-machine" "Swap and OOM kills";
         channel = "warnings";
         expr = "increase(node_vmstat_oom_kill[10m]) > 0";
         for = "0s";
@@ -101,6 +108,7 @@ let
       (rule {
         uid = "fleet-load";
         title = "Machine overloaded";
+        link = panel "fleet-machine" "Load average";
         channel = "warnings";
         expr = "node_load15 / ${cores} > 2";
         for = "30m";
@@ -109,6 +117,7 @@ let
       (rule {
         uid = "fleet-clock";
         title = "Clock not synchronised";
+        link = panel "fleet-machine" "Clock synced";
         channel = "warnings";
         expr = "1 - node_timex_sync_status > 0";
         for = "30m";
@@ -120,6 +129,7 @@ let
       (rule {
         uid = "fleet-unit-failed";
         title = "Unit failed";
+        link = panel "fleet-services" "Unit states";
         channel = "critical";
         expr = ''systemd_unit_state{state="failed"} == 1'';
         summary = "{{ $labels.name }} failed";
@@ -128,6 +138,7 @@ let
       (rule {
         uid = "fleet-orca-down";
         title = "Orca down";
+        link = panel "fleet-services" "Unit states";
         channel = "critical";
         expr = ''1 - systemd_unit_state{name=~"orca-serve-.*", state="active"} > 0'';
         summary = "{{ $labels.name }} is not running: the context's agents are unreachable";
@@ -136,6 +147,7 @@ let
       (rule {
         uid = "fleet-unit-restarts";
         title = "Unit restarting";
+        link = panel "fleet-services" "Restarts";
         channel = "warnings";
         expr = "increase(systemd_service_restart_total[30m]) > 2";
         for = "0s";
@@ -144,6 +156,7 @@ let
       (rule {
         uid = "fleet-target-down";
         title = "Monitoring target down";
+        link = panel "fleet-services" "Unit states";
         channel = "warnings";
         expr = ''1 - up{job!~"statuspage-.*"} > 0'';
         for = "10m";
@@ -152,6 +165,7 @@ let
       (rule {
         uid = "fleet-plan-usage";
         title = "Plan usage not updating";
+        link = panel "claude-overview" "Plan used over time";
         channel = "warnings";
         expr = "1 - fleet_plan_up > 0";
         for = "15m";
@@ -161,6 +175,7 @@ let
       (rule {
         uid = "fleet-statuspage-down";
         title = "Status page unreachable";
+        link = panel "fleet-status" "Read by Prometheus";
         channel = "warnings";
         expr = ''1 - up{job=~"statuspage-.*"} > 0'';
         for = "30m";
@@ -169,6 +184,7 @@ let
       (rule {
         uid = "fleet-github-incident";
         title = "GitHub incident";
+        link = panel "fleet-status" "Open incidents";
         channel = "warnings";
         expr = ''count by (incident, impact, link) (statuspage_incident_info{statuspage="github", impact=~"major|critical"})'';
         for = "0s";
@@ -181,6 +197,7 @@ let
       (rule {
         uid = "claude-plan-high";
         title = "Plan window almost used";
+        link = panel "claude-overview" "Plan used";
         channel = "cost";
         expr = "100 * fleet_plan_used_ratio >= 80";
         for = "0s";
@@ -190,6 +207,7 @@ let
       (rule {
         uid = "claude-week-pace";
         title = "Week heading over the limit";
+        link = panel "claude-overview" "Week at this pace";
         channel = "cost";
         expr = "${pace "weekly"} > 100 and ${elapsed "weekly"} > 0.15";
         for = "1h";
@@ -199,6 +217,7 @@ let
       (rule {
         uid = "claude-session-pace";
         title = "Session heading over the limit";
+        link = panel "claude-overview" "Session at this pace";
         channel = "cost";
         expr = "${pace "session"} > 100 and ${elapsed "session"} > 0.3";
         for = "15m";
@@ -210,6 +229,7 @@ let
       (rule {
         uid = "claude-api-errors";
         title = "Claude API errors";
+        link = panel "claude-api" "Errors by status";
         channel = "quality";
         datasource = "loki";
         range = 900;
@@ -222,6 +242,7 @@ let
       (rule {
         uid = "claude-gave-up";
         title = "Claude gave up on requests";
+        link = panel "claude-api" "Gave up";
         channel = "quality";
         datasource = "loki";
         range = 900;
@@ -232,6 +253,7 @@ let
       (rule {
         uid = "claude-incident";
         title = "Claude incident";
+        link = panel "claude-api" "Open incidents";
         channel = "quality";
         expr = ''count by (incident, impact, link) (statuspage_incident_info{statuspage="claude"})'';
         for = "0s";
@@ -264,6 +286,7 @@ in
         {{ define "fleet.title" }}{{ if eq .Status "firing" }}{{ .CommonLabels.alertname }}{{ else }}Resolved: {{ .CommonLabels.alertname }}{{ end }}{{ end }}
         {{ define "fleet.message" }}{{ range .Alerts }}{{ if eq .Status "firing" }}- {{ else }}- resolved: {{ end }}{{ .Annotations.summary }}
         {{ if and (eq .Status "firing") .Annotations.description }}  {{ .Annotations.description }}
+        {{ end }}{{ if eq .Status "firing" }}  [Open panel]({{ .PanelURL }}) · [Silence]({{ .SilenceURL }})
         {{ end }}{{ end }}{{ end }}
       '';
     }];

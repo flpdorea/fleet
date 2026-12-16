@@ -223,6 +223,8 @@ It asks for each channel's URL (Enter keeps the current one, `-` removes it), po
 
 When Grafana starts, `fleet-grafana-alerting` sets up the channels that have a file. A channel without one is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way.
 
+Each alert names what is wrong and what to check, and links to the dashboard panel that explains it, over the hour before it fired, and to a silence form (silencing needs the `admin` account); the status-page alerts also link to the incident. The links point at Grafana on the tailnet (`http://fleet:<port>`), so they open from your devices on it.
+
 ## Adding a context
 
 1. Add an entry to `homes/contexts.nix` with a new name and a unique port.
