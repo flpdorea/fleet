@@ -102,7 +102,7 @@ nix store prefetch-file --json https://github.com/stablyai/orca/releases/downloa
 nix build .#orca
 ```
 
-Claude Code works the same way, in `pkgs/claude-code/source.json`; Anthropic publishes each version's checksum, so nothing needs downloading:
+agent-browser too, in `pkgs/agent-browser/source.json`, with a second hash for the skills from the same tag (`nix flake prefetch --json github:vercel-labs/agent-browser/v<version> | jq -r .hash`). Claude Code works the same way, in `pkgs/claude-code/source.json`; Anthropic publishes each version's checksum, so nothing needs downloading:
 
 ```bash
 B=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases

@@ -62,7 +62,7 @@ fleet/
 ├── flake.lock                every pinned version (maintained by CI)
 ├── cliff.toml                release notes and versions, from Conventional Commits
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
-├── pkgs/                     the agents fleet packages from their releases (orca, claude-code), one source.json each
+├── pkgs/                     the agents fleet packages from their releases (orca, claude-code, agent-browser), one source.json each
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
