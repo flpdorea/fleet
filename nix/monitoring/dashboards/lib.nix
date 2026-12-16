@@ -153,7 +153,8 @@ rec {
     inherit title description targets w h;
     fieldConfig = fields {
       inherit unit overrides thresholds mappings decimals links noValue;
-      custom = { align = "auto"; cellOptions.type = cellType; filterable = false; inspect = true; };
+      # A low minimum width lets every column fit a narrow screen.
+      custom = { align = "auto"; cellOptions.type = cellType; filterable = false; inspect = true; minWidth = 50; };
     };
     options = {
       showHeader = true;

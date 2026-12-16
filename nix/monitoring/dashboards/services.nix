@@ -67,7 +67,9 @@ d.dashboard {
     })
     (d.stateTimeline {
       title = "Unit states";
-      targets = [ (d.prom ''max by (name) (systemd_unit_state{${watched},state="active"})'' "{{name}}") ];
+      # Short names (orca-serve-personal, not fleet-orca-serve-personal.service)
+      # so the labels fit a phone.
+      targets = [ (d.prom ''label_replace(max by (name) (systemd_unit_state{${watched},state="active"}), "name", "$1", "name", "(?:fleet-)?(.*?)(?:\\.service)?")'' "{{name}}") ];
       mappings = activeMap;
       h = 9;
     })
