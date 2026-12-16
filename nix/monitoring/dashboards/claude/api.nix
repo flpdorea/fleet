@@ -4,6 +4,9 @@
 let
   req = c.events "api_request" + '' | model=~"$model"'';
   err = c.events "api_error" + '' | model=~"$model"'';
+  # Every attempt: a failed one logs api_error, not api_request.
+  # (A regex would also match api_request_body.)
+  attempts = ''${c.stream} | (event_name="api_request" or event_name="api_error") | model=~"$model"'';
 in
 d.dashboard {
   uid = "claude-api";
@@ -24,7 +27,7 @@ d.dashboard {
     (d.stat {
       title = "Error rate";
       description = "Failed attempts over all attempts. Claude Code retries most of them.";
-      targets = [ (d.lokiInstant "(sum(count_over_time(${err} [$__range])) or vector(0)) / sum(count_over_time(${req} [$__range]))") ];
+      targets = [ (d.lokiInstant "(sum(count_over_time(${err} [$__range])) or vector(0)) / sum(count_over_time(${attempts} [$__range]))") ];
       unit = "percentunit";
       thresholds = d.greenToRed 0.02 0.1;
       graph = false;

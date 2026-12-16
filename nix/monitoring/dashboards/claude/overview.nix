@@ -4,7 +4,8 @@
 
 let
   plan = m: "${m}{${c.ctx}}";
-  byWin = m: win: ''max by (fleet_context) (${m}{${c.ctx}, window="${win}"})'';
+  # Claude's windows only: other providers in Orca have windows too.
+  byWin = m: win: ''max by (fleet_context) (${m}{${c.ctx}, provider="claude", window="${win}"})'';
   # Where a window's use ends at the current pace: the share used divided
   # by the share of the window already gone.
   pace = win: "${byWin "fleet_plan_used_ratio" win} / clamp_min(1 - (${byWin "fleet_plan_resets_at_seconds" win} - time()) / (${byWin "fleet_plan_window_minutes" win} * 60), 0.02) * 100";

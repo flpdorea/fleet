@@ -4,7 +4,7 @@
 
 let
   sessionSel = ''session_id=~"''${session:regex}.*"'';
-  convo = ''${c.stream} | ${sessionSel} | event_name=~"user_prompt|assistant_response|tool_result|tool_decision|api_error|compaction|skill_activated|subagent_completed"'';
+  convo = ''${c.stream} | ${sessionSel} | event_name=~"^(user_prompt|assistant_response|tool_result|tool_decision|api_error|compaction|skill_activated|subagent_completed)$"'';
   line = builtins.concatStringsSep "" [
     ''{{ if eq .event_name "user_prompt" }}YOU · {{ .prompt }}''
     ''{{ else if eq .event_name "assistant_response" }}CLAUDE · {{ .response }}''
@@ -64,7 +64,7 @@ d.dashboard {
     (d.logs {
       title = "API bodies";
       description = "Each request (the whole conversation sent) and response, as the API saw them, truncated at 60 KB.";
-      targets = [ (d.loki ''${c.stream} | ${sessionSel} | event_name=~"api_request_body|api_response_body" | line_format `{{ .event_name }} · {{ .body_length }} B{{ if .body_truncated }} (truncated){{ end }} · {{ .body }}`'') ];
+      targets = [ (d.loki ''${c.stream} | ${sessionSel} | event_name=~"^(api_request_body|api_response_body)$" | line_format `{{ .event_name }} · {{ .body_length }} B{{ if .body_truncated }} (truncated){{ end }} · {{ .body }}`'') ];
       newestFirst = false;
       wrap = false;
       h = 14;
