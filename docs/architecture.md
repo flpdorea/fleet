@@ -67,7 +67,8 @@ Machine-wide, the monitoring stack (see [Monitoring](configuration.md#monitoring
 | `prometheus-node-exporter`, `prometheus-systemd-exporter`, `cadvisor` | Expose the machine, its units and its cgroups (each context's slice, each service) to Prometheus. |
 | `prometheus-json-exporter` | Reads the status pages in `fleet.monitoring.statusPages` for Prometheus, once a minute each. |
 | `fleet-plan-usage-<ctx>` | Every minute (timer), as the user: reads the subscription's usage windows from Orca and sends them to the collector. |
-| `grafana` | The dashboards, on port 3000 through the tailnet only. `fleet-grafana-secrets` creates its admin password and secret key on first boot. |
+| `fleet-daily-summary` | At `fleet.monitoring.summaryAt` (timer), as a dynamic user: posts the last day's summary to the `summary` Discord channel. Only with that channel's webhook set. |
+| `grafana` | The dashboards, and the alerts to Discord, on port 3000 through the tailnet only. `fleet-grafana-secrets` creates its admin password and secret key on first boot. |
 
 Also machine-wide: `sshd`, `tailscaled`, the firewall, `nix-ld`, weekly Nix garbage collection, weekly rotation of `/var/log/fleet`, a polkit rule that lets each context user start, stop and restart its own context's units, `fleet-keyring-keys` (creates the keyring keys), and (first boot only) `fleet-bootstrap`.
 

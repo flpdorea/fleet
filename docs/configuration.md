@@ -168,6 +168,8 @@ Options, in `/etc/nixos/fleet.nix`:
 | `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
 | `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
 | `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. Give it in hours, a multiple of 24 (`"720h"`, not `"30d"`): Tempo only takes Go durations, and Loki applies retention by day. |
+| `fleet.monitoring.discord.<channel>` | `null` | The file holding the Discord webhook URL of each channel: `critical`, `warnings`, `cost`, `quality` and `summary`. See [Alerts](#alerts). |
+| `fleet.monitoring.summaryAt` | `"*-*-* 09:00:00"` | When the daily summary is posted: a systemd calendar expression, in the machine's time zone (UTC unless `time.timeZone` is set) unless it names one, such as `"*-*-* 09:00:00 America/Sao_Paulo"`. |
 | `fleet.monitoring.statusPages` | Claude and GitHub | The status pages to follow, by name: `{ claude = "https://status.claude.com"; github = "https://www.githubstatus.com"; }`. Any page run on Atlassian Statuspage works. `{ }` follows none. The names `claude` and `github` matter: the Claude Code and API dashboards read the page named `claude`; renaming or removing it leaves their status panels empty. |
 
 Grafana lets anyone on the tailnet view every dashboard without signing in; changing one needs the `admin` account, whose password `fleet dashboards` prints for root. The dashboards are Nix files (`nix/monitoring/dashboards/*.nix`, written with the helpers in `lib.nix`) turned into JSON at build time: a change made in Grafana's editor is not saved, so edit the Nix file instead, or export the JSON from Grafana and port the change.
@@ -199,6 +201,42 @@ fleet dashboards --reset-password
 ```
 
 Never remove `/var/lib/fleet/grafana/secret-key` alone: what Grafana encrypted with it becomes unreadable.
+
+### Alerts
+
+Grafana evaluates the rules in `nix/monitoring/alerts.nix` every minute and posts to Discord, one webhook per channel, so each kind of alert can have its own channel and notification settings:
+
+| Channel | Gets |
+|---|---|
+| `critical` | `/` over 90% full, memory over 95%, the tailnet down, a failed unit, an `orca-serve-<ctx>` not running |
+| `warnings` | `/` full within a week at the last day's pace, OOM kills, sustained load, an unsynchronised clock, a unit restarting, a Prometheus target down, plan usage not updating, a status page unreachable, a major GitHub incident |
+| `cost` | A plan window 80% used, the week or the 5-hour window on pace to pass its limit |
+| `quality` | Over 10% of Claude's API requests failing, requests given up after every retry, an incident on Claude's status page |
+| `summary` | The daily summary, posted by `fleet-daily-summary` at `fleet.monitoring.summaryAt`: the plan, what the agents did and where the value went, errors, the machine, the status pages' incidents and hints drawn from the figures |
+
+The webhook URLs are secrets, so they stay out of the repository and the Nix store: create a webhook in each Discord channel (Edit channel, Integrations, Webhooks), then, as root on the VPS:
+
+```bash
+install -d -m 750 -g grafana /var/lib/fleet/discord
+for ch in critical warnings cost quality summary; do
+  read -rp "$ch webhook: " url && printf '%s\n' "$url" > /var/lib/fleet/discord/$ch
+done
+chgrp grafana /var/lib/fleet/discord/* && chmod 640 /var/lib/fleet/discord/*
+```
+
+and point the options at the files in `/etc/nixos/fleet.nix`, then `fleet rebuild`:
+
+```nix
+fleet.monitoring.discord = {
+  critical = "/var/lib/fleet/discord/critical";
+  warnings = "/var/lib/fleet/discord/warnings";
+  cost = "/var/lib/fleet/discord/cost";
+  quality = "/var/lib/fleet/discord/quality";
+  summary = "/var/lib/fleet/discord/summary";
+};
+```
+
+A channel left `null` is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way. To see tomorrow's summary now, as root: `systemctl start fleet-daily-summary`.
 
 ## Adding a context
 

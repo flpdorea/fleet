@@ -124,6 +124,18 @@ let
     text = builtins.readFile ./plan-usage.sh;
   };
 
+  alerts = import ./monitoring/alerts.nix { inherit lib; };
+  # The channels with a webhook, in alerts.channels' order: the first one
+  # also takes the alerts of channels that have none.
+  webhooks = lib.filterAttrs (_: f: f != null) cfg.discord;
+  alertChannels = lib.filter (ch: webhooks ? ${ch} && ch != "summary") alerts.channels;
+
+  dailySummary = pkgs.writeShellApplication {
+    name = "fleet-daily-summary";
+    runtimeInputs = with pkgs; [ coreutils gawk gnused jq curl tailscale ];
+    text = builtins.readFile ./daily-summary.sh;
+  };
+
   # Grafana's admin password and the key it encrypts its secrets with,
   # created once on the machine (never in the Nix store).
   grafanaSecrets = "/var/lib/fleet/grafana";
@@ -155,6 +167,34 @@ in
       type = lib.types.str;
       default = "720h";
       description = "How long Loki keeps logs and Tempo keeps traces (a Go duration).";
+    };
+
+    discord = lib.mapAttrs (channel: what: lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/var/lib/fleet/discord/${channel}";
+      description = ''
+        File holding the Discord webhook URL of the channel for ${what}
+        (kept out of the Nix store; Grafana must be able to read it). Null
+        turns the channel off: its alerts go to the first channel set, in
+        the order critical, warnings, cost, quality.
+      '';
+    }) {
+      critical = "the machine or a context down, or about to be";
+      warnings = "what is drifting and needs a look this week";
+      cost = "the plan's windows close to their limits, or on pace to hit them";
+      quality = "Claude failing: API errors, requests given up, incidents on its status page";
+      summary = "the daily summary";
+    };
+
+    summaryAt = lib.mkOption {
+      type = lib.types.str;
+      default = "*-*-* 09:00:00";
+      example = "*-*-* 09:00:00 America/Sao_Paulo";
+      description = ''
+        When to post the daily summary to the summary channel: a systemd
+        calendar expression, in the machine's time zone unless it names one.
+      '';
     };
 
     statusPages = lib.mkOption {
@@ -551,6 +591,9 @@ in
           http_addr = "";
           http_port = cfg.grafanaPort;
           enable_gzip = true;
+          # For the links in alerts: the machine's name on the tailnet
+          # (module.nix's --hostname), which MagicDNS resolves.
+          root_url = "http://fleet:${toString cfg.grafanaPort}/";
         };
         security = {
           admin_user = "admin";
@@ -660,6 +703,76 @@ in
         OnUnitActiveSec = "1min";
       };
     }) contexts;
+  })
+
+  # Alerts, to Discord (nix/monitoring/alerts.nix). The rules are always
+  # there, in Grafana's Alerting page; they reach Discord once a channel has
+  # a webhook.
+  (lib.mkIf (config.fleet.enable && cfg.enable) {
+    services.grafana.provision.alerting = {
+      rules.settings = alerts.rules;
+      templates.settings = alerts.templates;
+    } // lib.optionalAttrs (alertChannels != [ ]) {
+      contactPoints.settings = {
+        apiVersion = 1;
+        contactPoints = map (channel: {
+          orgId = 1;
+          name = "discord-${channel}";
+          receivers = [{
+            uid = "discord-${channel}";
+            type = "discord";
+            settings = {
+              url = "$__file{${webhooks.${channel}}}";
+              title = ''{{ template "fleet.title" . }}'';
+              message = ''{{ template "fleet.message" . }}'';
+              use_discord_username = false;
+            };
+            disableResolveMessage = false;
+          }];
+        }) alertChannels;
+      };
+      policies.settings = {
+        apiVersion = 1;
+        policies = [{
+          orgId = 1;
+          receiver = "discord-${builtins.head alertChannels}";
+          group_by = [ "alertname" "grafana_folder" ];
+          group_wait = "30s";
+          group_interval = "5m";
+          repeat_interval = "4h";
+          routes = map (channel: {
+            receiver = "discord-${channel}";
+            object_matchers = [ [ "channel" "=" channel ] ];
+          }) alertChannels;
+        }];
+      };
+    };
+  })
+
+  # The daily summary (nix/daily-summary.sh).
+  (lib.mkIf (config.fleet.enable && cfg.enable && cfg.discord.summary != null) {
+    systemd.services.fleet-daily-summary = {
+      description = "fleet: post the daily summary to Discord";
+      after = [ "prometheus.service" "loki.service" ];
+      environment = {
+        FLEET_PROMETHEUS = "http://${local ports.prometheus}";
+        FLEET_LOKI = "http://${local ports.loki}";
+        FLEET_GRAFANA_PORT = toString cfg.grafanaPort;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        DynamicUser = true;
+        LoadCredential = "webhook:${cfg.discord.summary}";
+        ExecStart = lib.getExe dailySummary;
+      };
+    };
+    systemd.timers.fleet-daily-summary = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = cfg.summaryAt;
+        Persistent = true;
+      };
+    };
   })
   ];
 }

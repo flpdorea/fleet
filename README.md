@@ -66,6 +66,8 @@ fleet/
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
 │   ├── plan-usage.sh         sends each context's subscription usage (from Orca) to the collector
 │   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
+│   ├── monitoring/alerts.nix Grafana's alert rules and their Discord channels
+│   ├── daily-summary.sh      posts the last day's summary to Discord
 │   ├── fleet.sh              the fleet command (packaged by Nix)
 │   └── setup-user.sh         installs Orca's skills, Claude settings, the caveman plugin and mise runtimes, removes firstmate leftovers
 ├── homes/
