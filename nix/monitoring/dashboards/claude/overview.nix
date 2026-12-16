@@ -20,7 +20,7 @@ d.dashboard {
   variables = c.varsNoModel;
   annotations = s.annotations { pages = "claude"; name = "Claude incidents"; };
   panels = [
-    (s.status { pages = ".*"; h = 3; })
+    (s.status { pages = ".*"; h = 4; })
     (d.row "Plan")
     (d.bargauge {
       title = "Plan used";

@@ -39,7 +39,10 @@ rec {
   components = { pages, w ? 24, h ? 10, legend ? "{{component}}" }: d.stateTimeline {
     title = "Components";
     description = "Each component's state over time, as its status page reported it.";
-    targets = [ (d.prom ''max by (statuspage, component) (statuspage:component:severity{statuspage=~"${pages}", is_group="false", component!~"Visit .*"})'' legend) ];
+    # Without the parenthesised part ("Claude API (api.anthropic.com)"
+    # becomes "Claude API"), so the labels fit; two that end up alike merge
+    # into their worse state.
+    targets = [ (d.prom ''max by (statuspage, component) (label_replace(statuspage:component:severity{statuspage=~"${pages}", is_group="false", component!~"Visit .*"}, "component", "$1", "component", "(.*?) \\(.*\\)"))'' legend) ];
     mappings = componentMappings;
     thresholds = d.steps [ [ "green" null ] [ "blue" 1 ] [ "yellow" 2 ] [ "orange" 3 ] [ "red" 4 ] ];
     inherit w h;
