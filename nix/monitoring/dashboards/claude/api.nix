@@ -15,7 +15,6 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links;
   variables = c.varsContext ++ [ (lib.last c.vars) ];
-  time = "now-24h";
   panels = [
     (d.row "Now")
     (d.stat {

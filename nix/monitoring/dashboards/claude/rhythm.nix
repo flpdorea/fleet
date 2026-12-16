@@ -12,7 +12,6 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links;
   variables = c.varsNoModel;
-  time = "now-30d";
   panels = [
     (d.row "Time")
     ((d.timeseries {

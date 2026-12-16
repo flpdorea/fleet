@@ -14,7 +14,6 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links;
   variables = c.vars;
-  time = "now-7d";
   panels = [
     (d.text {
       content = ''

@@ -18,7 +18,6 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links;
   variables = c.varsContext;
-  time = "now-7d";
   panels = [
     (d.row "Tools")
     (d.stat {

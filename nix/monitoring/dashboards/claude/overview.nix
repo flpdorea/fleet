@@ -18,7 +18,6 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links ++ d.tagLinks "fleet";
   variables = c.varsNoModel;
-  time = "now-7d";
   panels = [
     (d.row "Plan")
     (d.bargauge {

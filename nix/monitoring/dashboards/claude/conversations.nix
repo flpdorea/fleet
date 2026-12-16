@@ -23,7 +23,6 @@ d.dashboard {
   description = "Read a session back: prompts, answers, tool calls, errors, raw API bodies and traces.";
   tags = [ "claude" ];
   links = c.links;
-  time = "now-24h";
   variables = c.varsContext ++ [ (d.textboxVar { name = "session"; label = "Session (id or its start)"; }) ];
   panels = [
     (d.table {
