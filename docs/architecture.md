@@ -72,7 +72,7 @@ Also machine-wide: `sshd`, `tailscaled`, the firewall, `nix-ld`, weekly Nix garb
 
 ## Resource limits
 
-Every context gets the same share of the machine. All of a context's processes run in its user's slice, `user-<uid>.slice`: SSH sessions, the user's systemd manager (rootless Docker), the terminals Orca opens, and the context's system units (`orca-serve-<ctx>`, `fleet-setup-<ctx>`, `fleet-agent-comments-<ctx>`), which are placed there with `Slice=`.
+Every context gets the same share of the machine. All of a context's processes run in its user's slice, `user-<uid>.slice`: SSH sessions, the user's systemd manager (rootless Docker), the terminals Orca opens, and the context's system units (`orca-serve-<ctx>`, `fleet-setup-<ctx>`, `fleet-agent-comments-<ctx>`, `fleet-plan-usage-<ctx>`), which are placed there with `Slice=`.
 
 | Setting | Value | Effect |
 |---|---|---|

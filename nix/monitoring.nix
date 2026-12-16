@@ -200,7 +200,8 @@ in
             spike_limit_mib = 256;
           };
           batch = { };
-          # Agents send counters as deltas by default; Prometheus wants totals.
+          # Claude Code is set to send totals (claudeTelemetry), but other
+          # OTLP senders default to deltas; Prometheus wants totals.
           deltatocumulative = { };
           # Resource attributes (service.name, the agents' session, context
           # and repository) become labels on every point.

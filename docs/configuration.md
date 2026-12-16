@@ -76,6 +76,8 @@ With monitoring on (see [Monitoring](#monitoring)), the same service also sets C
 | `OTEL_METRICS_INCLUDE_VERSION`, `_ENTRYPOINT`, `_REPOSITORY`, `OTEL_RESOURCE_INCLUDE_HOST` | Labels for the Claude Code version, how a session started (`cli`, `sdk-cli`), its repository and the host. |
 | `OTEL_RESOURCE_ATTRIBUTES=fleet.context=<ctx>` | Which context the data comes from. |
 
+Claude Code reads these variables when a session starts: a change reaches the sessions started after `fleet-setup-<ctx>` reran (on `fleet rebuild`), and sessions already running keep the old ones.
+
 That content is kept on the VPS, in Loki and Tempo, for 30 days, and anyone on the tailnet can read it in Grafana: it can hold code, file contents and anything an agent printed, secrets included.
 
 Auto-updates need no setting: the Nix package's wrapper already sets `DISABLE_AUTOUPDATER=1`, and `flake.lock` decides the version.
