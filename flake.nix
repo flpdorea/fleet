@@ -1,16 +1,8 @@
 {
   description = "fleet: headless Orca and its orchestration skills on a NixOS VPS";
 
-  nixConfig = {
-    extra-substituters = [ "https://cache.numtide.com" ];
-    extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
-  };
-
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Orca, Pi and Claude Code, packaged and updated daily by numtide.
-    # No "follows": that way the binaries come prebuilt from their cache.
-    llm-agents.url = "github:numtide/llm-agents.nix";
     # Anthropic's public skills; fleet installs skill-creator from it.
     anthropic-skills = {
       url = "github:anthropics/skills";
@@ -24,9 +16,9 @@
   };
 
   outputs =
-    { self, nixpkgs, llm-agents, anthropic-skills, mattpocock-skills, ... }:
+    { self, nixpkgs, anthropic-skills, mattpocock-skills, ... }:
     {
-      nixosModules.default = import ./nix/module.nix { inherit self llm-agents anthropic-skills mattpocock-skills; };
+      nixosModules.default = import ./nix/module.nix { inherit self anthropic-skills mattpocock-skills; };
 
       # The agents fleet packages itself (pkgs/); the module builds them with
       # the machine's nixpkgs, these are for CI and the update workflow.

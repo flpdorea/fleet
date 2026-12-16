@@ -1,16 +1,15 @@
-{ self, llm-agents, anthropic-skills, mattpocock-skills }:
+{ self, anthropic-skills, mattpocock-skills }:
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.fleet;
-  # fleet's own packages (pkgs/) take precedence over llm-agents'.
-  agentsFor = pkgs: llm-agents.packages.${pkgs.stdenv.hostPlatform.system} // import ../pkgs { inherit pkgs; };
+  # Orca, Claude Code and agent-browser, packaged in pkgs/.
+  agentsFor = pkgs: import ../pkgs { inherit pkgs; };
   agents = agentsFor pkgs;
   allContexts = import ../homes/contexts.nix;
   contexts = lib.getAttrs cfg.contexts allContexts;
   forContexts = f: lib.mkMerge (lib.mapAttrsToList f contexts);
 
-  primaryPkg = { pi = agents.pi; claude = agents.claude-code; };
 
   # Day-to-day command: login | pair | status for context users, the service
   # commands for both, rebuild for root, and a help message when run without
@@ -144,8 +143,6 @@ in
 
       nix.settings = {
         experimental-features = [ "nix-command" "flakes" ];
-        extra-substituters = [ "https://cache.numtide.com" ];
-        extra-trusted-public-keys = [ "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=" ];
       };
       nix.gc = {
         automatic = true;
@@ -195,8 +192,7 @@ in
         (with pkgs; [ git gh tmux jq curl nodejs_22 mise gcc gnumake pkg-config ])
         # agent-browser: headless browser for agents (visual-validation skill),
         # wrapped with its own Nix Chromium.
-        ++ [ agents.orca agents.agent-browser fleetCli ]
-        ++ lib.unique (lib.mapAttrsToList (_: c: primaryPkg.${c.primary}) contexts);
+        ++ [ agents.orca agents.claude-code agents.agent-browser fleetCli ];
 
       # Per-user PATH (mise shims first) and global npm prefix, no sudo needed.
       environment.extraInit = ''
@@ -296,7 +292,7 @@ in
 
       systemd.services = forContexts (ctx: c: {
         # Prepares the user: installs Orca's orca-cli and orchestration skills
-        # globally for the context's harness. Runs at boot and on every rebuild
+        # globally for Claude Code. Runs at boot and on every rebuild
         # that changes the repo or Orca, so the skills follow Orca updates.
         "fleet-setup-${ctx}" = {
           description = "fleet: prepare ${ctx}";
@@ -308,7 +304,6 @@ in
             # gh finds its token in the keyring as well as in hosts.yml.
             DBUS_SESSION_BUS_ADDRESS = userBus c;
             FLEET_CONTEXT = ctx;
-            FLEET_PRIMARY = c.primary;
             FLEET_CLAUDE_SETTINGS = "${../homes/claude-settings.json}";
             FLEET_CLAUDE_MD = "${../homes/CLAUDE.md}";
             FLEET_CLAUDE_SKILLS = "${claudeSkills}";
@@ -463,7 +458,6 @@ in
             # gh finds its token in the keyring as well as in hosts.yml.
             DBUS_SESSION_BUS_ADDRESS = userBus c;
             FLEET_CONTEXT = ctx;
-            FLEET_PRIMARY = c.primary;
           };
           serviceConfig = {
             Type = "oneshot";

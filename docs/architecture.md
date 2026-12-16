@@ -4,9 +4,8 @@
 
 | Piece | Role |
 |---|---|
-| Orca's `orchestration` and `orca-cli` skills | Installed globally for each context's harness, so an agent can drive Orca or dispatch work to other agents when asked. |
+| Orca's `orchestration` and `orca-cli` skills | Installed globally for Claude Code in each context, so an agent can drive Orca or dispatch work to other agents when asked. |
 | [Orca](https://github.com/stablyai/orca) | Owns each agent's git worktree and terminal, and its GitHub integration. Runs headless on the VPS (`orca-ide serve`); the Orca app on your Mac or phone is just a client. |
-| Pi | Optional alternative harness (`primary = "pi"`). Uses GPT-5.6 models through the ChatGPT subscription (`openai-codex` provider). |
 | Claude Code | The harness of both contexts, each with its own account. Uses Claude Opus 5.5 and Fable 5.1. |
 | NixOS + this flake | Declares the whole machine and pins every version. |
 | Tailscale | Private network between the VPS and your devices. Orca is only reachable through it. |
@@ -40,8 +39,8 @@ So per-context separation through environment variables (a different `GH_CONFIG_
 |---|---|
 | GitHub account | `~/.config/gh` |
 | Git identity | `~/.gitconfig` |
-| Claude or Pi login | `~/.claude`, `~/.pi/agent` |
-| Global harness config and skills | `~/.claude`, `~/.pi/agent` |
+| Claude login | `~/.claude` |
+| Global Claude Code config and skills | `~/.claude` |
 | Orca projects, worktrees, terminals | that user's Orca server |
 
 No environment juggling, and a mistake in one context cannot touch the other's credentials.
@@ -52,7 +51,7 @@ Per context (`<ctx>` is `personal` or `work`):
 
 | Unit | Type | Does |
 |---|---|---|
-| `fleet-setup-<ctx>` | oneshot, as the user | Installs Orca's `orca-cli` and `orchestration` skills globally for the context's harness, and removes what firstmate left on older installs (its clone, `no-mistakes`, `treehouse`, the `*-axi` tools and their hooks). Reruns when the repo or Orca changes. |
+| `fleet-setup-<ctx>` | oneshot, as the user | Installs Orca's `orca-cli` and `orchestration` skills globally for Claude Code, and removes what firstmate left on older installs (its clone, `no-mistakes`, `treehouse`, the `*-axi` tools and their hooks). Reruns when the repo or Orca changes. |
 | `orca-serve-<ctx>` | long-running, as the user | Waits for the Tailscale IP, then runs `orca-ide serve --port <port> --pairing-address <tailscale ip>`, with `DBUS_SESSION_BUS_ADDRESS` set to the user's session bus so that Orca finds `fleet-keyring-<ctx>` and can save its account sign-in (`orca auth login`). Logs to `/var/log/fleet/orca-<ctx>.log`. Not restarted by rebuilds. |
 | `fleet-keyring-<ctx>` | long-running, as the user | gnome-keyring's Secret Service on the user's session bus (`/run/user/<uid>/bus`), with the login keyring unlocked by the key in `/var/lib/fleet/keyring/<ctx>`, which systemd passes on stdin. Orca seals its sign-in with it, and does not start until it is unlocked. Gives up after 5 failed starts in 10 minutes. Logs to `/var/log/fleet/keyring-<ctx>.log`. It encrypts the secrets at rest against a copy of the home directory alone; it gives no isolation from processes running as the user, agents included, which can read any secret while it is unlocked. |
 | `fleet-agent-comments-<ctx>` | oneshot, as the user, every minute (timer) | Starts an agent in a new worktree for each new `/agent` comment of the user's GitHub account on an issue of a repo in the context's Orca, then reacts to the comment and replies with the worktree. See [Daily use](operations.md#starting-an-agent-from-an-issue). The first run records the time without starting anything. |
@@ -110,7 +109,6 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 |---|---|
 | NixOS, system packages | `nixpkgs` in `flake.lock` |
 | Orca, Claude Code, agent-browser | `pkgs/<package>/source.json`: the release and the hash of what it downloads |
-| Pi | `llm-agents` in `flake.lock` |
 | nixos-infect | Commit hard-coded in `install.sh` |
 | Orca skills | **Not pinned.** `orca skills install` fetches them from the Orca repo. |
 | Anthropic's `skill-creator` | `anthropic-skills` in `flake.lock` |

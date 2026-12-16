@@ -4,7 +4,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 
 | I want to change | File |
 |---|---|
-| A context's harness or Orca port | `homes/contexts.nix` |
+| A context's Orca port | `homes/contexts.nix` |
 | Which Orca skills are installed | `nix/setup-user.sh` |
 | Claude Code settings (`work`) | `homes/claude-settings.json` |
 | Claude Code global instructions (`work`) | `homes/CLAUDE.md` |
@@ -25,15 +25,14 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 
 ```nix
 {
-  personal = { primary = "claude"; orcaPort = 6768; uid = 1000; };
-  work     = { primary = "claude"; orcaPort = 6769; uid = 1001; };
+  personal = { orcaPort = 6768; uid = 1000; };
+  work     = { orcaPort = 6769; uid = 1001; };
 }
 ```
 
 | Field | Meaning |
 |---|---|
 | attribute name | The context name. Also the Linux user name. |
-| `primary` | The harness installed for the context, logged in by `fleet login`, and the one that gets the Orca skills: `pi` or `claude`. |
 | `orcaPort` | The port that context's Orca server listens on. Must be unique. |
 | `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
 
@@ -42,10 +41,10 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 `fleet-setup-<ctx>` runs, as the context user:
 
 ```bash
-orca skills install --skill orca-cli --skill orchestration --agent <harness>
+orca skills install --skill orca-cli --skill orchestration --agent claude-code
 ```
 
-That installs Orca's own skills globally for the harness (`~/.claude/skills` for Claude Code, Pi's skills directory for Pi), so every session of that user can use them, not just one project:
+That installs Orca's own skills globally for Claude Code (`~/.claude/skills`), so every session of that user can use them, not just one project:
 
 | Skill | What it gives the agent |
 |---|---|
@@ -58,7 +57,7 @@ Which model and effort an agent gets is chosen when you start it in the Orca app
 
 ## Claude Code settings
 
-For contexts whose harness is `claude`, `fleet-setup-<ctx>` merges `homes/claude-settings.json` into `~/.claude/settings.json`. It merges instead of replacing because Orca writes its hooks and status line to the same file. Hooks would be appended to the lists Orca keeps for each event; fleet sets none today, and the `fleet-claude-hook` entries an older version added are dropped on every run. Keys set in the repo win on every rebuild, so a `/config` change to one of them lasts only until the next rebuild; keys the repo doesn't set stay as the user left them. Removing a key from the repo doesn't remove it from the user's file.
+`fleet-setup-<ctx>` merges `homes/claude-settings.json` into `~/.claude/settings.json`. It merges instead of replacing because Orca writes its hooks and status line to the same file. Hooks would be appended to the lists Orca keeps for each event; fleet sets none today, and the `fleet-claude-hook` entries an older version added are dropped on every run. Keys set in the repo win on every rebuild, so a `/config` change to one of them lasts only until the next rebuild; keys the repo doesn't set stay as the user left them. Removing a key from the repo doesn't remove it from the user's file.
 
 | Key | Why |
 |---|---|

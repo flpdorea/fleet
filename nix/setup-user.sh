@@ -1,6 +1,6 @@
 # Prepares one context user. Runs as that user, from the
 # fleet-setup-<context> service. Variables set by the Nix module:
-#   FLEET_CONTEXT, FLEET_PRIMARY, FLEET_CLAUDE_SETTINGS, FLEET_CLAUDE_MD,
+#   FLEET_CONTEXT, FLEET_CLAUDE_SETTINGS, FLEET_CLAUDE_MD,
 #   FLEET_CLAUDE_SKILLS
 set -euo pipefail
 
@@ -55,15 +55,11 @@ drop_axi_hooks() {
 drop_axi_hooks "$HOME/.claude/settings.json"
 drop_axi_hooks "$HOME/.codex/hooks.json"
 
-# Orca's own orchestration skills, installed globally for this context's
-# harness (~/.claude/skills for Claude Code). The skills CLI fetches
-# them from the Orca repo, so they are not pinned; reinstalling just refreshes them.
-case "$FLEET_PRIMARY" in
-  claude) agent=claude-code ;;
-  *)      agent="$FLEET_PRIMARY" ;;
-esac
-echo "installing Orca skills for $agent"
-orca skills install --skill orca-cli --skill orchestration --agent "$agent"
+# Orca's own orchestration skills, installed globally for Claude Code
+# (~/.claude/skills). The skills CLI fetches them from the Orca repo, so
+# they are not pinned; reinstalling just refreshes them.
+echo "installing Orca skills for claude-code"
+orca skills install --skill orca-cli --skill orchestration --agent claude-code
 
 # Our Claude Code settings (homes/claude-settings.json), merged over the
 # user's: Orca writes its hooks and status line to the same file, so it
@@ -73,64 +69,62 @@ orca skills install --skill orca-cli --skill orchestration --agent "$agent"
 # previous run added (fleet no longer ships that hook, so this only cleans
 # them up). The global instructions (homes/CLAUDE.md) belong to the repo
 # and are replaced on every run.
-if [ "$FLEET_PRIMARY" = claude ]; then
-  echo "applying Claude Code settings and instructions"
-  mkdir -p "$HOME/.claude"
-  install -m 644 "$FLEET_CLAUDE_MD" "$HOME/.claude/CLAUDE.md"
-  settings="$HOME/.claude/settings.json"
-  [ -s "$settings" ] || echo '{}' >"$settings"
-  tmp=$(mktemp)
-  jq -s '
-    .[0] as $user | .[1] as $ours
-    | ($user * ($ours | del(.hooks)))
-    | .hooks = (reduce (($ours.hooks // {}) | to_entries[]) as $e (
-        ($user.hooks // {})
-        | map_values(map(select(any(.hooks[]?; (.command // "") | startswith("fleet-claude-hook")) | not)));
-        .[$e.key] = (.[$e.key] // []) + $e.value)
-      # Events left with no hook once ours are dropped (Notification and Stop,
-      # which fleet no longer uses) go too.
-      | with_entries(select(.value != [])))' \
-    "$settings" "$FLEET_CLAUDE_SETTINGS" >"$tmp" && cat "$tmp" >"$settings"
+echo "applying Claude Code settings and instructions"
+mkdir -p "$HOME/.claude"
+install -m 644 "$FLEET_CLAUDE_MD" "$HOME/.claude/CLAUDE.md"
+settings="$HOME/.claude/settings.json"
+[ -s "$settings" ] || echo '{}' >"$settings"
+tmp=$(mktemp)
+jq -s '
+  .[0] as $user | .[1] as $ours
+  | ($user * ($ours | del(.hooks)))
+  | .hooks = (reduce (($ours.hooks // {}) | to_entries[]) as $e (
+      ($user.hooks // {})
+      | map_values(map(select(any(.hooks[]?; (.command // "") | startswith("fleet-claude-hook")) | not)));
+      .[$e.key] = (.[$e.key] // []) + $e.value)
+    # Events left with no hook once ours are dropped (Notification and Stop,
+    # which fleet no longer uses) go too.
+    | with_entries(select(.value != [])))' \
+  "$settings" "$FLEET_CLAUDE_SETTINGS" >"$tmp" && cat "$tmp" >"$settings"
 
-  # OpenTelemetry (nix/monitoring.nix): with monitoring on, its variables go
-  # into the env block, plus fleet.context so every metric, event and span
-  # says which context it came from; with monitoring off, they come out.
-  if [ -n "${FLEET_CLAUDE_TELEMETRY:-}" ]; then
-    echo "applying Claude Code telemetry settings"
-    jq -s --arg ctx "$FLEET_CONTEXT" '
-      .[0] as $user | .[1] as $tel
-      | ($tel.env + {OTEL_RESOURCE_ATTRIBUTES: "fleet.context=\($ctx)"}) as $env
-      | if $tel.enable
-        then $user | .env = ((.env // {}) + $env)
-        else $user | .env = ((.env // {}) | with_entries(select(.key as $k | $env | has($k) | not)))
-        end
-      | if .env == {} then del(.env) else . end' \
-      "$settings" "$FLEET_CLAUDE_TELEMETRY" >"$tmp" && cat "$tmp" >"$settings"
-  fi
-  rm -f "$tmp"
-
-  # Our skills (homes/skills) and Anthropic's skill-creator, replaced on
-  # every run. Store copies are read-only, so make them writable again.
-  echo "installing Claude Code skills"
-  mkdir -p "$HOME/.claude/skills"
-  for skill in "$FLEET_CLAUDE_SKILLS"/*/; do
-    dest="$HOME/.claude/skills/$(basename "$skill")"
-    rm -rf "$dest"
-    cp -r "${skill%/}" "$dest"
-    chmod -R u+w "$dest"
-  done
-
-  # The caveman plugin (terse replies, on by default), from the marketplace
-  # declared in homes/claude-settings.json. Not pinned: every run refreshes
-  # the marketplace and updates the plugin. A network failure must not
-  # block the rest of the setup; the next rebuild retries.
-  echo "installing the caveman plugin"
-  { claude plugin marketplace add JuliusBrussee/caveman \
-      && claude plugin marketplace update caveman \
-      && claude plugin install caveman@caveman \
-      && claude plugin update caveman@caveman; } >/dev/null \
-    || echo "caveman install failed; run 'claude plugin install caveman@caveman' as $FLEET_CONTEXT" >&2
+# OpenTelemetry (nix/monitoring.nix): with monitoring on, its variables go
+# into the env block, plus fleet.context so every metric, event and span
+# says which context it came from; with monitoring off, they come out.
+if [ -n "${FLEET_CLAUDE_TELEMETRY:-}" ]; then
+  echo "applying Claude Code telemetry settings"
+  jq -s --arg ctx "$FLEET_CONTEXT" '
+    .[0] as $user | .[1] as $tel
+    | ($tel.env + {OTEL_RESOURCE_ATTRIBUTES: "fleet.context=\($ctx)"}) as $env
+    | if $tel.enable
+      then $user | .env = ((.env // {}) + $env)
+      else $user | .env = ((.env // {}) | with_entries(select(.key as $k | $env | has($k) | not)))
+      end
+    | if .env == {} then del(.env) else . end' \
+    "$settings" "$FLEET_CLAUDE_TELEMETRY" >"$tmp" && cat "$tmp" >"$settings"
 fi
+rm -f "$tmp"
+
+# Our skills (homes/skills) and Anthropic's skill-creator, replaced on
+# every run. Store copies are read-only, so make them writable again.
+echo "installing Claude Code skills"
+mkdir -p "$HOME/.claude/skills"
+for skill in "$FLEET_CLAUDE_SKILLS"/*/; do
+  dest="$HOME/.claude/skills/$(basename "$skill")"
+  rm -rf "$dest"
+  cp -r "${skill%/}" "$dest"
+  chmod -R u+w "$dest"
+done
+
+# The caveman plugin (terse replies, on by default), from the marketplace
+# declared in homes/claude-settings.json. Not pinned: every run refreshes
+# the marketplace and updates the plugin. A network failure must not
+# block the rest of the setup; the next rebuild retries.
+echo "installing the caveman plugin"
+{ claude plugin marketplace add JuliusBrussee/caveman \
+    && claude plugin marketplace update caveman \
+    && claude plugin install caveman@caveman \
+    && claude plugin update caveman@caveman; } >/dev/null \
+  || echo "caveman install failed; run 'claude plugin install caveman@caveman' as $FLEET_CONTEXT" >&2
 
 # The gh-stack extension for stacked PRs (homes/skills/gh-stack). Needs the
 # network, and usually `gh auth login` for rate limits; a failure must not
