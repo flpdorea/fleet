@@ -75,8 +75,8 @@ while IFS=$'\t' read -r ctx _; do
   line="**$ctx**"
   while IFS=$'\t' read -r window used; do
     line+=" · $window $(pct "$used")"
-  done < <(prom_by "max by (window) (fleet_plan_used_ratio{fleet_context=\"$ctx\"})" window | sort)
-  week_pace=$(prom "100 * max(fleet_plan_used_ratio{fleet_context=\"$ctx\",window=\"weekly\"}) / clamp_min(1 - (max(fleet_plan_resets_at_seconds{fleet_context=\"$ctx\",window=\"weekly\"}) - time()) / (max(fleet_plan_window_minutes{fleet_context=\"$ctx\",window=\"weekly\"}) * 60), 0.02)")
+  done < <(prom_by "max by (window) (fleet_plan_used_ratio{fleet_context=\"$ctx\",provider=\"claude\"})" window | sort)
+  week_pace=$(prom "100 * max(fleet_plan_used_ratio{fleet_context=\"$ctx\",provider=\"claude\",window=\"weekly\"}) / clamp_min(1 - (max(fleet_plan_resets_at_seconds{fleet_context=\"$ctx\",provider=\"claude\",window=\"weekly\"}) - time()) / (max(fleet_plan_window_minutes{fleet_context=\"$ctx\",provider=\"claude\",window=\"weekly\"}) * 60), 0.02)")
   line+=" · week on pace for $(printf "%.0f" "$week_pace")%"
   plan+="$line"$'\n'
 done < <(prom_by 'max by (fleet_context) (fleet_plan_up)' fleet_context)
@@ -94,14 +94,16 @@ incidents=$(prom_by 'max by (statuspage, incident) (max_over_time(statuspage:inc
 
 # Hints: what the figures suggest doing differently.
 hints=()
-if gt "$requests" 0; then
+# A failed attempt logs api_error and no api_request.
+attempts=$(calc "$requests + $api_errors")
+if gt "$attempts" 0; then
   gt 0.7 "$cache" && gt "$tokens" 100000 &&
     hints+=("Only $(pct "$cache") of the input came from the prompt cache: long pauses mid-session and edits to CLAUDE.md or settings rebuild it.")
   per_prompt=$(calc "$prompts > 0 ? $requests / $prompts : 0")
   gt "$per_prompt" 15 &&
     hints+=("$(printf '%.0f' "$per_prompt") API requests per prompt: agents loop long before answering. Narrower prompts, or a plan first, cut that.")
-  gt "$(calc "$api_errors / $requests")" 0.05 &&
-    hints+=("$(pct "$(calc "$api_errors / $requests")") of the API requests failed: see the API dashboard and Claude's status page.")
+  gt "$(calc "$api_errors / $attempts")" 0.05 &&
+    hints+=("$(pct "$(calc "$api_errors / $attempts")") of the API requests failed: see the API dashboard and Claude's status page.")
 fi
 gt "$tool_calls" 20 && gt "$(calc "$tool_failed / $tool_calls")" 0.15 &&
   hints+=("$(pct "$(calc "$tool_failed / $tool_calls")") of the tool calls failed: the Tools dashboard shows which.")
@@ -146,4 +148,7 @@ if $dry_run; then
   jq . <<<"$payload"
   exit 0
 fi
-curl -sf -H 'Content-Type: application/json' -d "$payload" "$(cat "$CREDENTIALS_DIRECTORY/webhook")" >/dev/null
+# The URL goes through stdin as curl config, not argv, where any local user
+# could read it in the process list.
+printf 'url = "%s"\n' "$(cat "$CREDENTIALS_DIRECTORY/webhook")" \
+  | curl -sf -K - -H 'Content-Type: application/json' -d "$payload" >/dev/null

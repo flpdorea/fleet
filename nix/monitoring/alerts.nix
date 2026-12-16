@@ -50,7 +50,7 @@ let
   claudeEvents = name: ''{service_name="claude-code"} | event_name="${name}"'';
 
   # The share of a plan window gone, and where its use ends at this pace.
-  win = m: w: ''max by (fleet_context) (${m}{window="${w}"})'';
+  win = m: w: ''max by (fleet_context) (${m}{provider="claude", window="${w}"})'';
   elapsed = w: "(1 - (${win "fleet_plan_resets_at_seconds" w} - time()) / (${win "fleet_plan_window_minutes" w} * 60))";
   pace = w: "100 * ${win "fleet_plan_used_ratio" w} / clamp_min(${elapsed w}, 0.02)";
 
@@ -213,9 +213,10 @@ let
         channel = "quality";
         datasource = "loki";
         range = 900;
-        expr = ''(sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) / sum by (fleet_context) (count_over_time(${claudeEvents "api_request"} [15m])) > 0.1) and sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) >= 3'';
+        # A failed attempt logs api_error and no api_request: divide by both.
+        expr = ''(sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) / sum by (fleet_context) (count_over_time({service_name="claude-code"} | (event_name="api_request" or event_name="api_error") [15m])) > 0.1) and sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) >= 3'';
         for = "0s";
-        summary = "{{ $labels.fleet_context }}: {{ printf \"%.0f\" (mul $values.A.Value 100) }}% of the API requests failed in 15 minutes";
+        summary = "{{ $labels.fleet_context }}: {{ humanizePercentage $values.A.Value }} of the API requests failed in 15 minutes";
         description = "The API dashboard shows the status codes; Claude's status page may explain them.";
       })
       (rule {

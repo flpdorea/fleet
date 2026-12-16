@@ -709,6 +709,12 @@ in
   # there, in Grafana's Alerting page; they reach Discord once a channel has
   # a webhook.
   (lib.mkIf (config.fleet.enable && cfg.enable) {
+    # A webhook URL in the store would be readable by every user.
+    assertions = lib.mapAttrsToList (channel: file: {
+      assertion = !lib.hasPrefix builtins.storeDir (toString file);
+      message = "fleet.monitoring.discord.${channel} is in the Nix store, readable by everyone: point it at a file outside it, such as /var/lib/fleet/discord/${channel}.";
+    }) webhooks;
+
     services.grafana.provision.alerting = {
       rules.settings = alerts.rules;
       templates.settings = alerts.templates;

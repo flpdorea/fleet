@@ -236,7 +236,7 @@ fleet.monitoring.discord = {
 };
 ```
 
-A channel left `null` is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way. To see tomorrow's summary now, as root: `systemctl start fleet-daily-summary`.
+Grafana reads the files when it starts, and does not start while one that is set is missing or unreadable by the `grafana` group: create the files before setting the options. A channel left `null` is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way. To see tomorrow's summary now, as root: `systemctl start fleet-daily-summary`.
 
 ## Adding a context
 
