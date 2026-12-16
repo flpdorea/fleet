@@ -173,6 +173,8 @@ fleet dashboards
 
 It prints Grafana's address on the tailnet (and, as root, the admin password). Open it from a device on the tailnet: the dashboards need no sign-in.
 
+Optionally, to get alerts and a daily summary on Discord, create a webhook in each channel you want and run, as root, `fleet alerts` (see [Alerts](configuration.md#alerts)).
+
 ## Notifications on the phone
 
 The Orca app notifies the phone itself, for example when an agent waits for you or finishes. Pair Orca Mobile with `fleet pair --mobile` (above) and allow its notifications on the phone.

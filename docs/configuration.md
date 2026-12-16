@@ -13,6 +13,9 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | Packages, firewall, services | `nix/module.nix` |
 | Monitoring: collector, stores, Grafana, ports and retention | `nix/monitoring.nix` |
 | Grafana dashboards | `nix/monitoring/dashboards/` |
+| Alert rules and the Discord message | `nix/monitoring/alerts.nix` |
+| The daily summary | `nix/daily-summary.sh` |
+| How the plan's usage is read | `nix/plan-usage.sh` |
 | Pinned versions | `flake.lock` (`nix flake update`, or let CI do it) |
 | Which contexts this machine runs, SSH keys, polled services turned off, the `fleet.monitoring.*` options | `/etc/nixos/fleet.nix` on the VPS |
 
@@ -210,7 +213,7 @@ Grafana evaluates the rules in `nix/monitoring/alerts.nix` every minute and post
 | `critical` | `/` over 90% full, memory over 95%, the tailnet down, a failed unit, an `orca-serve-<ctx>` not running |
 | `warnings` | `/` full within a week at the last day's pace, OOM kills, sustained load, an unsynchronised clock, a unit restarting, a Prometheus target down, plan usage not updating, a status page unreachable, a major GitHub incident |
 | `cost` | A plan window 80% used, the week or the 5-hour window on pace to pass its limit |
-| `quality` | Over 10% of Claude's API requests failing, requests given up after every retry, an incident on Claude's status page |
+| `quality` | Over 10% of Claude's API requests failing in 15 minutes (and at least 3 failures), requests given up after every retry, an incident on Claude's status page |
 | `summary` | The daily summary, posted by `fleet-daily-summary` at `fleet.monitoring.summaryAt`: the plan, what the agents did and where the value went, errors, the machine, the status pages' incidents and hints drawn from the figures |
 
 The webhook URLs are secrets, so they stay out of the repository, the Nix store and `fleet.nix`. Create a webhook in each Discord channel (Edit channel, Integrations, Webhooks, New Webhook, Copy Webhook URL), then, as root on the VPS:
@@ -219,11 +222,30 @@ The webhook URLs are secrets, so they stay out of the repository, the Nix store 
 fleet alerts
 ```
 
-It asks for each channel's URL (Enter keeps the current one, `-` removes it), posts a test message to the channel, saves the URL in `/var/lib/fleet/discord/<channel>` (readable by root and the `grafana` group only) and restarts Grafana: no rebuild. `fleet alerts test` posts a test message to every channel set, and `fleet alerts summary` posts the daily summary now.
+It asks for each channel's URL (Enter keeps the current one, `-` removes it), posts a test message to the channel, saves the URL in `/var/lib/fleet/discord/<channel>` (readable by root and the `grafana` group only) and restarts Grafana: no rebuild. `fleet alerts test` posts a test message to every channel set, and `fleet alerts summary` posts the daily summary now (once the `summary` channel is set).
 
 When Grafana starts, `fleet-grafana-alerting` sets up the channels that have a file. A channel without one is off: its alerts go to the first channel set, in the order critical, warnings, cost, quality, and with no `summary` there is no daily summary. The rules show in Grafana's Alerting page either way.
 
-Each alert names what is wrong and what to check, and links to the dashboard panel that explains it, over the hour before it fired, and to a silence form (silencing needs the `admin` account); the status-page alerts also link to the incident. The links point at Grafana on the tailnet (`http://fleet:<port>`), so they open from your devices on it.
+Each alert names what is wrong and what to check, and links to the dashboard panel that explains it, over the hour before it fired, and to a silence form (silencing needs the `admin` account); the status-page alerts also link to the incident. The links point at Grafana on the tailnet (`http://fleet:<port>`), so they open from your devices on it, with MagicDNS on.
+
+Grafana waits 30 seconds to group alerts that fire together (by rule and folder), then sends what changed in a group at most every 5 minutes, repeats an alert still firing every 4 hours, and posts a "Resolved" message when it clears. A rule whose query fails, for example while a store restarts, keeps its last state rather than flapping.
+
+The status-page alerts depend on the page names in `fleet.monitoring.statusPages`: "Claude incident" watches the page named `claude`, "GitHub incident" the page named `github`. A page added under another name shows on the Status pages dashboard, and a "Status page unreachable" alert covers it, but its incidents raise no alert.
+
+What reaches Discord leaves the machine: the alerts carry unit, context and incident names, and the daily summary, posted to one channel for both contexts, carries repository names, models, token counts and API-equivalent dollars. No prompt, response or file content is in either.
+
+To see the summary without posting it, as root: `fleet alerts summary --dry-run`.
+
+### Adding an alert rule
+
+Add a `rule { ... }` to a group in `nix/monitoring/alerts.nix`, with:
+
+- a `uid` no other rule uses, and a `title` that says what is wrong;
+- `channel`: `critical`, `warnings`, `cost` or `quality`;
+- `expr`: a query that returns a series, with a positive value, only while something is wrong; nothing returned means all is well (`noDataState = OK`). `datasource = "loki"` for a LogQL query, and `range` (seconds) when it reads further back than 10 minutes;
+- `for`: how long it must hold before it fires (5 minutes by default);
+- `summary`, and optionally `description`: the message, where `$labels` and `$values.A.Value` are available (`humanizePercentage`, `printf`);
+- `link = panel "<dashboard uid>" "<panel title>"`: the panel the message links to. The build fails if that dashboard or panel title does not exist, so renaming a panel an alert links to means updating the rule too.
 
 ## Adding a context
 

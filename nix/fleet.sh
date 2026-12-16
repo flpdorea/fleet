@@ -40,7 +40,7 @@ As root:
   alerts    set the Discord webhook of each alert channel, test each one,
             and apply them (no rebuild)
             [test: post a test message to every channel set]
-            [summary: post the daily summary now]
+            [summary: post the daily summary now; --dry-run prints it]
 
   help      show this message
 EOF
@@ -410,8 +410,11 @@ alerts() {
   case "${1:-}" in
     "") alerts_setup ;;
     test) alerts_test ;;
-    summary) systemctl start fleet-daily-summary && echo "Posted the daily summary." ;;
-    *) echo "usage: fleet alerts [test|summary]" >&2; exit 1 ;;
+    summary)
+      if [ "${2:-}" = --dry-run ]; then alerts_preview; return; fi
+      [ -s "$DISCORD/summary" ] || { echo "fleet alerts summary: the summary channel is not set; run fleet alerts" >&2; exit 1; }
+      systemctl start fleet-daily-summary && echo "Posted the daily summary." ;;
+    *) echo "usage: fleet alerts [test|summary [--dry-run]]" >&2; exit 1 ;;
   esac
 }
 
@@ -454,6 +457,18 @@ alerts_setup() {
   done
   [ -s "$DISCORD/critical" ] || [ -s "$DISCORD/warnings" ] || [ -s "$DISCORD/cost" ] || [ -s "$DISCORD/quality" ] \
     || echo "No alert channel set: alerts show in Grafana only."
+}
+
+# Runs the summary unit's program as it would run, but printing the
+# message instead of posting it.
+alerts_preview() {
+  local exe env=()
+  exe=$(systemctl show -p ExecStart --value fleet-daily-summary | grep -o 'path=[^ ;]*' | head -1)
+  exe=${exe#path=}
+  [ -n "$exe" ] || { echo "fleet alerts: no fleet-daily-summary unit; is monitoring on?" >&2; exit 1; }
+  read -ra vars <<< "$(systemctl show -p Environment --value fleet-daily-summary)"
+  for v in "${vars[@]}"; do env+=(-E "$v"); done
+  systemd-run --quiet --pipe --wait -p DynamicUser=yes "${env[@]}" "$exe" --dry-run
 }
 
 alerts_test() {

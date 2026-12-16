@@ -189,7 +189,10 @@ in
     grafanaPort = lib.mkOption {
       type = lib.types.port;
       default = 3000;
-      description = "Port Grafana listens on, reachable through the tailnet only.";
+      description = ''
+        Port Grafana listens on, reachable through the tailnet only. The
+        test in tailscale/policy.hujson checks port 3000: change it too.
+      '';
     };
 
     metricsRetention = lib.mkOption {
@@ -610,7 +613,8 @@ in
           http_port = cfg.grafanaPort;
           enable_gzip = true;
           # For the links in alerts: the machine's name on the tailnet
-          # (module.nix's --hostname), which MagicDNS resolves.
+          # (module.nix's --hostname), which MagicDNS resolves. With MagicDNS
+          # off, or another name, the links do not open.
           root_url = "http://fleet:${toString cfg.grafanaPort}/";
         };
         security = {

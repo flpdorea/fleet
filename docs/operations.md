@@ -164,6 +164,8 @@ You can also pick an older generation from the boot menu.
 | The Claude Code dashboards show nothing for a context | `jq .env ~/.claude/settings.json` as the user | The `OTEL_*` variables must be there; `fleet restart setup` writes them. Sessions started before that do not send anything: start a new one. |
 | The plan panels show No data, or the "Plan usage not updating" alert fires | `journalctl -u fleet-plan-usage-<ctx>` as root; `orca account list --json` as the user | Orca must be signed in to the Claude account (`orca auth status`) and its server running. A failed read reports the plan as down rather than stopping. |
 | The Status pages dashboard shows a page as unreachable | `journalctl -u prometheus-json-exporter`; `curl -sI <page>/api/v2/summary.json` | The VPS must reach the page over HTTPS. A page not run on Atlassian Statuspage has no such API. |
+| No alert reaches Discord | `fleet alerts test`; `journalctl -u fleet-grafana-alerting` | The test says whether Discord takes each webhook. The journal lists the channels Grafana set up (`alert channels: ...`): one missing has no file in `/var/lib/fleet/discord`. Grafana's Alerting page shows whether the rule fired. |
+| No daily summary | `journalctl -u fleet-daily-summary` | It only runs once the `summary` channel is set (`fleet alerts`); `fleet alerts summary` posts one now. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

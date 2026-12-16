@@ -14,7 +14,8 @@
 
 let
   # `link`: the panel that explains the alert (`panel <dashboard uid>
-  # <title>`); the notification links to it.
+  # <title>`); the notification links to it. `range`: how many seconds
+  # back query A may read (its own [..] window must fit in it).
   rule = { uid, title, channel, expr, link, for ? "5m", summary, description ? "", datasource ? "prometheus", range ? 600 }: {
     inherit uid title for;
     condition = "C";
@@ -54,6 +55,8 @@ let
   # The share of a plan window gone, and where its use ends at this pace.
   win = m: w: ''max by (fleet_context) (${m}{provider="claude", window="${w}"})'';
   elapsed = w: "(1 - (${win "fleet_plan_resets_at_seconds" w} - time()) / (${win "fleet_plan_window_minutes" w} * 60))";
+  # The floor keeps the first minutes of a window from dividing by almost
+  # nothing; the rules below also wait until part of the window has passed.
   pace = w: "100 * ${win "fleet_plan_used_ratio" w} / clamp_min(${elapsed w}, 0.02)";
 
   groups = {
@@ -209,6 +212,8 @@ let
         title = "Week heading over the limit";
         link = panel "claude-overview" "Week at this pace";
         channel = "cost";
+        # Not before a day or so of the week: earlier, one busy hour
+        # extrapolates to a week over the limit.
         expr = "${pace "weekly"} > 100 and ${elapsed "weekly"} > 0.15";
         for = "1h";
         summary = "{{ $labels.fleet_context }}: at this pace the week ends at ${value}% of the limit";
@@ -219,6 +224,7 @@ let
         title = "Session heading over the limit";
         link = panel "claude-overview" "Session at this pace";
         channel = "cost";
+        # Not in the window's first 90 minutes, for the same reason.
         expr = "${pace "session"} > 100 and ${elapsed "session"} > 0.3";
         for = "15m";
         summary = "{{ $labels.fleet_context }}: at this pace the 5-hour window ends at ${value}% of the limit";
@@ -234,6 +240,7 @@ let
         datasource = "loki";
         range = 900;
         # A failed attempt logs api_error and no api_request: divide by both.
+        # Spelled as `or`, not a regex: see dashboards/claude/api.nix.
         expr = ''(sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) / sum by (fleet_context) (count_over_time({service_name="claude-code"} | (event_name="api_request" or event_name="api_error") [15m])) > 0.1) and sum by (fleet_context) (count_over_time(${claudeEvents "api_error"} [15m])) >= 3'';
         for = "0s";
         summary = "{{ $labels.fleet_context }}: {{ humanizePercentage $values.A.Value }} of the API requests failed in 15 minutes";

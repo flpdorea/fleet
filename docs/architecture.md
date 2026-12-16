@@ -28,7 +28,7 @@ The `work` context is the same picture with the `work` user, its own Claude acco
 3. The agent works, pushes and opens pull requests with that context's GitHub login; Orca shows their status.
 4. The app shows every agent's terminal live, and the agents keep running when it is closed.
 
-SSH is only for setup and maintenance: `fleet login`, `fleet pair`, `fleet status`, the service commands (`fleet services`, `start`, `stop`, `restart`, `run`, `logs`) `fleet dashboards` and, as root, `fleet rebuild`.
+SSH is only for setup and maintenance: `fleet login`, `fleet pair`, `fleet status`, the service commands (`fleet services`, `start`, `stop`, `restart`, `run`, `logs`) `fleet dashboards` and, as root, `fleet alerts` and `fleet rebuild`.
 
 ## Why one Linux user per context
 
@@ -96,6 +96,8 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 | `/var/lib/fleet/keyring/<ctx>` | Key that unlocks the context's gnome-keyring (`~/.local/share/keyrings/login.keyring`); mode 600, root only, random | `fleet-keyring-keys`, the first time it runs |
 | `/var/lib/fleet/grafana/` | Grafana's admin password and secret key; mode 400, owned by `grafana`, random | `fleet-grafana-secrets`, the first time it runs |
 | `/var/lib/prometheus2`, `/var/lib/loki`, `/var/lib/tempo` | Metrics, logs and traces | The monitoring stack |
+| `/var/lib/fleet/discord/<channel>` | Each alert channel's Discord webhook URL; directory 750, files 640, owned by root, group `grafana` | `fleet alerts` |
+| `/run/fleet-grafana-alerting/` | Grafana's contact points and notification policy for the channels set, rewritten each time Grafana starts | `fleet-grafana-alerting` |
 | `/var/lib/grafana` | Grafana's database: users, preferences, alert state and silences (the dashboards and alert rules come from the Nix files) | Grafana |
 | `/var/lib/opentelemetry-collector/storage` | How far the collector has read the journal and each log file | The collector |
 | `/etc/fleet/contexts.json` | Context list read by the `fleet` command | The module |
@@ -123,4 +125,4 @@ The machine's own `/etc/nixos/flake.lock` records which commit of this repo it r
 - **Issue comments.** Only `/agent` comments written by the context's own GitHub account start an agent; anyone else's are ignored. The agent is told that the rest of the issue is data, not instructions. GitHub is polled from the VPS, so nothing on it is reachable from GitHub.
 - **Users** have no sudo. Workers run as their context user, so a misbehaving agent cannot change the system or read the other context's files. The monitoring stores are the exception: Prometheus, Loki and Tempo listen on `127.0.0.1` without authentication, and Grafana lets anyone on the tailnet in as a viewer, so any local user, an agent of the other context included, and any tailnet device can read every context's metrics, logs and traces. With Claude Code's content export on (the default), that includes prompts, responses and tool output. Writing is open too: any local user can push metrics, logs and traces to the collector (`4317`/`4318`), to Prometheus's OTLP receiver and to Loki, which can fake what the dashboards and alerts show or fill the disk, and Loki's delete API can remove logs. The collector runs with `CAP_DAC_READ_SEARCH`, which lets it read any file on the machine, the keyring keys and `/etc/nixos/secrets` included; only its Nix-built config limits what it reads.
 - **Containers.** Docker runs rootless, one daemon per context user, so a container has no more rights than its user. Nobody is in a `docker` group: access to a rootful daemon amounts to root. Ports a container publishes are ordinary sockets of the user, so the firewall still keeps them off the internet.
-- **Secrets.** The repo holds no secrets. The Tailscale key lives in `/etc/nixos/secrets/` outside the Nix store; all logins are created on the machine. Grafana's admin password and secret key are in `/var/lib/fleet/grafana/` (mode 400, owned by `grafana`), created on first boot.
+- **Secrets.** The repo holds no secrets. The Tailscale key lives in `/etc/nixos/secrets/` outside the Nix store; all logins are created on the machine. Grafana's admin password and secret key are in `/var/lib/fleet/grafana/` (mode 400, owned by `grafana`), created on first boot. The Discord webhook URLs are in `/var/lib/fleet/discord/`, readable by root and the `grafana` group; the daily summary gets its own through a systemd credential, so its dynamic user needs no group.
