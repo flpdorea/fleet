@@ -30,6 +30,21 @@ A polkit rule in `nix/module.nix` allows each context user to start, stop and re
 
 The `orca-cli` and `orchestration` skills are installed for each harness, so an agent can still drive Orca or other agents when you ask it to. `orca skills list` shows the Orca skills available.
 
+### Dashboards
+
+Grafana runs on the VPS and is reachable from your devices on the tailnet only:
+
+```bash
+fleet dashboards        # its address; as root, the admin password too
+```
+
+| Folder | Dashboard | Shows |
+|---|---|---|
+| fleet | Machine | CPU, memory, disk (with how many days until `/` is full), network, pressure, OOM kills, whether the tailnet and the clock are up |
+| fleet | Services | Each context's Orca and keyring, failed units and restarts, CPU, memory, IO and memory pressure per context, the monitoring stack's own use, and the services' logs, errors and warnings first |
+
+Grafana's Explore view queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
+
 ### Starting an agent from an issue
 
 Comment on an issue, in a repo added to the context's Orca, with a comment that starts with `/agent`, for example:

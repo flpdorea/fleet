@@ -11,6 +11,8 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | Claude Code skills | `homes/skills/` |
 | Default language runtimes (mise) | `homes/mise.toml` |
 | Packages, firewall, services | `nix/module.nix` |
+| Monitoring: collector, stores, Grafana | `nix/monitoring.nix` |
+| Grafana dashboards | `nix/monitoring/dashboards/` |
 | Pinned versions | `flake.lock` (`nix flake update`, or let CI do it) |
 | Which contexts this machine runs, SSH keys, polled services turned off | `/etc/nixos/fleet.nix` on the VPS |
 
@@ -122,6 +124,32 @@ fleet.disabledServices = {
 ```
 
 Its timer is then not installed: `fleet services` shows it `off`, and `fleet run <service>` still runs it once. Remove it from the list and rebuild to turn it back on.
+
+## Monitoring
+
+`nix/monitoring.nix` runs, on every fleet machine:
+
+| Piece | Listens on | Keeps |
+|---|---|---|
+| OpenTelemetry Collector (contrib) | `127.0.0.1:4317` (OTLP gRPC), `127.0.0.1:4318` (OTLP HTTP) | Nothing: it receives OTLP, reads the journal and `/var/log/fleet/*.log`, and passes everything on |
+| Prometheus | `127.0.0.1:9090` | Metrics, 90 days (and never more than 20 GB) |
+| Loki | `127.0.0.1:3100` | Logs, 30 days |
+| Tempo | `127.0.0.1:3200` | Traces, 30 days |
+| node_exporter, systemd_exporter, cAdvisor | `127.0.0.1` | Nothing: Prometheus scrapes the machine, its units and each cgroup (one per context slice, one per service) |
+| Grafana | port 3000, tailnet only | Its dashboards, provisioned from `nix/monitoring/dashboards/` |
+
+Options, in `/etc/nixos/fleet.nix`:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fleet.monitoring.enable` | `true` | Run all of the above. |
+| `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
+| `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
+| `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. |
+
+Grafana lets anyone on the tailnet view every dashboard without signing in; changing one needs the `admin` account, whose password `fleet dashboards` prints for root. The dashboards are Nix files (`nix/monitoring/dashboards/*.nix`, written with the helpers in `lib.nix`) turned into JSON at build time: a change made in Grafana's editor is not saved, so edit the Nix file instead, or export the JSON from Grafana and port the change.
+
+To add a dashboard, write `nix/monitoring/dashboards/<name>.nix` and list it in `default.nix` under the folder it belongs to.
 
 ## Adding a context
 

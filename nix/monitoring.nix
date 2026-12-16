@@ -1,0 +1,467 @@
+# Monitoring: the machine's health, the fleet services, and (through OTLP)
+# what the agents do. Every signal goes through one OpenTelemetry Collector
+# and lands in a store Grafana reads:
+#
+#   node_exporter, systemd_exporter, cAdvisor --scrape--> Prometheus (metrics)
+#   OTLP (agents), journald, /var/log/fleet --> Collector --> Prometheus
+#                                                         --> Loki (logs)
+#                                                         --> Tempo (traces)
+#
+# Everything listens on 127.0.0.1 except Grafana, which the firewall leaves
+# reachable through the tailnet only (tailscale0 is the one trusted
+# interface; the internet sees SSH only).
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.fleet.monitoring;
+  allContexts = import ../homes/contexts.nix;
+  contexts = lib.getAttrs config.fleet.contexts allContexts;
+
+  ports = {
+    otlpGrpc = 4317;
+    otlpHttp = 4318;
+    collectorMetrics = 8888;
+    prometheus = 9090;
+    loki = 3100;
+    lokiGrpc = 9095;
+    tempo = 3200;
+    tempoGrpc = 9097;
+    tempoOtlp = 4417;
+    node = 9100;
+    systemd = 9558;
+    cadvisor = 9338;
+  };
+  local = port: "127.0.0.1:${toString port}";
+
+  dashboards = import ./monitoring/dashboards { inherit lib pkgs contexts; };
+
+  # Grafana's admin password and the key it encrypts its secrets with,
+  # created once on the machine (never in the Nix store).
+  grafanaSecrets = "/var/lib/fleet/grafana";
+in
+{
+  options.fleet.monitoring = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Collect the machine's metrics, the services' logs and the agents'
+        OpenTelemetry data, and show them in Grafana on the tailnet.
+      '';
+    };
+
+    grafanaPort = lib.mkOption {
+      type = lib.types.port;
+      default = 3000;
+      description = "Port Grafana listens on, reachable through the tailnet only.";
+    };
+
+    metricsRetention = lib.mkOption {
+      type = lib.types.str;
+      default = "90d";
+      description = "How long Prometheus keeps metrics.";
+    };
+
+    logsRetention = lib.mkOption {
+      type = lib.types.str;
+      default = "720h";
+      description = "How long Loki keeps logs and Tempo keeps traces (a Go duration).";
+    };
+  };
+
+  config = lib.mkIf (config.fleet.enable && cfg.enable) {
+    # --- Exporters ---------------------------------------------------------
+
+    services.prometheus.exporters.node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.node;
+      # Units are systemd_exporter's; cgroups cAdvisor's.
+      enabledCollectors = [ "processes" ];
+    };
+
+    services.prometheus.exporters.systemd = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.systemd;
+      extraFlags = [ "--systemd.collector.enable-restart-count" ];
+    };
+
+    # CPU, memory and IO per cgroup: each context's user slice and each
+    # service. Containers are not its business here, Docker is rootless.
+    services.cadvisor = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.cadvisor;
+      extraOptions = [
+        "--docker_only=false"
+        "--housekeeping_interval=15s"
+        "--store_container_labels=false"
+        "--disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,referenced_memory,resctrl,sched,tcp,udp,process"
+      ];
+    };
+
+    # --- Collector ---------------------------------------------------------
+
+    services.opentelemetry-collector = {
+      enable = true;
+      package = pkgs.opentelemetry-collector-contrib;
+      settings = {
+        extensions.file_storage.directory = "/var/lib/opentelemetry-collector/storage";
+
+        receivers = {
+          otlp.protocols = {
+            grpc.endpoint = local ports.otlpGrpc;
+            http.endpoint = local ports.otlpHttp;
+          };
+          journald = {
+            directory = "/var/log/journal";
+            priority = "info";
+            storage = "file_storage";
+          };
+          # The fleet services log to files (fleet logs reads them there).
+          filelog = {
+            include = [ "/var/log/fleet/*.log" ];
+            start_at = "beginning";
+            include_file_name = true;
+            storage = "file_storage";
+          };
+        };
+
+        processors = {
+          memory_limiter = {
+            check_interval = "1s";
+            limit_mib = 1024;
+            spike_limit_mib = 256;
+          };
+          batch = { };
+          # Agents send counters as deltas by default; Prometheus wants totals.
+          deltatocumulative = { };
+
+          # A journal entry's unit becomes its service.name (Loki's
+          # service_name label), its priority a severity, its message the
+          # body.
+          "transform/journald".log_statements = [{
+            context = "log";
+            statements = [
+              ''set(log.attributes["service.name"], log.body["_SYSTEMD_UNIT"]) where log.body["_SYSTEMD_UNIT"] != nil''
+              ''set(log.attributes["service.name"], log.body["SYSLOG_IDENTIFIER"]) where log.attributes["service.name"] == nil and log.body["SYSLOG_IDENTIFIER"] != nil''
+              ''set(log.attributes["service.name"], "journal") where log.attributes["service.name"] == nil''
+              ''set(log.severity_text, "error") where log.body["PRIORITY"] == "0" or log.body["PRIORITY"] == "1" or log.body["PRIORITY"] == "2" or log.body["PRIORITY"] == "3"''
+              ''set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "error"''
+              ''set(log.severity_text, "warn") where log.body["PRIORITY"] == "4"''
+              ''set(log.severity_number, SEVERITY_NUMBER_WARN) where log.severity_text == "warn"''
+              ''set(log.severity_text, "info") where log.body["PRIORITY"] == "5" or log.body["PRIORITY"] == "6"''
+              ''set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_text == "info"''
+              ''set(log.severity_text, "debug") where log.body["PRIORITY"] == "7"''
+              ''set(log.severity_number, SEVERITY_NUMBER_DEBUG) where log.severity_text == "debug"''
+              ''set(log.body, log.body["MESSAGE"]) where log.body["MESSAGE"] != nil''
+            ];
+          }];
+
+          # /var/log/fleet/orca-personal.log becomes service.name
+          # fleet-orca-personal, its lines an error or warning when they say so.
+          "transform/fleetlogs".log_statements = [{
+            context = "log";
+            statements = [
+              ''set(log.attributes["service.name"], log.attributes["log.file.name"])''
+              ''replace_pattern(log.attributes["service.name"], "^(.*)\\.log$", "fleet-$$1")''
+              ''set(log.severity_text, "error") where IsMatch(log.body, "(?i)\\b(error|fatal|panic|failed)\\b")''
+              ''set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "error"''
+              ''set(log.severity_text, "warn") where log.severity_text != "error" and IsMatch(log.body, "(?i)\\b(warn|warning)\\b")''
+              ''set(log.severity_number, SEVERITY_NUMBER_WARN) where log.severity_text == "warn"''
+            ];
+          }];
+
+          # Moves service.name from each record to its resource, splitting
+          # the batch by it, so Loki indexes every unit as its own stream.
+          groupbyattrs.keys = [ "service.name" ];
+        };
+
+        exporters = {
+          prometheusremotewrite = {
+            endpoint = "http://${local ports.prometheus}/api/v1/write";
+            # Resource attributes (service.name, the agents' session and
+            # context) become labels.
+            resource_to_telemetry_conversion.enabled = true;
+          };
+          "otlphttp/loki".endpoint = "http://${local ports.loki}/otlp";
+          "otlp/tempo" = {
+            endpoint = local ports.tempoOtlp;
+            tls.insecure = true;
+          };
+        };
+
+        service = {
+          extensions = [ "file_storage" ];
+          telemetry.metrics.readers = [{
+            pull.exporter.prometheus = {
+              host = "127.0.0.1";
+              port = ports.collectorMetrics;
+            };
+          }];
+          pipelines = {
+            metrics = {
+              receivers = [ "otlp" ];
+              processors = [ "memory_limiter" "deltatocumulative" "batch" ];
+              exporters = [ "prometheusremotewrite" ];
+            };
+            "logs/otlp" = {
+              receivers = [ "otlp" ];
+              processors = [ "memory_limiter" "batch" ];
+              exporters = [ "otlphttp/loki" ];
+            };
+            "logs/journald" = {
+              receivers = [ "journald" ];
+              processors = [ "memory_limiter" "transform/journald" "groupbyattrs" "batch" ];
+              exporters = [ "otlphttp/loki" ];
+            };
+            "logs/fleet" = {
+              receivers = [ "filelog" ];
+              processors = [ "memory_limiter" "transform/fleetlogs" "groupbyattrs" "batch" ];
+              exporters = [ "otlphttp/loki" ];
+            };
+            traces = {
+              receivers = [ "otlp" ];
+              processors = [ "memory_limiter" "batch" ];
+              exporters = [ "otlp/tempo" ];
+            };
+          };
+        };
+      };
+    };
+
+    systemd.services.opentelemetry-collector = {
+      # The journald receiver runs journalctl.
+      path = [ pkgs.systemd ];
+      after = [ "prometheus.service" "loki.service" "tempo.service" ];
+      # The fleet logs belong to their context users (0600): read them
+      # anyway, without any other right over those users' files.
+      serviceConfig.AmbientCapabilities = [ "CAP_DAC_READ_SEARCH" ];
+    };
+
+    # --- Stores ------------------------------------------------------------
+
+    services.prometheus = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.prometheus;
+      retentionTime = cfg.metricsRetention;
+      extraFlags = [
+        # Where the collector writes the agents' metrics.
+        "--web.enable-remote-write-receiver"
+        # A guard for the disk, whatever the retention.
+        "--storage.tsdb.retention.size=20GB"
+      ];
+      globalConfig = {
+        scrape_interval = "15s";
+        evaluation_interval = "15s";
+      };
+      scrapeConfigs =
+        lib.mapAttrsToList (job: port: {
+          job_name = job;
+          static_configs = [{ targets = [ (local port) ]; }];
+        }) {
+          node = ports.node;
+          systemd = ports.systemd;
+          cadvisor = ports.cadvisor;
+          prometheus = ports.prometheus;
+          otelcol = ports.collectorMetrics;
+          loki = ports.loki;
+          tempo = ports.tempo;
+          grafana = cfg.grafanaPort;
+        };
+    };
+
+    services.loki = {
+      enable = true;
+      configuration = {
+        auth_enabled = false;
+        server = {
+          http_listen_address = "127.0.0.1";
+          http_listen_port = ports.loki;
+          grpc_listen_address = "127.0.0.1";
+          grpc_listen_port = ports.lokiGrpc;
+          log_level = "warn";
+        };
+        common = {
+          path_prefix = config.services.loki.dataDir;
+          instance_addr = "127.0.0.1";
+          replication_factor = 1;
+          ring.kvstore.store = "inmemory";
+          storage.filesystem = {
+            chunks_directory = "${config.services.loki.dataDir}/chunks";
+            rules_directory = "${config.services.loki.dataDir}/rules";
+          };
+        };
+        schema_config.configs = [{
+          from = "2026-01-01";
+          store = "tsdb";
+          object_store = "filesystem";
+          schema = "v13";
+          index = { prefix = "index_"; period = "24h"; };
+        }];
+        limits_config = {
+          retention_period = cfg.logsRetention;
+          allow_structured_metadata = true;
+          volume_enabled = true;
+          discover_log_levels = true;
+          # The agents' events carry whole prompts, tool output and API
+          # bodies (up to 60 KiB each) as attributes.
+          max_line_size = "1MB";
+          max_structured_metadata_size = "1MB";
+          max_structured_metadata_entries_count = 512;
+          ingestion_rate_mb = 32;
+          ingestion_burst_size_mb = 64;
+          per_stream_rate_limit = "16MB";
+          per_stream_rate_limit_burst = "32MB";
+          max_query_series = 5000;
+        };
+        compactor = {
+          working_directory = "${config.services.loki.dataDir}/compactor";
+          retention_enabled = true;
+          delete_request_store = "filesystem";
+        };
+        analytics.reporting_enabled = false;
+      };
+    };
+
+    services.tempo = {
+      enable = true;
+      settings = {
+        server = {
+          http_listen_address = "127.0.0.1";
+          http_listen_port = ports.tempo;
+          grpc_listen_address = "127.0.0.1";
+          grpc_listen_port = ports.tempoGrpc;
+          log_level = "warn";
+        };
+        distributor.receivers.otlp.protocols.grpc.endpoint = local ports.tempoOtlp;
+        ingester.lifecycler.address = "127.0.0.1";
+        storage.trace = {
+          backend = "local";
+          local.path = "/var/lib/tempo/traces";
+          wal.path = "/var/lib/tempo/wal";
+        };
+        compactor.compaction.block_retention = cfg.logsRetention;
+        usage_report.reporting_enabled = false;
+      };
+    };
+
+    # --- Grafana -----------------------------------------------------------
+
+    systemd.services.fleet-grafana-secrets = {
+      description = "fleet: create Grafana's admin password and secret key";
+      before = [ "grafana.service" ];
+      requiredBy = [ "grafana.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        UMask = "0077";
+      };
+      path = [ pkgs.coreutils pkgs.openssl ];
+      script = ''
+        mkdir -p ${grafanaSecrets}
+        for f in admin-password secret-key; do
+          [ -s ${grafanaSecrets}/$f ] || openssl rand -hex 24 > ${grafanaSecrets}/$f
+        done
+        chown -R grafana:grafana ${grafanaSecrets}
+        chmod 0700 ${grafanaSecrets}
+        chmod 0400 ${grafanaSecrets}/*
+      '';
+    };
+
+    services.grafana = {
+      enable = true;
+      settings = {
+        server = {
+          # Every interface, but the firewall opens the port on tailscale0 only.
+          http_addr = "";
+          http_port = cfg.grafanaPort;
+          enable_gzip = true;
+        };
+        security = {
+          admin_user = "admin";
+          admin_password = "$__file{${grafanaSecrets}/admin-password}";
+          secret_key = "$__file{${grafanaSecrets}/secret-key}";
+          disable_gravatar = true;
+          cookie_secure = false;
+        };
+        # Anyone on the tailnet sees every dashboard; changing them needs
+        # the admin.
+        "auth.anonymous" = {
+          enabled = true;
+          org_role = "Viewer";
+        };
+        users.allow_sign_up = false;
+        analytics = {
+          reporting_enabled = false;
+          check_for_updates = false;
+          check_for_plugin_updates = false;
+          feedback_links_enabled = false;
+        };
+        news.news_feed_enabled = false;
+        dashboards.default_home_dashboard_path = "${dashboards}/fleet/machine.json";
+      };
+
+      provision = {
+        enable = true;
+        datasources.settings = {
+          apiVersion = 1;
+          prune = true;
+          datasources = [
+            {
+              name = "Prometheus";
+              uid = "prometheus";
+              type = "prometheus";
+              url = "http://${local ports.prometheus}";
+              isDefault = true;
+              jsonData = {
+                timeInterval = "15s";
+                prometheusType = "Prometheus";
+              };
+            }
+            {
+              name = "Loki";
+              uid = "loki";
+              type = "loki";
+              url = "http://${local ports.loki}";
+              jsonData.maxLines = 5000;
+            }
+            {
+              name = "Tempo";
+              uid = "tempo";
+              type = "tempo";
+              url = "http://${local ports.tempo}";
+              jsonData = {
+                tracesToLogsV2 = {
+                  datasourceUid = "loki";
+                  filterByTraceID = false;
+                  spanStartTimeShift = "-5m";
+                  spanEndTimeShift = "5m";
+                };
+                nodeGraph.enabled = true;
+              };
+            }
+          ];
+        };
+        dashboards.settings = {
+          apiVersion = 1;
+          providers = [{
+            name = "fleet";
+            type = "file";
+            disableDeletion = true;
+            allowUiUpdates = false;
+            options = {
+              path = dashboards;
+              foldersFromFilesStructure = true;
+            };
+          }];
+        };
+      };
+    };
+
+    # Through the tailnet only: tailscale0 is trusted, nothing else opens it.
+    networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cfg.grafanaPort ];
+  };
+}
