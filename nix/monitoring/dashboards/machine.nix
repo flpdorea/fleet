@@ -171,28 +171,30 @@ d.dashboard {
     })
 
     (d.row "Disk")
-    (d.bargauge {
+    (lib.recursiveUpdate (d.bargauge {
       title = "Filesystems used";
       targets = [ (d.promInstant "100 * (1 - node_filesystem_avail_bytes{${realFs}} / node_filesystem_size_bytes{${realFs}})" "{{mountpoint}}") ];
       thresholds = d.greenToRed 80 90;
-    })
+      w = 6;
+    }) { options.text = { titleSize = 14; valueSize = 20; }; })
     (d.timeseries {
       title = "Free on / and the 7-day forecast";
       description = "The dashed line is where free space would be in 7 days at the pace of the last day.";
       targets = [
         (d.prom ''node_filesystem_avail_bytes{mountpoint="/"}'' "free")
-        (d.prom ''predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[1d], 7 * 86400)'' "in 7 days")
+        (d.prom ''clamp_min(predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[1d], 7 * 86400), 0)'' "in 7 days")
       ];
       unit = "bytes";
-      w = 8;
+      min = 0;
+      w = 12;
       overrides = [ (d.override "in 7 days" { "custom.lineStyle" = { fill = "dash"; dash = [ 10 10 ]; }; "custom.fillOpacity" = 0; }) ];
     })
-    (d.bargauge {
+    (lib.recursiveUpdate (d.bargauge {
       title = "Inodes used";
       targets = [ (d.promInstant "100 * (1 - node_filesystem_files_free{${realFs}} / node_filesystem_files{${realFs}})" "{{mountpoint}}") ];
       thresholds = d.greenToRed 80 90;
-      w = 4;
-    })
+      w = 6;
+    }) { options.text = { titleSize = 14; valueSize = 20; }; })
     (d.timeseries {
       title = "Disk throughput";
       description = "Reads up, writes down.";
