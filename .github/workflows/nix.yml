@@ -33,7 +33,7 @@ jobs:
         run: nix flake lock
 
       - name: Shellcheck
-        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh
+        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh .github/scripts/update-package.sh .github/scripts/package-pr.sh
 
       # The module packages these with writeShellApplication, whose build
       # runs shellcheck at every severity, info included. Check them the same

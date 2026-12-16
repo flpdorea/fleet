@@ -13,10 +13,26 @@
 ### One-time repo setup
 
 1. Push the repo to GitHub.
-2. Run `scripts/github-settings.sh` (needs `gh` logged in as a repo admin). It allows only squash merges, uses the pull request title as the commit title and its body as the commit body, deletes merged branches, and adds a ruleset so `main` only changes through a pull request that is up to date with `main` (rebase it, or use **Update branch**), has every review thread resolved and whose CI passes: `nix`, `tailscale`, and the `pr` workflow that checks the title is a Conventional Commit, the template is filled in, the base is `main` (or the branch below in a stack) and, for forks, that an open issue is linked. `main` keeps a linear history. A second ruleset limits branch names to `<owner>/...`, a Conventional Commit type (`feat/...`, `fix/...`, `perf/...`), `dependabot/...` or `revert-...`. It turns on private vulnerability reporting, Dependabot alerts and fixes, and generic secret scanning; makes workflows from every external contributor wait for approval; allows only actions from GitHub or a short list, pinned by commit SHA; and turns off the wiki and projects. It also creates the `deploy` and `tailscale` environments, which only workflow runs on `main` can use, so no pull request ever sees their secrets, and the write deploy key, stored in the `deploy` environment as `DEPLOY_KEY`, that the `nix` workflow uses to push `flake.lock`: deploy keys are the only actor allowed to bypass the ruleset.
-3. Set up Tailscale (see [Tailscale access](#tailscale-access) below).
-4. Wait for the `nix` workflow to pass. It creates `flake.lock` and evaluates the whole NixOS configuration. **Do not install until it is green**, so a Nix error shows up in CI rather than on the VPS.
-5. Publish the first release: **Actions → release → Run workflow** on `main` (see [Releases](operations.md#releases)). The install command downloads `install.sh` from the latest release, so it fails until one exists.
+2. Run `scripts/github-settings.sh` (needs `gh` logged in as a repo admin). It allows only squash merges, uses the pull request title as the commit title and its body as the commit body, deletes merged branches, and adds a ruleset so `main` only changes through a pull request that is up to date with `main` (rebase it, or use **Update branch**), has every review thread resolved and whose CI passes: `nix`, `tailscale`, and the `pr` workflow that checks the title is a Conventional Commit, the template is filled in, the base is `main` (or the branch below in a stack) and, for forks, that an open issue is linked. `main` keeps a linear history. A second ruleset limits branch names to `<owner>/...`, a Conventional Commit type (`feat/...`, `fix/...`, `perf/...`), `dependabot/...` or `revert-...`. It turns on private vulnerability reporting, Dependabot alerts and fixes, and generic secret scanning; makes workflows from every external contributor wait for approval; allows only actions from GitHub or a short list, pinned by commit SHA; and turns off the wiki and projects. It also creates the `deploy`, `tailscale` and `packages` environments, which only workflow runs on `main` can use, so no pull request ever sees their secrets, and the write deploy key, stored in the `deploy` environment as `DEPLOY_KEY`, that the `nix` workflow uses to push `flake.lock`: deploy keys are the only actor allowed to bypass the ruleset.
+3. Create the GitHub App that opens the package update pull requests (see [Package updates](#package-updates) below). Without it, fleet still installs, but the `packages` workflow fails whenever Orca, Claude Code or agent-browser has a new release.
+4. Set up Tailscale (see [Tailscale access](#tailscale-access) below).
+5. Wait for the `nix` workflow to pass. It creates `flake.lock` and evaluates the whole NixOS configuration. **Do not install until it is green**, so a Nix error shows up in CI rather than on the VPS.
+6. Publish the first release: **Actions → release → Run workflow** on `main` (see [Releases](operations.md#releases)). The install command downloads `install.sh` from the latest release, so it fails until one exists.
+
+### Package updates
+
+The `packages` workflow opens a pull request for each new release of Orca, Claude Code and agent-browser. It opens them as a GitHub App of your own, because GitHub runs no workflows on pull requests opened with a workflow's `GITHUB_TOKEN`, so their required checks would never pass. To create the App:
+
+1. On GitHub, open **Settings → Developer settings → GitHub Apps → New GitHub App**. Give it any free name (such as `<owner>-fleet-packages`), any homepage URL, and turn **Webhook** off.
+2. Under **Repository permissions**, set **Contents** and **Pull requests** to **Read and write**. Leave everything else at **No access**, keep **Only on this account**, and create it.
+3. On the App's page, note its **Client ID**, then **Generate a private key**, which downloads a `.pem` file.
+4. **Install App**, on this repository only.
+5. Store both in the `packages` environment, then delete the `.pem` file:
+   ```bash
+   gh variable set PACKAGES_APP_CLIENT_ID --env packages --body <client-id>
+   gh secret set PACKAGES_APP_PRIVATE_KEY --env packages < <file>.pem
+   ```
+6. Run it once to check: **Actions → packages → Run workflow**. With every package current, each job ends after **Find a new release**.
 
 ### Tailscale access
 
