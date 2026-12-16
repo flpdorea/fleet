@@ -4,10 +4,19 @@
 
 let
   d = import ./lib.nix { inherit lib; };
-  args = { inherit lib d contexts; };
+  c = import ./claude/common.nix { inherit lib d; };
+  args = { inherit lib d c contexts; };
   dashboards = {
     "fleet/machine" = import ./machine.nix args;
     "fleet/services" = import ./services.nix args;
+    "claude/overview" = import ./claude/overview.nix args;
+    "claude/usage" = import ./claude/usage.nix args;
+    "claude/efficiency" = import ./claude/efficiency.nix args;
+    "claude/tools" = import ./claude/tools.nix args;
+    "claude/extensions" = import ./claude/extensions.nix args;
+    "claude/api" = import ./claude/api.nix args;
+    "claude/rhythm" = import ./claude/rhythm.nix args;
+    "claude/conversations" = import ./claude/conversations.nix args;
   };
 in
 pkgs.runCommand "fleet-grafana-dashboards" { } (lib.concatStrings (lib.mapAttrsToList (path: dash: ''

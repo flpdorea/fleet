@@ -66,10 +66,10 @@ rec {
 
   stat = { title, targets, w ? 4, h ? 4, unit ? "short", decimals ? null, thresholds ? oneColor "blue"
          , mappings ? [ ], description ? "", graph ? true, reduce ? "lastNotNull", textMode ? "value"
-         , colorMode ? "value", min ? null, max ? null, links ? [ ] }: {
+         , colorMode ? "value", min ? null, max ? null, links ? [ ], noValue ? "–" }: {
     type = "stat";
     inherit title description targets w h links;
-    fieldConfig = fields { inherit unit decimals thresholds mappings min max; };
+    fieldConfig = fields { inherit unit decimals thresholds mappings min max noValue; };
     options = {
       reduceOptions = { calcs = [ reduce ]; fields = ""; values = false; };
       graphMode = if graph then "area" else "none";
@@ -127,13 +127,16 @@ rec {
     };
   };
 
+  # rows: one bar per row of a table result (Loki's instant queries come
+  # back as one table), instead of one per series.
   bargauge = { title, targets, w ? 8, h ? 8, unit ? "percent", min ? 0, max ? 100, thresholds ? greenToRed 75 90
-             , description ? "", orientation ? "horizontal", displayMode ? "gradient", decimals ? null }: {
+             , description ? "", orientation ? "horizontal", displayMode ? "gradient", decimals ? null
+             , rows ? false }: {
     type = "bargauge";
     inherit title description targets w h;
     fieldConfig = fields { inherit unit min max thresholds decimals; };
     options = {
-      reduceOptions = { calcs = [ "lastNotNull" ]; fields = ""; values = false; };
+      reduceOptions = { calcs = [ "lastNotNull" ]; fields = if rows then "/^Value/" else ""; values = rows; };
       inherit orientation displayMode;
       showUnfilled = true;
       valueMode = "color";

@@ -149,7 +149,7 @@ Its timer is then not installed: `fleet services` shows it `off`, and `fleet run
 | OpenTelemetry Collector (contrib) | `127.0.0.1:4317` (OTLP gRPC), `127.0.0.1:4318` (OTLP HTTP) | Nothing: it receives OTLP, reads the journal and `/var/log/fleet/*.log`, and passes everything on |
 | Prometheus | `127.0.0.1:9090` | Metrics, 90 days (and never more than 20 GB) |
 | Loki | `127.0.0.1:3100` | Logs, 30 days |
-| Tempo | `127.0.0.1:3200` | Traces, 30 days |
+| Tempo | `127.0.0.1:3200` | Traces, 30 days, and the recent hours' spans it answers TraceQL metrics queries from (`local-blocks`) |
 | node_exporter, systemd_exporter, cAdvisor | `127.0.0.1:9100`, `:9558`, `:9338` | Nothing: Prometheus scrapes the machine, its units and each cgroup (one per context slice, one per service) |
 | Grafana | port 3000, tailnet only | Its dashboards, provisioned from `nix/monitoring/dashboards/` |
 

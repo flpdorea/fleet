@@ -43,6 +43,16 @@ fleet dashboards        # its address; as root, the admin password too
 |---|---|---|
 | fleet | Machine | CPU, memory, disk (with how many days until `/` is full), network, pressure, OOM kills, whether the tailnet and the clock are up |
 | fleet | Services | Each context's Orca and keyring, failed units and restarts, CPU, memory, IO and memory pressure per context, the monitoring stack's own use, and the services' logs, errors and warnings first |
+| claude | Claude Code | The plan's limits (used, the pace each window is on, when they reset), then the time range's API-equivalent value, tokens, cache reads, sessions, active time and what shipped |
+| claude | Usage | Tokens by model, source (main agent or subagent), effort, subagent, skill and MCP server; prompt cache reads and writes; the heaviest sessions |
+| claude | Efficiency | What a result costs (value per commit and PR, tokens per line changed, requests per prompt), how full the context gets, compactions, and what fills it: tool output and hook context |
+| claude | Tools and permissions | Tool calls, failures and timings, the shell commands run most, permission decisions, time blocked on you, calls you approve often enough to allowlist, rejected calls and the slowest calls |
+| claude | Skills, hooks and MCP | Skills used and activated, plugins loaded, hooks with their time and blocks, MCP servers and their tools' tokens |
+| claude | API | Requests, error rate, retries given up, time to first token, request duration, output speed and errors by status |
+| claude | Work rhythm | Active time (yours and the agents'), autonomy, sessions at once, prompts and their length, slash commands, sessions per repository |
+| claude | Conversations | Every session, then one session's prompts, answers and tool calls in order, its raw API bodies and its traces |
+
+Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 

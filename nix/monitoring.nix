@@ -426,6 +426,20 @@ in
           wal.path = "/var/lib/tempo/wal";
         };
         compactor.compaction.block_retention = cfg.logsRetention;
+        # TraceQL metrics (rate, quantiles over spans) for the dashboards:
+        # the local-blocks processor keeps recent spans queryable that way.
+        metrics_generator = {
+          storage.path = "/var/lib/tempo/generator/wal";
+          traces_storage.path = "/var/lib/tempo/generator/traces";
+          processor.local_blocks = {
+            flush_to_storage = true;
+            filter_server_spans = false;
+          };
+        };
+        overrides.defaults.metrics_generator.processors = [ "local-blocks" ];
+        # TraceQL metrics over as long as traces are kept, not Tempo's
+        # default 3h: the Tools dashboard opens on 24h and can go further.
+        query_frontend.metrics.max_duration = cfg.logsRetention;
         usage_report.reporting_enabled = false;
       };
     };
