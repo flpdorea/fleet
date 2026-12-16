@@ -108,7 +108,7 @@ d.dashboard {
     (d.timeseries {
       title = "Disk IO per context";
       description = "Bytes each context reads and writes: builds, installs, git and Docker images.";
-      targets = perContext (c: "${rate "container_fs_reads_bytes_total{${slice c}}"} + ${rate "container_fs_writes_bytes_total{${slice c}}"}");
+      targets = perContext (c: "sum(${rate "container_fs_reads_bytes_total{${slice c}}"}) + sum(${rate "container_fs_writes_bytes_total{${slice c}}"})");
       unit = "Bps";
       w = 6;
     })
