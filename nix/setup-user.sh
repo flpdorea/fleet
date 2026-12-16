@@ -19,6 +19,7 @@ rm -f "$FLEET/.ready"
 # The bot library (homes/bots), read-only in the store, where bots and the
 # bot-team skill read it. See docs/bots.md.
 mkdir -p "$HOME/.config/fleet"
+[ -L "$HOME/.config/fleet/bots" ] || rm -rf "$HOME/.config/fleet/bots"
 ln -sfn "$FLEET_BOTS" "$HOME/.config/fleet/bots"
 
 # Remove what firstmate left behind on machines set up before Orca's own

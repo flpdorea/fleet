@@ -17,5 +17,5 @@ description: The orchestrator's work round over a project: find work that is rea
    - Dependencies, stale docs, abandoned worktrees: upkeep.
    - Release readiness: release. Deploys, alerts, backups: infra. Questions that need sources: research.
    - A decision only the owner can make: an item in Needs you, not a hand-off.
-4. **Hand off** with `orca orchestration send --to bot:<name> --type handoff --item <n>`, stating the goal, the links and what done means. Check the item's history first: on its fourth hand-off between bots, send it to Needs you instead with what was tried.
+4. **Hand off** each finding as an item: add it to your own items (`orca bot item add --title ... --link <issue or PR>`), then pass it with `orca bot item reassign <n> --to bot:<name> --note '<goal, links, what done means>'`, which wakes the crewmate. For an item that already moved between bots, count its reassignments in `orca bot item show <n>` first: instead of a fourth, reassign it to the owner and set it to Needs you with what was tried.
 5. **Report** only what changed since the last round, in three lines at most. Nothing changed: say nothing.
