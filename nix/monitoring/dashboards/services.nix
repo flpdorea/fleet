@@ -15,6 +15,7 @@ let
 in
 d.dashboard {
   uid = "fleet-services";
+  time = "now-12h";
   title = "Services";
   description = "The fleet's units, what each context uses, the monitoring stack and the services' logs.";
   tags = [ "fleet" ];

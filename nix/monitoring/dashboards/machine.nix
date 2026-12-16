@@ -11,6 +11,7 @@ let
 in
 d.dashboard {
   uid = "fleet-machine";
+  time = "now-12h";
   title = "Machine";
   description = "The VPS: CPU, memory, disk, network and its warning signs.";
   tags = [ "fleet" ];
