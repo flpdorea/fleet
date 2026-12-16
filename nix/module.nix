@@ -3,7 +3,9 @@
 
 let
   cfg = config.fleet;
-  agents = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  # fleet's own packages (pkgs/) take precedence over llm-agents'.
+  agentsFor = pkgs: llm-agents.packages.${pkgs.stdenv.hostPlatform.system} // import ../pkgs { inherit pkgs; };
+  agents = agentsFor pkgs;
   allContexts = import ../homes/contexts.nix;
   contexts = lib.getAttrs cfg.contexts allContexts;
   forContexts = f: lib.mkMerge (lib.mapAttrsToList f contexts);
@@ -92,7 +94,7 @@ let
 in
 {
   imports = [
-    (import ./monitoring.nix { inherit llm-agents; })
+    (import ./monitoring.nix { inherit agentsFor; })
     (lib.mkRemovedOptionModule [ "fleet" "ntfyBaseUrl" ] "fleet no longer runs ntfy: the Orca app notifies the phone.")
   ];
 

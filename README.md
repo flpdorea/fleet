@@ -14,7 +14,7 @@ Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host t
 | `personal` | `personal` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6768 |
 | `work` | `work` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6769 |
 
-The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock`). Orca and Claude Code (and Pi, if a context picks it) come from numtide's [llm-agents.nix](https://github.com/numtide/llm-agents.nix), prebuilt in their binary cache.
+The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock`). Orca is packaged in `pkgs/` from its upstream releases; Claude Code (and Pi, if a context picks it) come from numtide's [llm-agents.nix](https://github.com/numtide/llm-agents.nix), prebuilt in their binary cache.
 
 ## Quick start
 
@@ -62,6 +62,7 @@ fleet/
 ├── flake.lock                every pinned version (maintained by CI)
 ├── cliff.toml                release notes and versions, from Conventional Commits
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
+├── pkgs/                     the agents fleet packages from their releases (orca), one source.json each
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
