@@ -165,6 +165,14 @@ fleet pair --mobile
 
 It asks the running Orca server for a mobile pairing offer on its Tailscale address and prints a QR code and a link. With Tailscale connected on the phone, scan the code in Orca Mobile (**Pair**) or paste the link. Nothing restarts and paired clients stay connected.
 
+## Dashboards
+
+```bash
+fleet dashboards
+```
+
+It prints Grafana's address on the tailnet (and, as root, the admin password). Open it from a device on the tailnet: the dashboards need no sign-in.
+
 ## Notifications on the phone
 
 The Orca app notifies the phone itself, for example when an agent waits for you or finishes. Pair Orca Mobile with `fleet pair --mobile` (above) and allow its notifications on the phone.

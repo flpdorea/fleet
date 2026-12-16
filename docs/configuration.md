@@ -11,8 +11,10 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | Claude Code skills | `homes/skills/` |
 | Default language runtimes (mise) | `homes/mise.toml` |
 | Packages, firewall, services | `nix/module.nix` |
+| Monitoring: collector, stores, Grafana, ports and retention | `nix/monitoring.nix` |
+| Grafana dashboards | `nix/monitoring/dashboards/` |
 | Pinned versions | `flake.lock` (`nix flake update`, or let CI do it) |
-| Which contexts this machine runs, SSH keys, polled services turned off | `/etc/nixos/fleet.nix` on the VPS |
+| Which contexts this machine runs, SSH keys, polled services turned off, the `fleet.monitoring.*` options | `/etc/nixos/fleet.nix` on the VPS |
 
 ## Contexts
 
@@ -122,6 +124,60 @@ fleet.disabledServices = {
 ```
 
 Its timer is then not installed: `fleet services` shows it `off`, and `fleet run <service>` still runs it once. Remove it from the list and rebuild to turn it back on.
+
+## Monitoring
+
+`nix/monitoring.nix` runs, on every fleet machine:
+
+| Piece | Listens on | Keeps |
+|---|---|---|
+| OpenTelemetry Collector (contrib) | `127.0.0.1:4317` (OTLP gRPC), `127.0.0.1:4318` (OTLP HTTP) | Nothing: it receives OTLP, reads the journal and `/var/log/fleet/*.log`, and passes everything on |
+| Prometheus | `127.0.0.1:9090` | Metrics, 90 days (and never more than 20 GB) |
+| Loki | `127.0.0.1:3100` | Logs, 30 days |
+| Tempo | `127.0.0.1:3200` | Traces, 30 days |
+| node_exporter, systemd_exporter, cAdvisor | `127.0.0.1:9100`, `:9558`, `:9338` | Nothing: Prometheus scrapes the machine, its units and each cgroup (one per context slice, one per service) |
+| Grafana | port 3000, tailnet only | Its dashboards, provisioned from `nix/monitoring/dashboards/` |
+
+Internal ports, also on `127.0.0.1`: `8888` (the collector's own metrics), `9095` (Loki gRPC), `9097` (Tempo gRPC) and `4417` (Tempo's OTLP intake, fed by the collector). They are set in `ports` at the top of `nix/monitoring.nix`.
+
+Options, in `/etc/nixos/fleet.nix`:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fleet.monitoring.enable` | `true` | Run all of the above. |
+| `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
+| `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
+| `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. Give it in hours, a multiple of 24 (`"720h"`, not `"30d"`): Tempo only takes Go durations, and Loki applies retention by day. |
+
+Grafana lets anyone on the tailnet view every dashboard without signing in; changing one needs the `admin` account, whose password `fleet dashboards` prints for root. The dashboards are Nix files (`nix/monitoring/dashboards/*.nix`, written with the helpers in `lib.nix`) turned into JSON at build time: a change made in Grafana's editor is not saved, so edit the Nix file instead, or export the JSON from Grafana and port the change.
+
+To add a dashboard, write `nix/monitoring/dashboards/<name>.nix` with a `uid` no other dashboard uses, and list it in `default.nix` under the folder it belongs to. Its `tags` decide which link bars it appears in (`d.tagLinks`).
+
+### Disk use, backups and wiping
+
+Only Prometheus has a size cap (20 GB). Loki and Tempo keep `logsRetention` whatever its size: with Claude Code's content export on, API bodies of up to 60 KB per request make the logs the biggest store. The Machine dashboard's forecast and the disk alerts watch `/`.
+
+Nothing in the stores needs a backup to rebuild the machine: the dashboards and alert rules are in this repo. To keep history across a reinstall, copy `/var/lib/prometheus2`, `/var/lib/loki` and `/var/lib/tempo` with their services stopped. Keep `/var/lib/fleet/grafana` and `/var/lib/grafana` together: the secret key encrypts what Grafana stores.
+
+To wipe the history, as root:
+
+```bash
+systemctl stop opentelemetry-collector prometheus loki tempo
+rm -rf /var/lib/prometheus2 /var/lib/loki /var/lib/tempo /var/lib/opentelemetry-collector/storage
+fleet rebuild   # or reboot: the services recreate their directories
+```
+
+`fleet.monitoring.enable = false` stops the stack but leaves its data on disk; remove the directories above to free it.
+
+### The Grafana admin password
+
+`fleet-grafana-secrets` creates the password once, and Grafana only applies it when it creates its database. After the password is changed in Grafana, or `/var/lib/fleet/grafana/admin-password` is removed and recreated, `fleet dashboards` prints a password that no longer works. Make Grafana use the printed one again, as root:
+
+```bash
+fleet dashboards --reset-password
+```
+
+Never remove `/var/lib/fleet/grafana/secret-key` alone: what Grafana encrypted with it becomes unreadable.
 
 ## Adding a context
 

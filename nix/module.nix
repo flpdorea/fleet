@@ -15,8 +15,9 @@ let
   # arguments.
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale ])
-      ++ [ config.system.build.nixos-rebuild ];
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale util-linux ])
+      ++ [ config.system.build.nixos-rebuild config.services.grafana.package ];
+    runtimeEnv.FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
     text = builtins.readFile ./fleet.sh;
   };
 
@@ -91,6 +92,7 @@ let
 in
 {
   imports = [
+    ./monitoring.nix
     (lib.mkRemovedOptionModule [ "fleet" "ntfyBaseUrl" ] "fleet no longer runs ntfy: the Orca app notifies the phone.")
   ];
 

@@ -50,6 +50,7 @@ The full walkthrough, including what to watch during the first boot, is in [docs
 | `fleet start\|stop\|restart <service>` | context user or root | manage `orca`, `setup` or `agent-comments`; root acts on every context unless given `--context <ctx>` |
 | `fleet run <service>` | context user or root | run `agent-comments` once, now |
 | `fleet logs <service>` | context user or root | the end of the service's log; `-f` follows it |
+| `fleet dashboards` | anyone | the Grafana address on the tailnet; as root, the admin password too (`--reset-password` when it no longer works) |
 | `fleet rebuild` | root | update to the latest release (or the branch it follows) and apply it |
 
 ## Repository layout
@@ -62,6 +63,8 @@ fleet/
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
+│   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana
+│   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
 │   ├── fleet.sh              the fleet command (packaged by Nix)
 │   └── setup-user.sh         installs Orca's skills, Claude settings, the caveman plugin and mise runtimes, removes firstmate leftovers
 ├── homes/
@@ -88,8 +91,8 @@ fleet/
 |---|---|
 | [Architecture](docs/architecture.md) | How the pieces fit, why one Linux user per context, the security model |
 | [Installation](docs/installation.md) | Prerequisites, the install command, first boot, logins, pairing |
-| [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, adding a context |
-| [Operations](docs/operations.md) | Daily use, updates, restarts, troubleshooting |
+| [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, monitoring (options, disk use, backups), adding a context |
+| [Operations](docs/operations.md) | Daily use, dashboards, updates, restarts, troubleshooting |
 
 ## Known limits
 
