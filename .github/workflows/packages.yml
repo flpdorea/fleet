@@ -1,0 +1,88 @@
+# Keeps the packages in pkgs/ (Orca, Claude Code, agent-browser) at their
+# latest upstream release. Once a day, for each package with a new
+# release, it updates source.json, builds the package (which runs its version
+# check) and opens one pull request. Open update pull requests of the same
+# package for any other version are closed, including when upstream pulled
+# the release they propose.
+#
+# The pull requests come from a GitHub App rather than GITHUB_TOKEN, because
+# GitHub runs no workflows on pull requests GITHUB_TOKEN opens, so their
+# required checks would never pass. The App's key lives in the packages
+# environment, which only main can use, and its token is created only after
+# the new release was downloaded and built, for the step that pushes.
+#
+# Unlike Dependabot's seven-day cooldown for actions, releases are proposed
+# the day they appear: these agents release often, every pull request is
+# merged by hand, and a release upstream pulls closes its pull request.
+name: packages
+
+on:
+  schedule:
+    - cron: "41 7 * * *" # every morning
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [orca, claude-code, agent-browser]
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      # version: a release to propose, unless a pull request for it exists
+      # (open, or closed by the owner). stale: open update pull requests of
+      # this package for any other version.
+      - name: Find a new release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(.github/scripts/update-package.sh "$PACKAGE")
+          branch=chore/update-$PACKAGE-$version
+          if [ -n "$version" ] && [ "$(gh pr list --head "$branch" --state all --json number --jq length)" != 0 ]; then
+            echo "$PACKAGE $version already has a pull request"
+            version=
+          fi
+          stale=$(gh pr list --state open --json headRefName \
+            --jq "[.[].headRefName | select(startswith(\"chore/update-$PACKAGE-\")) | select(. != \"$branch\")] | length")
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "stale=$stale" >>"$GITHUB_OUTPUT"
+
+      - name: Build it
+        if: steps.release.outputs.version != ''
+        run: |
+          nix build ".#$PACKAGE"
+          nix eval --raw .#nixosConfigurations.ci.config.system.build.toplevel.drvPath
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.release.outputs.version != '' || steps.release.outputs.stale != '0'
+        id: app
+        with:
+          client-id: ${{ vars.PACKAGES_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PACKAGES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open the pull request, close stale ones
+        if: steps.release.outputs.version != '' || steps.release.outputs.stale != '0'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: .github/scripts/package-pr.sh "$PACKAGE" "$VERSION"

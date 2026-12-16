@@ -14,7 +14,7 @@ Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host t
 | `personal` | `personal` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6768 |
 | `work` | `work` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6769 |
 
-The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash.
+The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock` and `pkgs/`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash.
 
 ## Quick start
 
@@ -59,10 +59,10 @@ The full walkthrough, including what to watch during the first boot, is in [docs
 ```
 fleet/
 ├── flake.nix                 inputs: nixpkgs 26.05, Anthropic's and Matt Pocock's skills
-├── flake.lock                every pinned version (maintained by CI)
+├── flake.lock                the pinned flake inputs (maintained by CI)
 ├── cliff.toml                release notes and versions, from Conventional Commits
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
-├── pkgs/                     the agents fleet packages from their releases (orca, claude-code, agent-browser), one source.json each
+├── pkgs/                     the agents fleet packages from their releases (orca, claude-code, agent-browser), one source.json each, bumped by CI
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
@@ -84,7 +84,7 @@ fleet/
 │   ├── tailscale-bootstrap.sh  one-time: policy, OAuth clients, secrets
 │   └── tailscale-authkey.sh    mints the single-use install key
 ├── .github/
-│   ├── workflows/            nix: lock, lint, evaluate · tailscale: test, apply the policy · pr, issues: check titles and templates · release: tag and publish
+│   ├── workflows/            nix: lock, lint, evaluate · packages: pull requests for new agent releases · tailscale: test, apply the policy · pr, issues: check titles and templates · release: tag and publish
 │   └── ISSUE_TEMPLATE/       bug and feature forms, next to pull_request_template.md
 ├── SECURITY.md · CONTRIBUTING.md · CODE_OF_CONDUCT.md · LICENSE
 └── docs/
