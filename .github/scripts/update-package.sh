@@ -16,6 +16,14 @@ current=$(jq -r .version "$file")
 
 latest_release() { gh api "repos/$1/releases/latest" --jq '.tag_name | ltrimstr("v")'; }
 prefetch() { nix store prefetch-file --json "$1" | jq -r .hash; }
+# A release can be published before its assets finish uploading: leave
+# source.json alone and let the next run pick it up.
+require() {
+  if ! curl -fsSIL -o /dev/null "$1"; then
+    echo "$pkg $version: $1 is not available yet" >&2
+    exit 0
+  fi
+}
 
 claude_dist=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
 
@@ -35,17 +43,22 @@ fi
 
 case "$pkg" in
   orca)
-    hash=$(prefetch "https://github.com/stablyai/orca/releases/download/v$version/orca-ide_${version}_amd64.deb")
+    url=https://github.com/stablyai/orca/releases/download/v$version/orca-ide_${version}_amd64.deb
+    require "$url"
+    hash=$(prefetch "$url")
     jq -n --arg v "$version" --arg h "$hash" '{version: $v, hash: $h}' >"$file"
     ;;
   claude-code)
     # Anthropic publishes each version's SHA-256, so nothing is downloaded.
+    require "$claude_dist/$version/manifest.json"
     checksum=$(curl -fsS "$claude_dist/$version/manifest.json" | jq -r '.platforms["linux-x64"].checksum')
     hash=$(nix hash convert --hash-algo sha256 --to sri "$checksum")
     jq -n --arg v "$version" --arg h "$hash" '{version: $v, hash: $h}' >"$file"
     ;;
   agent-browser)
-    hash=$(prefetch "https://github.com/vercel-labs/agent-browser/releases/download/v$version/agent-browser-linux-x64")
+    url=https://github.com/vercel-labs/agent-browser/releases/download/v$version/agent-browser-linux-x64
+    require "$url"
+    hash=$(prefetch "$url")
     skills=$(nix flake prefetch --json "github:vercel-labs/agent-browser/v$version" | jq -r .hash)
     jq -n --arg v "$version" --arg h "$hash" --arg s "$skills" '{version: $v, hash: $h, skillsHash: $s}' >"$file"
     ;;

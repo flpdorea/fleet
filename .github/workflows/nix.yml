@@ -53,6 +53,12 @@ jobs:
       - name: Evaluate the whole NixOS configuration
         run: nix eval --raw .#nixosConfigurations.ci.config.system.build.toplevel.drvPath
 
+      # fleet's own packages build against its nixpkgs, which no binary cache
+      # covers: a nixpkgs bump or a package.nix change can break them while
+      # the configuration still evaluates.
+      - name: Build fleet's packages
+        run: nix build --no-link .#orca .#claude-code .#agent-browser
+
   update:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -73,6 +79,9 @@ jobs:
 
       - name: Evaluate the whole NixOS configuration
         run: nix eval --raw .#nixosConfigurations.ci.config.system.build.toplevel.drvPath
+
+      - name: Build fleet's packages
+        run: nix build --no-link .#orca .#claude-code .#agent-browser
 
       # The deploy key (scripts/github-settings.sh) is the only actor the main
       # ruleset lets push without a pull request. It exists only in this step,
