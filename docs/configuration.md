@@ -150,12 +150,15 @@ Its timer is then not installed: `fleet services` shows it `off`, and `fleet run
 | Prometheus | `127.0.0.1:9090` | Metrics, 90 days (and never more than 20 GB) |
 | Loki | `127.0.0.1:3100` | Logs, 30 days |
 | Tempo | `127.0.0.1:3200` | Traces, 30 days, and the recent hours' spans it answers TraceQL metrics queries from (`local-blocks`) |
+| json_exporter | `127.0.0.1:7979` | Nothing: Prometheus reads the status pages through it |
 | node_exporter, systemd_exporter, cAdvisor | `127.0.0.1:9100`, `:9558`, `:9338` | Nothing: Prometheus scrapes the machine, its units and each cgroup (one per context slice, one per service) |
 | Grafana | port 3000, tailnet only | Its dashboards, provisioned from `nix/monitoring/dashboards/` |
 
 Internal ports, also on `127.0.0.1`: `8888` (the collector's own metrics), `9095` (Loki gRPC), `9097` (Tempo gRPC) and `4417` (Tempo's OTLP intake, fed by the collector). They are set in `ports` at the top of `nix/monitoring.nix`.
 
 Claude Code reports no metric for the subscription's limits. Orca reads them for its usage bars, so `fleet-plan-usage-<ctx>` asks it every minute (`orca account list --json`) and sends them to the collector as `fleet_plan_used_ratio` (share of each window used: `session`, `weekly`, `fable_weekly`...), `fleet_plan_resets_at_seconds`, `fleet_plan_window_minutes`, `fleet_plan_reset_credits` and `fleet_plan_up`, labelled with the provider, plan and context.
+
+The status pages become `statuspage_status_info`, `statuspage_component_info`, `statuspage_incident_info` and `statuspage_maintenance_info`, worth 1 and carrying each state as a label (the page, the component, its status). Recording rules turn them into numbers: `statuspage:status:severity` (0 operational to 3 critical), `statuspage:component:severity` (0 operational, 1 maintenance, 2 degraded, 3 partial outage, 4 major outage) and `statuspage:incident:impact` (0 none to 3 critical).
 
 Options, in `/etc/nixos/fleet.nix`:
 
@@ -165,6 +168,7 @@ Options, in `/etc/nixos/fleet.nix`:
 | `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
 | `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
 | `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. Give it in hours, a multiple of 24 (`"720h"`, not `"30d"`): Tempo only takes Go durations, and Loki applies retention by day. |
+| `fleet.monitoring.statusPages` | Claude and GitHub | The status pages to follow, by name: `{ claude = "https://status.claude.com"; github = "https://www.githubstatus.com"; }`. Any page run on Atlassian Statuspage works. `{ }` follows none. |
 
 Grafana lets anyone on the tailnet view every dashboard without signing in; changing one needs the `admin` account, whose password `fleet dashboards` prints for root. The dashboards are Nix files (`nix/monitoring/dashboards/*.nix`, written with the helpers in `lib.nix`) turned into JSON at build time: a change made in Grafana's editor is not saved, so edit the Nix file instead, or export the JSON from Grafana and port the change.
 

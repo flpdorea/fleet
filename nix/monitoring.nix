@@ -39,8 +39,45 @@ let
     node = 9100;
     systemd = 9558;
     cadvisor = 9338;
+    json = 7979;
   };
   local = port: "127.0.0.1:${toString port}";
+
+  # Status pages (Atlassian Statuspage's summary.json), read by
+  # json_exporter. Every field becomes a label on an info metric worth 1:
+  # this json_exporter cannot map strings to numbers, so the recording
+  # rules below turn the statuses into severities.
+  statusPageExporter = pkgs.writeText "json-exporter.yml" (builtins.toJSON {
+    modules.statuspage.metrics = [
+      { name = "statuspage_status"; type = "object"; path = "{.status}";
+        labels = { indicator = "{.indicator}"; description = "{.description}"; }; values.info = 1; }
+      { name = "statuspage_component"; type = "object"; path = "{.components[*]}";
+        labels = { component = "{.name}"; status = "{.status}"; is_group = "{.group}"; group_id = "{.group_id}"; }; values.info = 1; }
+      { name = "statuspage_incident"; type = "object"; path = "{.incidents[*]}";
+        labels = { incident = "{.name}"; impact = "{.impact}"; state = "{.status}"; link = "{.shortlink}"; }; values.info = 1; }
+      { name = "statuspage_maintenance"; type = "object"; path = "{.scheduled_maintenances[*]}";
+        labels = { maintenance = "{.name}"; state = "{.status}"; link = "{.shortlink}"; }; values.info = 1; }
+    ];
+  });
+
+  # One severity per series, from the label holding a status's name.
+  severity = metric: label: by: levels: "max by (${by}) (" + lib.concatStringsSep " or " (lib.mapAttrsToList
+    (name: level: ''${metric}{${label}="${name}"} * ${toString level}'') levels) + ")";
+  statusPageRules = builtins.toJSON {
+    groups = [{
+      name = "statuspage";
+      rules = [
+        { record = "statuspage:status:severity";
+          expr = severity "statuspage_status_info" "indicator" "statuspage" { none = 0; minor = 1; major = 2; critical = 3; }; }
+        { record = "statuspage:component:severity";
+          expr = severity "statuspage_component_info" "status" "statuspage, component, is_group, group_id"
+            { operational = 0; under_maintenance = 1; degraded_performance = 2; partial_outage = 3; major_outage = 4; }; }
+        { record = "statuspage:incident:impact";
+          expr = severity "statuspage_incident_info" "impact" "statuspage, incident, state, link"
+            { none = 0; maintenance = 0; minor = 1; major = 2; critical = 3; }; }
+      ];
+    }];
+  };
 
   dashboards = import ./monitoring/dashboards { inherit lib pkgs contexts; };
 
@@ -117,6 +154,20 @@ in
       default = "720h";
       description = "How long Loki keeps logs and Tempo keeps traces (a Go duration).";
     };
+
+    statusPages = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {
+        claude = "https://status.claude.com";
+        github = "https://www.githubstatus.com";
+      };
+      example = { cloudflare = "https://www.cloudflarestatus.com"; };
+      description = ''
+        Status pages to follow, by name: the address of any page run on
+        Atlassian Statuspage (it serves /api/v2/summary.json). Prometheus
+        reads each one every minute.
+      '';
+    };
   };
 
   # Every context gets the telemetry file, so that turning monitoring off
@@ -159,6 +210,13 @@ in
         "--store_container_labels=false"
         "--disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,referenced_memory,resctrl,sched,tcp,udp,process"
       ];
+    };
+
+    services.prometheus.exporters.json = {
+      enable = cfg.statusPages != { };
+      listenAddress = "127.0.0.1";
+      port = ports.json;
+      configFile = statusPageExporter;
     };
 
     # --- Collector ---------------------------------------------------------
@@ -346,7 +404,23 @@ in
           loki = ports.loki;
           tempo = ports.tempo;
           grafana = cfg.grafanaPort;
-        };
+        }
+        ++ lib.mapAttrsToList (name: url: {
+          job_name = "statuspage-${name}";
+          scrape_interval = "1m";
+          metrics_path = "/probe";
+          params.module = [ "statuspage" ];
+          static_configs = [{
+            targets = [ "${lib.removeSuffix "/" url}/api/v2/summary.json" ];
+            labels.statuspage = name;
+          }];
+          relabel_configs = [
+            { source_labels = [ "__address__" ]; target_label = "__param_target"; }
+            { source_labels = [ "__param_target" ]; target_label = "instance"; }
+            { target_label = "__address__"; replacement = local ports.json; }
+          ];
+        }) cfg.statusPages;
+      rules = lib.optional (cfg.statusPages != { }) statusPageRules;
     };
 
     services.loki = {
