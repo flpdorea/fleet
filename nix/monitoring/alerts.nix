@@ -210,7 +210,7 @@ let
       (rule {
         uid = "claude-week-pace";
         title = "Week heading over the limit";
-        link = panel "claude-overview" "Week at this pace";
+        link = panel "claude-overview" "Week pace";
         channel = "cost";
         # Not before a day or so of the week: earlier, one busy hour
         # extrapolates to a week over the limit.
@@ -222,7 +222,7 @@ let
       (rule {
         uid = "claude-session-pace";
         title = "Session heading over the limit";
-        link = panel "claude-overview" "Session at this pace";
+        link = panel "claude-overview" "Session pace";
         channel = "cost";
         # Not in the window's first 90 minutes, for the same reason.
         expr = "${pace "session"} > 100 and ${elapsed "session"} > 0.3";
