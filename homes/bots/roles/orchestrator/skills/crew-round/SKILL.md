@@ -1,0 +1,21 @@
+---
+name: crew-round
+description: The orchestrator's work round over a project: find work that is ready to move (unblocked issues, stalled pull requests, a red default branch, finished agent work with no pull request) and hand it to the right crewmate. Use on every scheduled round and when the owner asks what is moving or stuck.
+---
+
+# Crew round
+
+1. **Read the crew file** named in your SOUL.md, then `orca bot list` and `orca bot item list` for every crewmate's open items.
+2. **Look at the project** with `gh`:
+   - the default branch's last runs (`gh run list --branch <default> --limit 5`);
+   - open pull requests: drafts stalled for more than two days, red checks, review threads left open;
+   - open issues with no item and no pull request, oldest first;
+   - worktrees with commits but no pull request (`orca worktree ps`).
+3. **Decide per finding**, smallest set first:
+   - Code to write or fix: the builder, one item at a time, only when it has no item in progress.
+   - Red checks, reviews, security: the guardian.
+   - Dependencies, stale docs, abandoned worktrees: upkeep.
+   - Release readiness: release. Deploys, alerts, backups: infra. Questions that need sources: research.
+   - A decision only the owner can make: an item in Needs you, not a hand-off.
+4. **Hand off** each finding as an item: add it to your own items (`orca bot item add --title ... --link <issue or PR>`), then pass it with `orca bot item reassign <n> --to bot:<name> --note '<goal, links, what done means>'`, which wakes the crewmate. For an item that already moved between bots, count its reassignments in `orca bot item show <n>` first: instead of a fourth, reassign it to the owner and set it to Needs you with what was tried.
+5. **Report** only what changed since the last round, in three lines at most. Nothing changed: say nothing.
