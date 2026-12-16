@@ -1,6 +1,6 @@
 # The first stop: how much of the plan is used and where it is heading, and
 # what the agents did over the time range.
-{ lib, d, c, ... }:
+{ lib, d, c, s, ... }:
 
 let
   plan = m: "${m}{${c.ctx}}";
@@ -18,7 +18,9 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links ++ d.tagLinks "fleet";
   variables = c.varsNoModel;
+  annotations = s.annotations { pages = "claude"; name = "Claude incidents"; };
   panels = [
+    (s.status { pages = ".*"; h = 4; })
     (d.row "Plan")
     (d.bargauge {
       title = "Plan used";

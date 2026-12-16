@@ -1,5 +1,5 @@
 # The model API as the agents see it: volume, latency, errors and retries.
-{ lib, d, c, ... }:
+{ lib, d, c, s, ... }:
 
 let
   req = c.events "api_request" + '' | model=~"$model"'';
@@ -16,6 +16,7 @@ d.dashboard {
   tags = [ "claude" ];
   links = c.links;
   variables = c.varsContext ++ [ (lib.last c.vars) ];
+  annotations = s.annotations { pages = "claude"; name = "Claude incidents"; };
   panels = [
     (d.row "Now")
     (d.stat {
@@ -119,5 +120,8 @@ d.dashboard {
       w = 12;
       h = 8;
     })
+    (d.row "Status page")
+    (s.components { pages = "claude"; h = 8; })
+    (s.incidents { pages = "claude"; w = 24; h = 5; })
   ];
 }

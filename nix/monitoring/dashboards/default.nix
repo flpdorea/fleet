@@ -5,10 +5,12 @@
 let
   d = import ./lib.nix { inherit lib; };
   c = import ./claude/common.nix { inherit lib d; };
-  args = { inherit lib d c contexts; };
+  s = import ./statuspage.nix { inherit lib d; };
+  args = { inherit lib d c s contexts; };
   dashboards = {
     "fleet/machine" = import ./machine.nix args;
     "fleet/services" = import ./services.nix args;
+    "fleet/status" = import ./status.nix args;
     "claude/overview" = import ./claude/overview.nix args;
     "claude/usage" = import ./claude/usage.nix args;
     "claude/efficiency" = import ./claude/efficiency.nix args;

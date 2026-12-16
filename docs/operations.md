@@ -43,6 +43,7 @@ fleet dashboards        # its address; as root, the admin password too
 |---|---|---|
 | fleet | Machine | CPU, memory, disk (with how many days until `/` is full), network, pressure, OOM kills, whether the tailnet and the clock are up |
 | fleet | Services | Each context's Orca and keyring, failed units and restarts, CPU, memory, IO and memory pressure per context, the monitoring stack's own use, and the services' logs, errors and warnings first |
+| fleet | Status pages | What the status pages of Claude, GitHub and any other page in `fleet.monitoring.statusPages` say: overall, per component over time, open incidents and maintenance |
 | claude | Claude Code | The plan's limits (used, the pace each window is on, when they reset), then the time range's API-equivalent value, tokens, cache reads, sessions, active time and what shipped |
 | claude | Usage | Tokens by model, source (main agent or subagent), effort, subagent, skill and MCP server; prompt cache reads and writes; the heaviest sessions |
 | claude | Efficiency | What a result costs (value per commit and PR, tokens per line changed, requests per prompt), how full the context gets, compactions, and what fills it: tool output and hook context |
@@ -52,7 +53,7 @@ fleet dashboards        # its address; as root, the admin password too
 | claude | Work rhythm | Active time (yours and the agents'), autonomy, sessions at once, prompts and their length, slash commands, sessions per repository |
 | claude | Conversations | Every session, then one session's prompts, answers and tool calls in order, its raw API bodies and its traces |
 
-Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
+Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. Claude's status page shows on the Claude Code and API dashboards, and its incidents as red regions on their graphs. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
@@ -159,6 +160,7 @@ You can also pick an older generation from the boot menu.
 | The collector refuses or drops data | Services dashboard, Collector losses; `journalctl -u opentelemetry-collector` | It refuses data above 1 GiB of memory (`memory_limiter`), and Loki rejects bursts above its ingestion limits; both are in `nix/monitoring.nix`. |
 | The Claude Code dashboards show nothing for a context | `jq .env ~/.claude/settings.json` as the user | The `OTEL_*` variables must be there; `fleet restart setup` writes them. Sessions started before that do not send anything: start a new one. |
 | The plan panels show No data, or the "Plan usage not updating" alert fires | `journalctl -u fleet-plan-usage-<ctx>` as root; `orca account list --json` as the user | Orca must be signed in to the Claude account (`orca auth status`) and its server running. A failed read reports the plan as down rather than stopping. |
+| The Status pages dashboard shows a page as unreachable | `journalctl -u prometheus-json-exporter`; `curl -sI <page>/api/v2/summary.json` | The VPS must reach the page over HTTPS. A page not run on Atlassian Statuspage has no such API. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

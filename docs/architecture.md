@@ -65,6 +65,7 @@ Machine-wide, the monitoring stack (see [Monitoring](configuration.md#monitoring
 | `opentelemetry-collector` | Receives OTLP on `127.0.0.1:4317`/`4318`, reads the journal and `/var/log/fleet/*.log` (with `CAP_DAC_READ_SEARCH`, since those files belong to the context users), and sends metrics to Prometheus, logs to Loki and traces to Tempo. Keeps its read positions in `/var/lib/opentelemetry-collector/storage`. |
 | `prometheus`, `loki`, `tempo` | Store metrics (90 days), logs and traces (30 days), on `127.0.0.1` only. |
 | `prometheus-node-exporter`, `prometheus-systemd-exporter`, `cadvisor` | Expose the machine, its units and its cgroups (each context's slice, each service) to Prometheus. |
+| `prometheus-json-exporter` | Reads the status pages in `fleet.monitoring.statusPages` for Prometheus, once a minute each. |
 | `fleet-plan-usage-<ctx>` | Every minute (timer), as the user: reads the subscription's usage windows from Orca and sends them to the collector. |
 | `grafana` | The dashboards, on port 3000 through the tailnet only. `fleet-grafana-secrets` creates its admin password and secret key on first boot. |
 
