@@ -8,6 +8,8 @@ let
 in
 d.dashboard {
   uid = "claude-usage";
+  time = "now-7d";
+  refresh = "1m";
   title = "Claude Code · Usage";
   description = "Where the tokens go, how well the prompt cache works, and the sessions that used the most.";
   tags = [ "claude" ];

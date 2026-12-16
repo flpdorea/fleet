@@ -10,6 +10,7 @@ let
 in
 d.dashboard {
   uid = "claude-api";
+  time = "now-12h";
   title = "Claude Code · API";
   description = "Requests, time to first token, duration, errors and retries, per model.";
   tags = [ "claude" ];

@@ -9,6 +9,8 @@ let
 in
 d.dashboard {
   uid = "claude-efficiency";
+  time = "now-7d";
+  refresh = "1m";
   title = "Claude Code · Efficiency";
   description = "What a result costs, how the agents' context grows, and what fills it without need.";
   tags = [ "claude" ];

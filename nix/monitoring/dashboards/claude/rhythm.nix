@@ -7,6 +7,8 @@ let
 in
 d.dashboard {
   uid = "claude-rhythm";
+  time = "now-30d";
+  refresh = "5m";
   title = "Claude Code · Work rhythm";
   description = "When you work with the agents, how long they run on their own, how many run at once, and how you prompt them.";
   tags = [ "claude" ];

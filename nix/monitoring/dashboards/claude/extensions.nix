@@ -9,6 +9,8 @@ let
 in
 d.dashboard {
   uid = "claude-extensions";
+  time = "now-7d";
+  refresh = "1m";
   title = "Claude Code · Skills, hooks and MCP";
   description = "Which skills, plugins, hooks and MCP servers are used, and what they cost in time and context.";
   tags = [ "claude" ];

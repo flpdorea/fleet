@@ -13,6 +13,7 @@ let
 in
 d.dashboard {
   uid = "claude-tools";
+  refresh = "30s";
   title = "Claude Code · Tools and permissions";
   description = "Which tools the agents call, how often they fail and how long they take, and where they wait for your approval.";
   tags = [ "claude" ];
