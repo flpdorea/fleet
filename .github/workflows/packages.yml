@@ -1,8 +1,9 @@
 # Keeps the packages in pkgs/ (Orca, Claude Code, agent-browser) at their
 # latest upstream release. Every six hours, for each package with a new
 # release, it updates source.json, builds the package (which runs its version
-# check) and opens one pull request, closing older update pull requests of
-# the same package.
+# check) and opens one pull request. Open update pull requests of the same
+# package for any other version are closed, including when upstream pulled
+# the release they propose.
 #
 # The pull requests come from a GitHub App rather than GITHUB_TOKEN, because
 # GitHub runs no workflows on pull requests GITHUB_TOKEN opens, so their
@@ -40,17 +41,24 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
+      # version: a release to propose, unless a pull request for it exists
+      # (open, or closed by the owner). stale: open update pull requests of
+      # this package for any other version.
       - name: Find a new release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(.github/scripts/update-package.sh "$PACKAGE")
-          if [ -n "$version" ] && git ls-remote --exit-code origin "refs/heads/chore/update-$PACKAGE-$version" >/dev/null; then
+          branch=chore/update-$PACKAGE-$version
+          if [ -n "$version" ] && [ "$(gh pr list --head "$branch" --state all --json number --jq length)" != 0 ]; then
             echo "$PACKAGE $version already has a pull request"
             version=
           fi
+          stale=$(gh pr list --state open --json headRefName \
+            --jq "[.[].headRefName | select(startswith(\"chore/update-$PACKAGE-\")) | select(. != \"$branch\")] | length")
           echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "stale=$stale" >>"$GITHUB_OUTPUT"
 
       - name: Build it
         if: steps.release.outputs.version != ''
@@ -59,7 +67,7 @@ jobs:
           nix eval --raw .#nixosConfigurations.ci.config.system.build.toplevel.drvPath
 
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        if: steps.release.outputs.version != ''
+        if: steps.release.outputs.version != '' || steps.release.outputs.stale != '0'
         id: app
         with:
           client-id: ${{ vars.PACKAGES_APP_CLIENT_ID }}
@@ -67,8 +75,8 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Open the pull request
-        if: steps.release.outputs.version != ''
+      - name: Open the pull request, close stale ones
+        if: steps.release.outputs.version != '' || steps.release.outputs.stale != '0'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}

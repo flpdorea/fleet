@@ -93,7 +93,9 @@ Orca, Claude Code and agent-browser are not flake inputs: `pkgs/<package>/source
 nix build .#orca
 ```
 
-Claude Code follows Anthropic's `latest` pointer, which can also move back when a release is pulled; the pull request then moves it down.
+When upstream pulls a release whose pull request is still open, the next run closes that pull request. Claude Code follows Anthropic's `latest` pointer, which can move back: if a pulled version was already merged, the next pull request moves it down. A release whose download is not up yet is picked up by a later run.
+
+No binary cache holds these packages: a machine builds them from the upstream downloads, so a release upstream deletes cannot be installed again. CI builds all three on every pull request and before each weekly `flake.lock` update, so a nixpkgs change that breaks one fails there rather than on the VPS.
 
 NixOS and the skills are flake inputs. CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
 
