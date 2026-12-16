@@ -84,7 +84,7 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 `fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so each harness gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
-### Versions (NixOS, Orca, Pi, Claude Code)
+### Versions (NixOS, Orca, Claude Code, Pi)
 
 CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
 
@@ -100,6 +100,15 @@ Orca is not a flake input: `pkgs/orca/source.json` holds its version and the has
 ```bash
 nix store prefetch-file --json https://github.com/stablyai/orca/releases/download/v<version>/orca-ide_<version>_amd64.deb | jq -r .hash
 nix build .#orca
+```
+
+Claude Code works the same way, in `pkgs/claude-code/source.json`; Anthropic publishes each version's checksum, so nothing needs downloading:
+
+```bash
+B=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
+v=$(curl -s $B/latest)
+nix hash convert --hash-algo sha256 --to sri "$(curl -s $B/$v/manifest.json | jq -r '.platforms["linux-x64"].checksum')"
+nix build .#claude-code
 ```
 
 ### Releases
