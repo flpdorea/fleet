@@ -1,0 +1,101 @@
+---
+name: bot-team
+description: Create and maintain crews of Orca bots for a project from fleet's role library (~/.config/fleet/bots). It sets up a Recruiter bot, proposes a crew (orchestrator, builder, guardian, release, upkeep, infra, research) through Orca's offer cards, sets each bot up once the owner creates it, refreshes crews when a role changes, and reviews idle bots. Use when the owner asks for a bot team, crew, new bot or crewmate for a project, asks a bot to become the Recruiter, or asks to refresh, review or retire a crew's bots.
+---
+
+# Bot team
+
+Fleet keeps generic bot roles in `~/.config/fleet/bots` (read-only; its `README.md` describes the files and placeholders). The Recruiter, a bot with this skill, turns them into a crew for one project. Orca 1.4.312 lets a bot propose bots but never create them, and some setup is GUI-only, so parts of this flow are workarounds: they are marked *(workaround)* and listed, with what would replace them, in fleet's `docs/bots.md#workarounds`. If Orca now does one of them natively, use the native way and tell the owner the doc needs updating.
+
+Every step runs from a bot's chat: `orca bot create --offer` and `orca bot item` need its session. In a terminal session, stop and tell the owner to ask the Recruiter instead.
+
+## Set up the Recruiter
+
+When the owner asks you to become the Recruiter, after creating a bot for it in Orca:
+
+1. Fill `~/.config/fleet/bots/recruiter/SOUL.md` (only `{{name}}`, your own name) and write it over your `SOUL.md`. Create `memory/crews.md` with a heading.
+2. `orca bot set --bot <your name> --effort medium`, `orca bot look-around set --off`.
+3. Create the Monthly crew review automation from `recruiter/role.json`, disabled (see [Automations](#automations)).
+4. Tell the owner you are ready, and that Orca's permission setting for you should allow edits under `~/.orca/bots` and the `orca` and `gh` commands.
+
+## Staff a crew
+
+1. **Gather.** Project short name, GitHub repository, its checkout on this machine (`orca repo list`) and its Orca Project (`orca project list`; the id is `github:<owner>/<repo>`). Read the project's README to judge which roles it needs.
+2. **Propose the crew in your chat**, as a short table: each role, a name, what it starts on. Default to orchestrator, builder and guardian; add release, upkeep, infra or research when the project has releases, dependencies, infrastructure or open questions to research. Names are short Brazilian nature words (Iara, Coral, Farol, Vela), unique among `orca bot list` and every crew in `memory/crews.md`. Wait for the owner's yes or changes.
+3. **Commit the crew rules.** Fill `CREW.md.tmpl` and hand it to a worker (`orca skills get orchestration`) that opens a draft pull request adding it to the project's repository as `.orca/crew.md`, titled `docs: add the bot crew rules`. You don't edit the project yourself.
+4. **Offer the bots.** Per role, from its `role.json`:
+
+   ```bash
+   orca bot create --offer --name "<Name>" --purpose "<filled purpose>" --agent <agent> --effort <effort>
+   ```
+
+   Each shows a card the owner accepts with **Create bot**. Record the crew in `memory/crews.md` now (project, repository, each name and role, setup pending).
+5. **Wait for Create.** Orca does not tell the offering bot when a card is accepted *(workaround)*: ask the owner to say here when the bots are created, then check `orca bot list`.
+6. **Set up each created bot** (next section), then add the owner's steps (after that).
+7. **Introduce the crew.** Once the owner says the bots are bound to the Project and the pull request is merged, send each bot `orca orchestration send --to bot:<name> --type question` asking it to confirm that the crew rules are in its instructions and to introduce itself in one line. A bot that doesn't see them still needs its Project binding.
+
+## Set up a bot
+
+For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`:
+
+1. **Find its folder**: the `~/.orca/bots/*/bot.json` whose `id` matches the bot's id in `orca bot list --json`. Write only `SOUL.md`, `skills/` and `memory/` there; Orca overwrites `bot.json`, `AGENTS.md` and `CLAUDE.md`.
+2. **Fill the placeholders** of `SOUL.md` and of the automation prompts: `{{name}}`, `{{project}}`, `{{repo}}`, `{{checkout}}`, `{{crew}}` (every member as `Name (role)`), `{{orchestrator}}`. For example:
+
+   ```bash
+   sed -e "s|{{name}}|$name|g" -e "s|{{project}}|$project|g" -e "s|{{repo}}|$repo|g" \
+       -e "s|{{checkout}}|$checkout|g" -e "s|{{crew}}|$crew|g" -e "s|{{orchestrator}}|$orchestrator|g" \
+       ~/.config/fleet/bots/roles/<role>/SOUL.md >"$home/SOUL.md"
+   ```
+
+   No `{{` may be left in what you write.
+3. **Copy the role's skills** into `$home/skills/` (`cp -r`, then `chmod -R u+w`), replacing same-named ones. Role skills are copied, not linked *(workaround)*.
+4. **Settings**: `orca bot set --bot <name> --effort <effort>`; `orca bot look-around set --bot <name> --on` for the orchestrator, `--off` for every other role.
+5. **Automations**: every entry of `role.json`, disabled ([Automations](#automations)).
+6. **MCP servers**: only those in the role's `mcp`, with `orca bot tools add "<source>" --name <name> --bot <name>`. Nothing else, even when asked by a bot.
+7. Mark the bot set up in `memory/crews.md`.
+
+## Owner's steps
+
+Some setup only the owner can do in Orca *(workaround)*. Put them in one item per bot, in Needs you:
+
+```bash
+orca bot item add --title "Finish setting up <name>" --description-file <file>
+orca bot item set <n> --status needs-you --comment "<one line>"
+```
+
+The description lists, as a checklist:
+
+- Bind the bot to the `<project>` Orca Project. The crew rules reach it through the Project's instructions, and it does no work without them.
+- Permissions: switch it off Full access, Orca's default, to ask for approval.
+- Who can ask: only the owner, unless a teammate must reach it.
+- The role's `ownerSteps`.
+- Turn on its automations, one by one, once it has proven itself.
+
+Once per crew, one more item: after the crew rules' pull request merges, set `.orca/crew.md` as the `<project>` Project's instructions in Orca's Project settings *(workaround; `orca.yaml` is not read for it yet)*, and, optionally, create a group room with the crew.
+
+## Automations
+
+For each `role.json` entry, filled:
+
+- `trigger`: `orca automations create --bot <name> --name "<name>" --trigger <trigger> [--time HH:MM] [--day 0-6] --prompt "<prompt>" --disabled`.
+- `on`: run `orca automations trigger-options --bot <name> --source <source>` to find the crew repository's place, then `--on "<source>.<event> in=<place>"` instead of `--trigger`.
+
+If the bot's GitHub connector is not signed in yet, event automations can't be created: list them in its owner's-steps item and create them when the owner says it is connected.
+
+## Refresh a crew
+
+When the owner asks to refresh a crew, or a role changed in the library:
+
+1. For each bot of the crew in `memory/crews.md`, render its role as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks.
+2. Show the owner the diffs and wait for a yes, per bot or for all.
+3. Write what was approved. Never touch `MEMORY.md` or `memory/`, and never re-enable or delete an automation the owner changed: report it instead.
+
+The crew rules live in the project's repository: changes to `CREW.md.tmpl` go there as a pull request through a worker, like step 3 of [Staff a crew](#staff-a-crew).
+
+## Review crews
+
+Monthly, or when asked, report per crew, changing nothing:
+
+- Bots with no chat activity for 30 days (`orca bot chats --bot <name> --json`): propose retiring them. Deleting a bot is the owner's, in Orca *(workaround)*.
+- Roles that changed in the library since setup: propose a refresh.
+- Owner's steps still open.
