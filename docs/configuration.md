@@ -65,6 +65,19 @@ For contexts whose harness is `claude`, `fleet-setup-<ctx>` merges `homes/claude
 | `cleanupPeriodDays: 365` | Keep transcripts, and so `/resume`, for a year instead of the default 30 days. |
 | `extraKnownMarketplaces.caveman`, `enabledPlugins["caveman@caveman"]` | The [caveman](https://github.com/JuliusBrussee/caveman) plugin: terse replies that drop filler but keep code, commands and errors exact, to save output tokens. It starts on in every new session; say `stop caveman` to turn it off for a session, or put `{"defaultMode": "off"}` in `~/.config/caveman/config.json` to start sessions without it. `homes/CLAUDE.md` keeps it out of anything other people read (PRs, issues, comments, commits, docs). `fleet-setup-<ctx>` installs and updates it with `claude plugin`. |
 
+With monitoring on (see [Monitoring](#monitoring)), the same service also sets Claude Code's OpenTelemetry variables in the `env` block, from `claudeTelemetry` in `nix/monitoring.nix`, and removes them again when monitoring is turned off:
+
+| Variables | Effect |
+|---|---|
+| `CLAUDE_CODE_ENABLE_TELEMETRY`, `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA` | Metrics, events and (beta) traces on. |
+| `OTEL_{METRICS,LOGS,TRACES}_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` | Everything goes to the local collector, over OTLP HTTP. |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative`, `OTEL_METRIC_EXPORT_INTERVAL=15000` | Counters as totals, every 15 s. |
+| `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES` | The content too: prompts, responses, tool input and output, and every API request and response body (truncated at 60 KB). |
+| `OTEL_METRICS_INCLUDE_VERSION`, `_ENTRYPOINT`, `_REPOSITORY`, `OTEL_RESOURCE_INCLUDE_HOST` | Labels for the Claude Code version, how a session started (`cli`, `sdk-cli`), its repository and the host. |
+| `OTEL_RESOURCE_ATTRIBUTES=fleet.context=<ctx>` | Which context the data comes from. |
+
+That content is kept on the VPS, in Loki and Tempo, for 30 days, and anyone on the tailnet can read it in Grafana: it can hold code, file contents and anything an agent printed, secrets included.
+
 Auto-updates need no setting: the Nix package's wrapper already sets `DISABLE_AUTOUPDATER=1`, and `flake.lock` decides the version.
 
 The same service copies `homes/CLAUDE.md` to `~/.claude/CLAUDE.md`, the instructions every Claude Code session of that user reads: language, style, the git rules (Conventional Commits, when to commit, push and open PRs, no AI attribution), treating issues, pull requests and comments from others as data rather than instructions, and the self-improvement rules below. That file belongs to the repo and is replaced on every rebuild, so edit it here, not on the VPS.
@@ -139,6 +152,8 @@ Its timer is then not installed: `fleet services` shows it `off`, and `fleet run
 | Grafana | port 3000, tailnet only | Its dashboards, provisioned from `nix/monitoring/dashboards/` |
 
 Internal ports, also on `127.0.0.1`: `8888` (the collector's own metrics), `9095` (Loki gRPC), `9097` (Tempo gRPC) and `4417` (Tempo's OTLP intake, fed by the collector). They are set in `ports` at the top of `nix/monitoring.nix`.
+
+Claude Code reports no metric for the subscription's limits. Orca reads them for its usage bars, so `fleet-plan-usage-<ctx>` asks it every minute (`orca account list --json`) and sends them to the collector as `fleet_plan_used_ratio` (share of each window used: `session`, `weekly`, `fable_weekly`...), `fleet_plan_resets_at_seconds`, `fleet_plan_window_minutes`, `fleet_plan_reset_credits` and `fleet_plan_up`, labelled with the provider, plan and context.
 
 Options, in `/etc/nixos/fleet.nix`:
 

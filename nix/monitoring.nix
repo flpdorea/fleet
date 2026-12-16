@@ -17,10 +17,12 @@
 # Everything listens on 127.0.0.1 except Grafana, which the firewall leaves
 # reachable through the tailnet only (tailscale0 is the one trusted
 # interface; the internet sees SSH only).
+{ llm-agents }:
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.fleet.monitoring;
+  agents = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   allContexts = import ../homes/contexts.nix;
   contexts = lib.getAttrs config.fleet.contexts allContexts;
 
@@ -41,6 +43,47 @@ let
   local = port: "127.0.0.1:${toString port}";
 
   dashboards = import ./monitoring/dashboards { inherit lib pkgs contexts; };
+
+  otlpEndpoint = "http://${local ports.otlpHttp}";
+
+  # Claude Code's OpenTelemetry settings, which fleet-setup-<ctx> merges into
+  # the env block of ~/.claude/settings.json (adding fleet.context to the
+  # resource attributes), or removes when monitoring is off. Everything is
+  # exported, content included: prompts, responses, tool input and output,
+  # and the raw API bodies. They stay on this machine, in Loki and Tempo.
+  claudeTelemetry = pkgs.writeText "fleet-claude-telemetry.json" (builtins.toJSON {
+    enable = config.fleet.enable && cfg.enable;
+    env = {
+      CLAUDE_CODE_ENABLE_TELEMETRY = "1";
+      # Traces: a span per prompt, model request and tool call (beta).
+      CLAUDE_CODE_ENHANCED_TELEMETRY_BETA = "1";
+      OTEL_METRICS_EXPORTER = "otlp";
+      OTEL_LOGS_EXPORTER = "otlp";
+      OTEL_TRACES_EXPORTER = "otlp";
+      OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf";
+      OTEL_EXPORTER_OTLP_ENDPOINT = otlpEndpoint;
+      # Totals, which survive a collector restart; Prometheus wants them.
+      OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE = "cumulative";
+      OTEL_METRIC_EXPORT_INTERVAL = "15000";
+      OTEL_LOG_USER_PROMPTS = "1";
+      OTEL_LOG_ASSISTANT_RESPONSES = "1";
+      OTEL_LOG_TOOL_DETAILS = "1";
+      OTEL_LOG_TOOL_CONTENT = "1";
+      OTEL_LOG_RAW_API_BODIES = "1";
+      # Labels on every metric: the Claude Code version, how it was started
+      # (cli, sdk-cli...), the repository and the host.
+      OTEL_METRICS_INCLUDE_VERSION = "true";
+      OTEL_METRICS_INCLUDE_ENTRYPOINT = "true";
+      OTEL_METRICS_INCLUDE_REPOSITORY = "true";
+      OTEL_RESOURCE_INCLUDE_HOST = "true";
+    };
+  });
+
+  planUsage = pkgs.writeShellApplication {
+    name = "fleet-plan-usage";
+    runtimeInputs = (with pkgs; [ coreutils jq curl ]) ++ [ agents.orca ];
+    text = builtins.readFile ./plan-usage.sh;
+  };
 
   # Grafana's admin password and the key it encrypts its secrets with,
   # created once on the machine (never in the Nix store).
@@ -76,7 +119,17 @@ in
     };
   };
 
-  config = lib.mkIf (config.fleet.enable && cfg.enable) {
+  # Every context gets the telemetry file, so that turning monitoring off
+  # takes the settings back out on the next setup.
+  config = lib.mkMerge [
+  (lib.mkIf config.fleet.enable {
+    systemd.services = lib.mapAttrs' (ctx: _: lib.nameValuePair "fleet-setup-${ctx}" {
+      environment.FLEET_CLAUDE_TELEMETRY = "${claudeTelemetry}";
+      restartTriggers = [ claudeTelemetry ];
+    }) contexts;
+  })
+
+  (lib.mkIf (config.fleet.enable && cfg.enable) {
     # --- Exporters ---------------------------------------------------------
 
     services.prometheus.exporters.node = {
@@ -338,6 +391,12 @@ in
           per_stream_rate_limit = "16MB";
           per_stream_rate_limit_burst = "32MB";
           max_query_series = 5000;
+          # Labels Loki indexes besides its defaults (service.name...), so
+          # each context's events are a stream of their own.
+          otlp_config.resource_attributes.attributes_config = [{
+            action = "index_label";
+            attributes = [ "fleet.context" ];
+          }];
         };
         compactor = {
           working_directory = "${config.services.loki.dataDir}/compactor";
@@ -485,5 +544,31 @@ in
 
     # Through the tailnet only: tailscale0 is trusted, nothing else opens it.
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cfg.grafanaPort ];
-  };
+  })
+
+  # Each context's subscription usage (nix/plan-usage.sh), every minute.
+  (lib.mkIf (config.fleet.enable && cfg.enable) {
+    systemd.services = lib.mapAttrs' (ctx: c: lib.nameValuePair "fleet-plan-usage-${ctx}" {
+      description = "fleet: send ${ctx}'s plan usage to the collector";
+      after = [ "orca-serve-${ctx}.service" "opentelemetry-collector.service" ];
+      environment = {
+        FLEET_CONTEXT = ctx;
+        FLEET_OTLP_ENDPOINT = otlpEndpoint;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        User = ctx;
+        Slice = "user-${toString c.uid}.slice";
+        ExecStart = lib.getExe planUsage;
+      };
+    }) contexts;
+    systemd.timers = lib.mapAttrs' (ctx: _: lib.nameValuePair "fleet-plan-usage-${ctx}" {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "1min";
+      };
+    }) contexts;
+  })
+  ];
 }
