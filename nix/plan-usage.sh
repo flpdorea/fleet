@@ -16,8 +16,28 @@
 # Packaged by the Nix module with writeShellApplication; needs
 # FLEET_CONTEXT and FLEET_OTLP_ENDPOINT.
 
-out=$(orca account list --json 2>/dev/null) || { echo "orca account list failed; is orca-serve-$FLEET_CONTEXT up?" >&2; exit 0; }
-jq -e '.ok' <<<"$out" >/dev/null || { echo "orca account list: $(jq -c '.error // .' <<<"$out")" >&2; exit 0; }
+send() {
+  curl -fsS --max-time 10 -X POST "$FLEET_OTLP_ENDPOINT/v1/metrics" \
+    -H 'Content-Type: application/json' --data-binary "$1" >/dev/null \
+    || echo "could not send the plan usage to $FLEET_OTLP_ENDPOINT" >&2
+}
+
+# When Orca cannot say, fleet.plan.up is 0 for provider "orca", so the
+# "Plan usage not updating" alert sees it instead of a gap.
+down() {
+  echo "$1" >&2
+  send "$(jq -nc --arg ctx "$FLEET_CONTEXT" --arg now "$(date +%s%N)" '
+    def attr(k; v): {key: k, value: {stringValue: v}};
+    {resourceMetrics: [{
+      resource: {attributes: [attr("service.name"; "fleet-plan-usage"), attr("fleet.context"; $ctx)]},
+      scopeMetrics: [{scope: {name: "fleet"}, metrics: [{name: "fleet.plan.up", unit: "", gauge: {dataPoints: [
+        {asDouble: 0, timeUnixNano: $now, attributes: [attr("provider"; "orca"), attr("plan"; "unknown")]}]}}]}]
+    }]}')"
+  exit 0
+}
+
+out=$(orca account list --json 2>/dev/null) || down "orca account list failed; is orca-serve-$FLEET_CONTEXT up?"
+jq -e '.ok' <<<"$out" >/dev/null || down "orca account list: $(jq -c '.error // .' <<<"$out")"
 
 now=$(date +%s%N)
 payload=$(jq -c --arg ctx "$FLEET_CONTEXT" --arg now "$now" '
@@ -35,7 +55,8 @@ payload=$(jq -c --arg ctx "$FLEET_CONTEXT" --arg now "$now" '
         # sessionWindow -> session_window, fableWeekly -> fable_weekly
         | {name: (.key | gsub("(?<c>[A-Z])"; "_\(.c | ascii_downcase)")), w: .value}]}
    # Providers this context does not use have no plan and no window.
-   | select(.plan != "unknown" or .windows != [])
+   # Claude stays, so a failed read of it still reports up = 0.
+   | select(.plan != "unknown" or .windows != [] or .provider == "claude")
   ] as $providers
 
   | {resourceMetrics: [{
@@ -57,6 +78,4 @@ payload=$(jq -c --arg ctx "$FLEET_CONTEXT" --arg now "$now" '
       ] | map(select(.gauge.dataPoints != []))}]
     }]}' <<<"$out")
 
-curl -fsS --max-time 10 -X POST "$FLEET_OTLP_ENDPOINT/v1/metrics" \
-  -H 'Content-Type: application/json' --data-binary "$payload" >/dev/null \
-  || echo "could not send the plan usage to $FLEET_OTLP_ENDPOINT" >&2
+send "$payload"
