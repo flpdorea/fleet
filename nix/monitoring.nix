@@ -114,7 +114,10 @@ in
       enable = true;
       package = pkgs.opentelemetry-collector-contrib;
       settings = {
-        extensions.file_storage.directory = "/var/lib/opentelemetry-collector/storage";
+        extensions.file_storage = {
+          directory = "/var/lib/opentelemetry-collector/storage";
+          create_directory = true;
+        };
 
         receivers = {
           otlp.protocols = {
@@ -179,6 +182,11 @@ in
             statements = [
               ''set(log.attributes["service.name"], log.attributes["log.file.name"])''
               ''replace_pattern(log.attributes["service.name"], "^(.*)\\.log$", "fleet-$$1")''
+              # Orca prints its pairing link, which grants full access to
+              # the server: keep every link out of Loki, where the other
+              # context and the tailnet can read it (`fleet pair` reads the
+              # file itself).
+              ''replace_pattern(log.body, "[a-z][a-z0-9+.-]*://[^\\s\"]+", "<link removed>") where IsMatch(log.attributes["log.file.name"], "^orca-")''
               ''set(log.severity_text, "error") where IsMatch(log.body, "(?i)\\b(error|fatal|panic|failed)\\b")''
               ''set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "error"''
               ''set(log.severity_text, "warn") where log.severity_text != "error" and IsMatch(log.body, "(?i)\\b(warn|warning)\\b")''
