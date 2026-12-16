@@ -333,7 +333,7 @@ rec {
     (lib.foldl' step { x = 0; y = 0; rowH = 0; id = 1; out = [ ]; } panels).out;
 
   dashboard = { uid, title, description ? "", tags ? [ ], panels, variables ? [ ], links ? [ ]
-              , time ? "now-24h", refresh ? "1m", annotations ? [ ] }: {
+              , time ? "now-24h", refresh ? "10s", annotations ? [ ] }: {
     inherit uid title description tags links refresh;
     schemaVersion = 41;
     version = 1;

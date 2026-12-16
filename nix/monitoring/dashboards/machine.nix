@@ -15,7 +15,6 @@ d.dashboard {
   description = "The VPS: CPU, memory, disk, network and its warning signs.";
   tags = [ "fleet" ];
   links = d.tagLinks "fleet";
-  time = "now-24h";
   panels = [
     (d.row "Now")
     (d.gauge {

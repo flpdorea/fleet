@@ -19,7 +19,6 @@ d.dashboard {
   description = "The fleet's units, what each context uses, the monitoring stack and the services' logs.";
   tags = [ "fleet" ];
   links = d.tagLinks "fleet";
-  time = "now-24h";
   variables = [{
     type = "query";
     name = "service";
