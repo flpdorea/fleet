@@ -20,7 +20,7 @@ d.dashboard {
       content = ''
         **Reading this page.** Every figure here is a lever on the plan's limits. *Requests per prompt* rising means agents loop longer before answering. *Context per request* near the model's window means compactions, slower and costlier turns: start fresh sessions for new tasks. *Large tool output* and *hook context* are tokens paid on every later request of the session: trim the command, narrow the search, or slim the hook. A low *cache read* share (Usage page) means context is rebuilt instead of reused.
       '';
-      h = 3;
+      h = 4;
     })
 
     (d.row "What a result costs")

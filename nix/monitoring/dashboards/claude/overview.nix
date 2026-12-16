@@ -61,7 +61,7 @@ d.dashboard {
       w = 8;
       h = 8;
     }) // {
-      fieldConfig = (d.fields { unit = "dtdurations"; thresholds = d.oneColor "blue"; overrides = [ (d.override "/resets left/" { unit = "none"; decimals = 0; }) ]; });
+      fieldConfig = (d.fields { unit = "dtdurations"; thresholds = d.oneColor "blue"; noValue = "–"; overrides = [ (d.override "/resets left/" { unit = "none"; decimals = 0; }) ]; });
       options = (d.stat { title = ""; targets = [ ]; graph = false; textMode = "value_and_name"; }).options // { orientation = "horizontal"; };
     })
     (d.timeseries {
