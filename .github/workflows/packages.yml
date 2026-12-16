@@ -10,6 +10,10 @@
 # required checks would never pass. The App's key lives in the packages
 # environment, which only main can use, and its token is created only after
 # the new release was downloaded and built, for the step that pushes.
+#
+# Unlike Dependabot's seven-day cooldown for actions, releases are proposed
+# as soon as they appear: these agents release often, every pull request is
+# merged by hand, and a release upstream pulls closes its pull request.
 name: packages
 
 on:
