@@ -2,7 +2,7 @@
 # Moves pkgs/<package>/source.json to the package's latest upstream release:
 # its version and the hashes of what it downloads. Prints the new version, or
 # nothing when the package is already current. The packages workflow runs it
-# every six hours; by hand:
+# once a day; by hand:
 #
 #   .github/scripts/update-package.sh orca && nix build .#orca
 #
