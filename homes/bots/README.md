@@ -1,0 +1,56 @@
+# Bot library
+
+Generic roles for crews of [Orca bots](https://orca.dev/docs/bots), the bots that work on a project from Orca: triage, builds, reviews, releases. The `bot-team` skill, run by a Recruiter bot, turns them into a crew for one project. Nothing here is project-specific; a crew gets its project, repository and names when the Recruiter sets it up.
+
+`fleet-setup-<ctx>` installs this folder, read-only, at `~/.config/fleet/bots`.
+
+Some of this works around what Orca does not offer yet; [docs/bots.md](../../docs/bots.md#workarounds) lists each workaround with the upstream change that would replace it.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `CREW.md.tmpl` | The rules every bot of a crew follows. It is committed to the project's repository as `.orca/crew.md` and set as the Orca Project's instructions, which Orca adds to every bot bound to that project. |
+| `roles/<role>/SOUL.md` | The bot's persona and limits, written to `~/.orca/bots/<folder>/SOUL.md` |
+| `roles/<role>/role.json` | The rest of its setup: offer text, agent, effort, look-around, automations, MCP servers, extra steps for the owner |
+| `roles/<role>/skills/` | Skills only this role needs, copied to the bot's own `skills/` folder. Skills every agent uses stay in `homes/skills`. |
+
+## Placeholders
+
+`SOUL.md`, `CREW.md.tmpl` and the automation prompts in `role.json` use these, filled in by the Recruiter:
+
+| Placeholder | Value |
+|---|---|
+| `{{name}}` | The bot's name |
+| `{{project}}` | The project's short name, such as `clipper` |
+| `{{repo}}` | Its GitHub repository, `owner/name` |
+| `{{checkout}}` | Its local checkout on this machine |
+| `{{crew}}` | Every member, as `Name (role)`, comma-separated |
+| `{{orchestrator}}` | The orchestrator's name |
+
+## role.json
+
+```json
+{
+  "role": "builder",
+  "purpose": "One sentence: the offer card's purpose and the first line of SOUL.md.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly upkeep", "trigger": "weekly", "time": "10:00", "prompt": "..." },
+    { "name": "CI failed", "on": "github.ci_failed", "prompt": "..." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors."]
+}
+```
+
+- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`; the Recruiter adds the crew's repository from `orca automations trigger-options`.
+- Automations are created disabled. The owner turns each one on once the bot has proven itself.
+- `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
+- `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).
+
+## Adding or changing a role
+
+Keep a role narrow: one area, mostly reading and proposing. A rule every bot needs goes in `CREW.md.tmpl`, not in each `SOUL.md`. After a change, ask the Recruiter to refresh the crews that use the role; it shows the diff before writing.

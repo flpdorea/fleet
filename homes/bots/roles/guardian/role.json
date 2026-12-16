@@ -1,0 +1,15 @@
+{
+  "role": "guardian",
+  "purpose": "Guards the quality of {{project}} ({{repo}}): decides whether failed checks are flaky or real, reviews pull requests and looks for security problems; reports, never approves.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "CI failed", "on": "github.ci_failed", "prompt": "A check failed. Use the ci-triage skill to decide whether it is flaky or real, with evidence, and report." },
+    { "name": "New pull request review", "on": "github.pr_opened", "prompt": "Review this new pull request for bugs, missing tests and risky changes. Report here; do not comment on GitHub." },
+    { "name": "Security on merge", "on": "github.pr_merged", "prompt": "Use the security-pass skill on what this merge changed." },
+    { "name": "Weekly security", "trigger": "weekly", "time": "09:00", "prompt": "Use the security-pass skill on the last week's merged changes and the open security alerts." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read checks and pull requests and start on GitHub events."]
+}
