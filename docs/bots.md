@@ -35,6 +35,35 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 
+## The Recruiter
+
+One bot per machine, the Recruiter, staffs crews with the global `bot-team` skill (`homes/skills/bot-team`). Orca lets a bot propose bots but never create them, so you stay in the loop for every new bot.
+
+Once per machine:
+
+1. In Orca, create a bot named however you like (New bot), on Claude Code.
+2. In its chat, ask it to become the Recruiter with the `bot-team` skill. It writes its `SOUL.md` from `homes/bots/recruiter/`, turns its look-around off and creates its monthly crew review, disabled.
+
+For each crew:
+
+1. Ask the Recruiter for a crew for a project. It proposes roles and names in its chat; answer with a yes or changes.
+2. It opens a draft pull request in the project adding the crew rules as `.orca/crew.md`, through a worker, and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
+3. It writes each bot's `SOUL.md` and skills, sets its effort and look-around, creates its automations disabled, and puts one item per bot in Needs you with the steps only you can do in Orca:
+   - bind the bot to the project's Orca Project;
+   - switch its permissions off Full access;
+   - limit Who can ask;
+   - connect what its role needs (GitHub for most);
+   - turn its automations on when you trust it.
+4. Merge the crew rules' pull request, set `.orca/crew.md` as the Project's instructions in Orca's Project settings, and tell the Recruiter. It asks each bot to confirm it sees the rules.
+
+Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md` and skills before writing, and never touches memory or automations you changed. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days.
+
+The crews it staffed are listed in its `memory/crews.md`.
+
+### On the headless VPS
+
+Bots run on the VPS's `orca-ide serve` and are created from a paired desktop or phone (an offer card names the server). Orca bug [#53862](https://github.com/stablyai/orca/issues/53862): on a headless server, a bot chat that dies after the idle sweep or a restart is not woken again, so hand-offs and automations sent to it can queue while the sender is told they succeeded. Until it is fixed, check a crew's items when it seems stuck.
+
 ### Crew rules
 
 `homes/bots/CREW.md.tmpl` holds the rules every bot of a crew follows:
@@ -57,4 +86,10 @@ Each row is something fleet does because Orca 1.4.312 does not offer it yet. Whe
 | Roles are our own files (`SOUL.md`, `role.json`, `skills/`) applied by the Recruiter, not Orca templates or bot packages | Orca's 24 built-in templates are compiled into the app, and installing a shared bot package (`BotPackageV1`) is GUI-only (`bots.create` with `fromShare` is owner-only). There is no `orca bot share` command. | Draft PRs [#50058](https://github.com/stablyai/orca/pull/50058) and [#51558](https://github.com/stablyai/orca/pull/51558) (CLI bot creation); team sharing is behind an account switch | Publish each role as a bot package or a custom template, and create bots from it |
 | Role skills are copied into each bot's `skills/` folder | A bot can link a whole project's skills (`skillProjects`), but not a chosen set from a library. Global `~/.claude/skills` cannot be hidden from one bot. | None found | Link the role's skills from the library, if Orca adds per-bot skill selection |
 | The hop limit is a rule in the crew file | Orca has no loop guard for bot-to-bot hand-offs; only the wake rule (a `status` message wakes no one) limits them | None found | A per-item hand-off cap in Orca |
+| A Recruiter bot proposes bots through offer cards; you press Create | Only the owner can create a bot: `orca bot create` without `--offer` is refused in the CLI and on the host (`bots.create` is owner-only) | Draft PRs [#50058](https://github.com/stablyai/orca/pull/50058) and [#51558](https://github.com/stablyai/orca/pull/51558); proposals [#48443](https://github.com/stablyai/orca/issues/48443), [#55133](https://github.com/stablyai/orca/issues/55133), [#60268](https://github.com/stablyai/orca/issues/60268) | Have the Recruiter create bots directly, with your approval in its chat |
+| You tell the Recruiter when you pressed Create | Accepting an offer card does not wake the bot that offered it | [#69293](https://github.com/stablyai/orca/issues/69293) | Let the Create event wake the Recruiter |
+| Project binding, permissions, Who can ask, connectors, deleting and renaming are Needs-you items | Orca accepts these only from the GUI (owner-only RPCs); there is no CLI for them | [#69937](https://github.com/stablyai/orca/issues/69937) (`orca bot remove`), [#53728](https://github.com/stablyai/orca/issues/53728) and [#49961](https://github.com/stablyai/orca/issues/49961) (rename) | The Recruiter runs them, with your approval |
+| Crews are listed in the Recruiter's memory | Orca has no crew or team object besides group rooms, which only a person can create | [#52968](https://github.com/stablyai/orca/issues/52968) (bots create group chats) | A native crew or group the Recruiter manages |
+| The Recruiter's limits (only crews it staffed, only the role's MCP servers and skills) are rules in its `SOUL.md` and the skill, backed by your approvals | Any bot's CLI can change another bot's files, tools, look-around and effort (`bots.tools.add`, `bots.lookAround.set` take any bot); only permissions, Who can ask and the Project binding are owner-only | None found | A per-bot guard on who may change a bot, if Orca adds one |
+| A bot's folder is found by matching `bot.json`'s id | `orca bot list` does not print a bot's folder | None found | A folder field in `orca bot list --json` |
 | The crew file's path is set as the Project's instructions in Orca's settings | The project config resolver has an `orca.yaml` layer for `instructionsPath`, but nothing reads `orca.yaml` for it in 1.4.312 | None found | Set `instructionsPath: .orca/crew.md` in the project's `orca.yaml` |
