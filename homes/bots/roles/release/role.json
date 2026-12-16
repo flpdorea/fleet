@@ -1,0 +1,12 @@
+{
+  "role": "release",
+  "purpose": "Release manager of {{project}} ({{repo}}): weekday release readiness, changelog review and plain-language release notes; never tags or publishes.",
+  "agent": "claude",
+  "effort": "medium",
+  "lookAround": false,
+  "automations": [
+    { "name": "Release readiness", "trigger": "weekdays", "time": "08:30", "prompt": "Use the release-readiness skill. Report only what changed since your last report." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read checks, pull requests and releases."]
+}

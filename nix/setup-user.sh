@@ -1,7 +1,7 @@
 # Prepares one context user. Runs as that user, from the
 # fleet-setup-<context> service. Variables set by the Nix module:
 #   FLEET_CONTEXT, FLEET_PRIMARY, FLEET_CLAUDE_SETTINGS, FLEET_CLAUDE_MD,
-#   FLEET_CLAUDE_SKILLS
+#   FLEET_CLAUDE_SKILLS, FLEET_BOTS
 set -euo pipefail
 
 FLEET="$HOME/fleet"
@@ -15,6 +15,11 @@ rm -rf "$FLEET/.ntfy-topic" "$HOME/.cache/fleet/notify"
 rm -rf "$HOME/.claude/skills/lavish"
 pkill -u "$(id -u)" -f lavish-axi || true
 rm -f "$FLEET/.ready"
+
+# The bot library (homes/bots), read-only in the store, where bots and the
+# bot-team skill read it. See docs/bots.md.
+mkdir -p "$HOME/.config/fleet"
+ln -sfn "$FLEET_BOTS" "$HOME/.config/fleet/bots"
 
 # Remove what firstmate left behind on machines set up before Orca's own
 # skills replaced it: its clone, Kun Chen's tools it installed (no-mistakes,

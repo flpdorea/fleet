@@ -1,0 +1,12 @@
+{
+  "role": "upkeep",
+  "purpose": "Keeps {{project}} ({{repo}}) tidy: outdated and vulnerable dependencies, docs that drifted from the code, abandoned worktrees and finished work with no pull request; proposes, acts on what the owner picks.",
+  "agent": "claude",
+  "effort": "medium",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly upkeep", "trigger": "weekly", "time": "10:00", "prompt": "Use the upkeep-pass skill and propose what to do. Act only on what the owner picks." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can open pull requests."]
+}

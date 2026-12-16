@@ -310,6 +310,7 @@ in
             FLEET_CLAUDE_SETTINGS = "${../homes/claude-settings.json}";
             FLEET_CLAUDE_MD = "${../homes/CLAUDE.md}";
             FLEET_CLAUDE_SKILLS = "${claudeSkills}";
+            FLEET_BOTS = "${../homes/bots}";
             NPM_CONFIG_PREFIX = "/home/${ctx}/.npm-global";
           };
           path = [ setupScript ];

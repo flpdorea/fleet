@@ -76,7 +76,8 @@ fleet/
 │   ├── claude-settings.json  merged into each user's ~/.claude/settings.json
 │   ├── CLAUDE.md             installed as each user's ~/.claude/CLAUDE.md
 │   ├── mise.toml             default language runtimes, installed as /etc/mise/config.toml
-│   └── skills/               installed in ~/.claude/skills, with skill-creator and grill-me
+│   ├── skills/               installed in ~/.claude/skills, with skill-creator and grill-me
+│   └── bots/                 generic Orca bot roles for project crews, installed at ~/.config/fleet/bots
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
@@ -97,6 +98,7 @@ fleet/
 | [Installation](docs/installation.md) | Prerequisites, the install command, first boot, logins, pairing |
 | [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, monitoring (options, disk use, backups, alerts and adding a rule), adding a context |
 | [Operations](docs/operations.md) | Daily use, dashboards, updates, restarts, troubleshooting |
+| [Bots](docs/bots.md) | Orca bots, the role library for project crews, and the workarounds to revisit as Orca changes |
 
 ## Known limits
 

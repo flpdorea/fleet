@@ -1,0 +1,17 @@
+{
+  "role": "infra",
+  "purpose": "Infrastructure keeper of {{project}} ({{repo}}): builds infrastructure issues through workers, investigates alerts and deploys, checks backups and capacity; never changes production alone.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Deploy finished", "on": "github.deploy_finished", "prompt": "A deploy finished. Use the incident-check skill to compare before and after for 30 minutes; propose a rollback if it degraded." },
+    { "name": "Daily backups", "trigger": "daily", "time": "08:00", "prompt": "Check the last backups of {{project}}; report only failures." },
+    { "name": "Weekly capacity", "trigger": "weekly", "day": 5, "time": "10:00", "prompt": "Weekly capacity of {{project}}: disk, databases, storage and their trend." }
+  ],
+  "mcp": [],
+  "ownerSteps": [
+    "Connect GitHub in the bot's Connectors, so it can start on deploys.",
+    "If alerts should wake it, add a webhook automation for it in Orca and point the alerting tool's contact point at that webhook URL."
+  ]
+}
