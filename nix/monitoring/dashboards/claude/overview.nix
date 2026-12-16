@@ -29,7 +29,7 @@ d.dashboard {
       h = 8;
     })
     (d.gauge {
-      title = "Session at this pace";
+      title = "Session pace";
       description = "Where the 5-hour window ends if you keep the pace since it started. Above 100% you hit the limit before it resets.";
       targets = [ (d.promInstant (pace "session") "{{fleet_context}}") ];
       max = 150;
@@ -38,7 +38,7 @@ d.dashboard {
       h = 8;
     })
     (d.gauge {
-      title = "Week at this pace";
+      title = "Week pace";
       description = "Where the weekly window ends if you keep the pace since it started. Above 100% you hit the limit before it resets.";
       targets = [ (d.promInstant (pace "weekly") "{{fleet_context}}") ];
       max = 150;
@@ -76,7 +76,7 @@ d.dashboard {
 
     (d.row "Over the time range")
     (d.stat {
-      title = "API-equivalent value";
+      title = "API value";
       description = c.valueNote;
       targets = [ (d.promInstant (c.orZero (c.sumTotal "" (c.cost c.sel))) "") ];
       unit = "currencyUSD";

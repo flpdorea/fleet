@@ -19,9 +19,9 @@ d.dashboard {
   panels = [
     (d.text {
       content = ''
-        **Reading this page.** Every figure here is a lever on the plan's limits. *Requests per prompt* rising means agents loop longer before answering. *Context per request* near the model's window means compactions, slower and costlier turns: start fresh sessions for new tasks. *Large tool output* and *hook context* are tokens paid on every later request of the session: trim the command, narrow the search, or slim the hook. A low *cache read* share (Usage page) means context is rebuilt instead of reused.
+        **Reading this page.** Rising *requests per prompt*: agents loop longer. *Context per request* near the model's window: start fresh sessions. Large *tool output* and *hook context* are paid on every later request: trim them.
       '';
-      h = 4;
+      h = 5;
     })
 
     (d.row "What a result costs")
@@ -42,21 +42,21 @@ d.dashboard {
       graph = false;
     })
     (d.stat {
-      title = "Tokens per line changed";
+      title = "Tokens / line";
       description = "All tokens over the lines the agents added or removed.";
       targets = [ (d.promInstant "${c.sumTotal "" (c.tokens c.selModel)} / ${c.sumTotal "" (c.lines c.ctx)}" "") ];
       unit = "short";
       graph = false;
     })
     (d.stat {
-      title = "Requests per prompt";
+      title = "Requests / prompt";
       description = "Model requests for each of your prompts: how long the agent loops on its own.";
       targets = [ (d.lokiInstant "sum(count_over_time(${apiReq} [$__range])) / ${count "user_prompt" "$__range"}") ];
       decimals = 1;
       graph = false;
     })
     (d.stat {
-      title = "Output per prompt";
+      title = "Output / prompt";
       description = "Output tokens written for each of your prompts.";
       targets = [ (d.lokiInstant "sum(sum_over_time(${apiReq} | unwrap output_tokens [$__range])) / ${count "user_prompt" "$__range"}") ];
       unit = "short";

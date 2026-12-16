@@ -60,7 +60,12 @@ d.dashboard {
     (d.table {
       title = "Plugins loaded";
       targets = [ (d.lokiInstant "sum by (plugin_name, plugin_version, plugin_scope, marketplace_name) (count_over_time(${c.events "plugin_loaded"} [$__range]))") ];
-      transformations = [ { id = "organize"; options = { excludeByName.Time = true; renameByName = { plugin_name = "Plugin"; plugin_version = "Version"; plugin_scope = "Scope"; marketplace_name = "Marketplace"; "Value #A" = "Sessions"; }; }; } ];
+      transformations = [ { id = "organize"; options = {
+        excludeByName.Time = true;
+        indexByName = { plugin_name = 0; "Value #A" = 1; marketplace_name = 2; plugin_scope = 3; plugin_version = 4; };
+        renameByName = { plugin_name = "Plugin"; plugin_version = "Version"; plugin_scope = "Scope"; marketplace_name = "Marketplace"; "Value #A" = "Sessions"; };
+      }; } ];
+      overrides = [ (d.override "Plugin" { "custom.minWidth" = 180; }) ];
       w = 12;
       h = 9;
     })
