@@ -259,10 +259,9 @@ d.dashboard {
     (d.row "System")
     (d.timeseries {
       title = "Open files";
-      targets = [
-        (d.prom "node_filefd_allocated" "open")
-        (d.prom "node_filefd_maximum" "limit")
-      ];
+      # Not the limit: file-max is usually unlimited (about 9.2e18), which
+      # would flatten the open count onto zero.
+      targets = [ (d.prom "node_filefd_allocated" "open") ];
       w = 8;
       fill = 0;
     })

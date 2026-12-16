@@ -183,7 +183,7 @@ d.dashboard {
       w = 12;
     })
     (d.timeseries {
-      title = "Errors and warnings";
+      title = "Errors and warnings over time";
       targets = [ (d.loki ''sum by (service_name) (count_over_time({service_name=~"$service", service_name!="claude-code"} | severity_text=~"error|warn" [$__auto]))'' // { legendFormat = "{{service_name}}"; }) ];
       draw = "bars";
       stack = true;
