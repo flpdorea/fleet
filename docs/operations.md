@@ -86,7 +86,16 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 ### Versions (NixOS, Orca, Claude Code, agent-browser)
 
-CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
+Orca, Claude Code and agent-browser are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Every six hours the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
+
+```bash
+.github/scripts/update-package.sh orca   # prints the new version, or nothing
+nix build .#orca
+```
+
+Claude Code follows Anthropic's `latest` pointer, which can also move back when a release is pulled; the pull request then moves it down.
+
+NixOS and the skills are flake inputs. CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
 
 ```bash
 nix flake update          # everything
@@ -94,22 +103,6 @@ nix flake update nixpkgs  # just one input
 ```
 
 Then open a pull request, merge it and run `fleet rebuild`.
-
-Orca is not a flake input: `pkgs/orca/source.json` holds its version and the hash of its `.deb`. To move to another release, set the version and the hash that this prints, then build:
-
-```bash
-nix store prefetch-file --json https://github.com/stablyai/orca/releases/download/v<version>/orca-ide_<version>_amd64.deb | jq -r .hash
-nix build .#orca
-```
-
-agent-browser too, in `pkgs/agent-browser/source.json`, with a second hash for the skills from the same tag (`nix flake prefetch --json github:vercel-labs/agent-browser/v<version> | jq -r .hash`). Claude Code works the same way, in `pkgs/claude-code/source.json`; Anthropic publishes each version's checksum, so nothing needs downloading:
-
-```bash
-B=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases
-v=$(curl -s $B/latest)
-nix hash convert --hash-algo sha256 --to sri "$(curl -s $B/$v/manifest.json | jq -r '.platforms["linux-x64"].checksum')"
-nix build .#claude-code
-```
 
 ### Releases
 

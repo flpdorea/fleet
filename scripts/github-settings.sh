@@ -21,10 +21,12 @@ repo="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 actions_app=15368 # GitHub Actions
 
 # Environments hold the secrets that can change things: the deploy key
-# (deploy) and Tailscale's read-write OAuth client (tailscale, filled by
-# scripts/tailscale-bootstrap.sh). Only workflow runs on main can use them,
-# so a pull request, even from a branch of this repo, never sees them.
-for env in deploy tailscale; do
+# (deploy), Tailscale's read-write OAuth client (tailscale, filled by
+# scripts/tailscale-bootstrap.sh) and the key of the GitHub App that opens
+# package update pull requests (packages, filled by hand, see
+# docs/installation.md). Only workflow runs on main can use them, so a pull
+# request, even from a branch of this repo, never sees them.
+for env in deploy tailscale packages; do
   gh api -X PUT "repos/$repo/environments/$env" --input - --silent <<<'{
     "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}
   }'
