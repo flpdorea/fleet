@@ -3,9 +3,16 @@
 # and lands in a store Grafana reads:
 #
 #   node_exporter, systemd_exporter, cAdvisor --scrape--> Prometheus (metrics)
-#   OTLP (agents), journald, /var/log/fleet --> Collector --> Prometheus
+#   OTLP (agents), journald, /var/log/fleet --> Collector --> Prometheus (OTLP)
 #                                                         --> Loki (logs)
 #                                                         --> Tempo (traces)
+#
+# Metrics reach Prometheus over OTLP rather than remote write, because OTLP
+# carries each counter's start time: Prometheus then records a zero there
+# (created-timestamp-zero-ingestion), and an agent session's tokens count
+# in full even when the session is shorter than one export interval. The
+# dashboards sum counters with `increase(...[range] anchored)`, which does
+# not extrapolate past the samples.
 #
 # Everything listens on 127.0.0.1 except Grafana, which the firewall leaves
 # reachable through the tailnet only (tailscale0 is the one trusted
@@ -137,6 +144,12 @@ in
           batch = { };
           # Agents send counters as deltas by default; Prometheus wants totals.
           deltatocumulative = { };
+          # Resource attributes (service.name, the agents' session, context
+          # and repository) become labels on every point.
+          "transform/labels".metric_statements = [{
+            context = "datapoint";
+            statements = [ ''merge_maps(datapoint.attributes, resource.attributes, "insert")'' ];
+          }];
 
           # A journal entry's unit becomes its service.name (Loki's
           # service_name label), its priority a severity, its message the
@@ -179,12 +192,7 @@ in
         };
 
         exporters = {
-          prometheusremotewrite = {
-            endpoint = "http://${local ports.prometheus}/api/v1/write";
-            # Resource attributes (service.name, the agents' session and
-            # context) become labels.
-            resource_to_telemetry_conversion.enabled = true;
-          };
+          "otlphttp/prometheus".endpoint = "http://${local ports.prometheus}/api/v1/otlp";
           "otlphttp/loki".endpoint = "http://${local ports.loki}/otlp";
           "otlp/tempo" = {
             endpoint = local ports.tempoOtlp;
@@ -203,8 +211,8 @@ in
           pipelines = {
             metrics = {
               receivers = [ "otlp" ];
-              processors = [ "memory_limiter" "deltatocumulative" "batch" ];
-              exporters = [ "prometheusremotewrite" ];
+              processors = [ "memory_limiter" "deltatocumulative" "transform/labels" "batch" ];
+              exporters = [ "otlphttp/prometheus" ];
             };
             "logs/otlp" = {
               receivers = [ "otlp" ];
@@ -248,8 +256,10 @@ in
       port = ports.prometheus;
       retentionTime = cfg.metricsRetention;
       extraFlags = [
-        # Where the collector writes the agents' metrics.
-        "--web.enable-remote-write-receiver"
+        # Where the collector sends the agents' metrics, with each
+        # counter's start time recorded as a zero sample.
+        "--web.enable-otlp-receiver"
+        "--enable-feature=created-timestamp-zero-ingestion,promql-extended-range-selectors"
         # A guard for the disk, whatever the retention.
         "--storage.tsdb.retention.size=20GB"
       ];
