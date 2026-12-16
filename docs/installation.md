@@ -120,7 +120,7 @@ ssh fleet
 journalctl -fu fleet-bootstrap
 ```
 
-Wait for `fleet: ready, rebooting into the full system`; the connection drops right after. Most of the time goes to downloading packages from the NixOS and numtide caches. After the reboot, the context users exist, the machine joins the tailnet and both `fleet-setup-<ctx>` services run. If a step fails, the service retries every 30 seconds on its own.
+Wait for `fleet: ready, rebooting into the full system`; the connection drops right after. Most of the time goes to downloading packages from the NixOS cache and the agents' release downloads. After the reboot, the context users exist, the machine joins the tailnet and both `fleet-setup-<ctx>` services run. If a step fails, the service retries every 30 seconds on its own.
 
 Check that everything is up:
 
@@ -144,7 +144,6 @@ fleet login
 |---|---|
 | Git identity | Prompts for the commit author name and email of this context. |
 | GitHub | `gh auth login --web` prints a one-time code and a URL; open it on any device. Then `gh auth setup-git` makes git use it. |
-| Pi (if `primary = "pi"`) | Opens Pi. Run `/login`, choose the ChatGPT subscription (`openai-codex`), open the link in your browser and paste the final redirect URL back. Then `/quit`. |
 | Claude | Opens Claude Code. Sign in with this context's account, then `/exit`. |
 
 Steps that are already done are skipped, so `fleet login` is safe to rerun. Repeat with `ssh fleet-work`.
