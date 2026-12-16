@@ -13,6 +13,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 | `CREW.md.tmpl` | The rules every bot of a crew follows. It is committed to the project's repository as `.orca/crew.md` and set as the Orca Project's instructions, which Orca adds to every bot bound to that project. |
 | `roles/<role>/SOUL.md` | The bot's persona and limits, written to `~/.orca/bots/<folder>/SOUL.md` |
 | `roles/<role>/role.json` | The rest of its setup: offer text, agent, effort, look-around, automations, MCP servers, extra steps for the owner |
+| `recruiter/` | The Recruiter's own `SOUL.md` and `role.json` |
 | `roles/<role>/skills/` | Skills only this role needs, copied to the bot's own `skills/` folder. Skills every agent uses stay in `homes/skills`. |
 
 ## Placeholders
