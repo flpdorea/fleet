@@ -54,7 +54,6 @@ context() {
     echo "fleet: this user is not a fleet context (or its setup has not run yet)" >&2
     exit 1
   }
-  PRIMARY=$(jq -r --arg c "$CTX" '.[$c].primary' /etc/fleet/contexts.json)
   PORT=$(jq -r --arg c "$CTX" '.[$c].orcaPort' /etc/fleet/contexts.json)
   LOG="/var/log/fleet/orca-$CTX.log"
 }
@@ -293,25 +292,12 @@ login() {
   fi
   gh auth setup-git >/dev/null
 
-  case "$PRIMARY" in
-    pi)
-      if ! pi auth check --provider openai-codex --json --no-refresh >/dev/null 2>&1; then
-        echo
-        echo "Pi: run /login, choose the ChatGPT subscription (openai-codex), open the link"
-        echo "in your browser and paste the final URL back. Then /quit."
-        read -r -p "Press Enter to open Pi... " _
-        (cd "$HOME" && pi) || true
-      fi
-      ;;
-    claude)
-      if ! claude auth status >/dev/null 2>&1; then
-        echo
-        echo "Claude: sign in with this context's account. Then /exit."
-        read -r -p "Press Enter to open Claude... " _
-        (cd "$HOME" && claude) || true
-      fi
-      ;;
-  esac
+  if ! claude auth status >/dev/null 2>&1; then
+    echo
+    echo "Claude: sign in with this context's account. Then /exit."
+    read -r -p "Press Enter to open Claude... " _
+    (cd "$HOME" && claude) || true
+  fi
 }
 
 pair() {

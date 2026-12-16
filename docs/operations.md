@@ -28,7 +28,7 @@ fleet logs agent-comments -f  # its log, following what it writes next
 
 A polkit rule in `nix/module.nix` allows each context user to start, stop and restart its own context's units and nothing else. Each service logs to `/var/log/fleet/<service>-<ctx>.log`, readable by its context user, which `fleet logs` shows. All but Orca's are rotated weekly; Orca's keeps the pairing link that `fleet pair` reads.
 
-The `orca-cli` and `orchestration` skills are installed for each harness, so an agent can still drive Orca or other agents when you ask it to. `orca skills list` shows the Orca skills available.
+The `orca-cli` and `orchestration` skills are installed for Claude Code, so an agent can still drive Orca or other agents when you ask it to. `orca skills list` shows the Orca skills available.
 
 ### Dashboards
 
@@ -84,13 +84,13 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 `fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so each harness gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
-### Versions (NixOS, Orca, Claude Code, Pi)
+### Versions (NixOS, Orca, Claude Code, agent-browser)
 
 CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
 
 ```bash
-nix flake update             # everything
-nix flake update llm-agents  # just one input
+nix flake update          # everything
+nix flake update nixpkgs  # just one input
 ```
 
 Then open a pull request, merge it and run `fleet rebuild`.
@@ -198,4 +198,4 @@ journalctl -u fleet-bootstrap
 ## Removing a context
 
 1. Remove it from `fleet.contexts` in `/etc/nixos/fleet.nix` and run `fleet rebuild`. Its services stop.
-2. `/home/<ctx>` is not deleted, so its logins, harness config and Orca worktrees stay. Remove the directory by hand when you are sure you no longer need it.
+2. `/home/<ctx>` is not deleted, so its logins, Claude Code config and Orca worktrees stay. Remove the directory by hand when you are sure you no longer need it.
