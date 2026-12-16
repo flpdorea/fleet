@@ -20,8 +20,20 @@ let
     "claude/rhythm" = import ./claude/rhythm.nix args;
     "claude/conversations" = import ./claude/conversations.nix args;
   };
+  laidOut = lib.attrValues dashboards;
 in
-pkgs.runCommand "fleet-grafana-dashboards" { } (lib.concatStrings (lib.mapAttrsToList (path: dash: ''
+pkgs.runCommand "fleet-grafana-dashboards" {
+  # panel <dashboard uid> <panel title>: the annotations that tie an alert
+  # rule to that panel (the last one of that title), so its notifications
+  # link to it. Fails the build if the dashboard or panel is gone.
+  passthru.panel = uid: title:
+    let
+      dash = lib.findFirst (x: x.uid == uid) (throw "alerts: no dashboard ${uid}") laidOut;
+      matches = lib.filter (p: p.type != "row" && (p.title or "") == title) dash.panels;
+    in
+    if matches == [ ] then throw "alerts: no panel '${title}' in ${uid}"
+    else { __dashboardUid__ = uid; __panelId__ = toString (lib.last matches).id; };
+} (lib.concatStrings (lib.mapAttrsToList (path: dash: ''
   mkdir -p $out/${dirOf path}
   cp ${pkgs.writeText "${baseNameOf path}.json" (builtins.toJSON dash)} $out/${path}.json
 '') dashboards))

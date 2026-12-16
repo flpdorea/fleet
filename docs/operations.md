@@ -37,6 +37,7 @@ Grafana runs on the VPS and is reachable from your devices on the tailnet only:
 ```bash
 fleet dashboards        # its address; as root, the admin password too
                         # (--reset-password: if it no longer works)
+fleet alerts            # as root: set, test and apply the Discord webhooks
 ```
 
 | Folder | Dashboard | Shows |
@@ -54,6 +55,8 @@ fleet dashboards        # its address; as root, the admin password too
 | claude | Conversations | Every session, then one session's prompts, answers and tool calls in order, its raw API bodies and its traces |
 
 Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. Claude's status page shows on the Claude Code and API dashboards, and its incidents as red regions on their graphs. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
+
+Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), plus a daily summary; `fleet alerts` sets the webhooks, as root ([Alerts](configuration.md#alerts)).
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
@@ -161,6 +164,8 @@ You can also pick an older generation from the boot menu.
 | The Claude Code dashboards show nothing for a context | `jq .env ~/.claude/settings.json` as the user | The `OTEL_*` variables must be there; `fleet restart setup` writes them. Sessions started before that do not send anything: start a new one. |
 | The plan panels show No data, or the "Plan usage not updating" alert fires | `journalctl -u fleet-plan-usage-<ctx>` as root; `orca account list --json` as the user | Orca must be signed in to the Claude account (`orca auth status`) and its server running. A failed read reports the plan as down rather than stopping. |
 | The Status pages dashboard shows a page as unreachable | `journalctl -u prometheus-json-exporter`; `curl -sI <page>/api/v2/summary.json` | The VPS must reach the page over HTTPS. A page not run on Atlassian Statuspage has no such API. |
+| No alert reaches Discord | `fleet alerts test`; `journalctl -u fleet-grafana-alerting` | The test says whether Discord takes each webhook. The journal lists the channels Grafana set up (`alert channels: ...`): one missing has no file in `/var/lib/fleet/discord`. Grafana's Alerting page shows whether the rule fired. |
+| No daily summary | `journalctl -u fleet-daily-summary` | It only runs once the `summary` channel is set (`fleet alerts`); `fleet alerts summary` posts one now. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

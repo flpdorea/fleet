@@ -51,6 +51,7 @@ The full walkthrough, including what to watch during the first boot, is in [docs
 | `fleet run <service>` | context user or root | run `agent-comments` once, now |
 | `fleet logs <service>` | context user or root | the end of the service's log; `-f` follows it |
 | `fleet dashboards` | anyone | the Grafana address on the tailnet; as root, the admin password too (`--reset-password` when it no longer works) |
+| `fleet alerts` | root | set, test and apply each alert channel's Discord webhook; `test` resends a test message, `summary` posts the daily summary now (`--dry-run` prints it) |
 | `fleet rebuild` | root | update to the latest release (or the branch it follows) and apply it |
 
 ## Repository layout
@@ -66,6 +67,8 @@ fleet/
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
 │   ├── plan-usage.sh         sends each context's subscription usage (from Orca) to the collector
 │   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
+│   ├── monitoring/alerts.nix Grafana's alert rules and their Discord channels
+│   ├── daily-summary.sh      posts the last day's summary to Discord
 │   ├── fleet.sh              the fleet command (packaged by Nix)
 │   └── setup-user.sh         installs Orca's skills, Claude settings, the caveman plugin and mise runtimes, removes firstmate leftovers
 ├── homes/
@@ -92,7 +95,7 @@ fleet/
 |---|---|
 | [Architecture](docs/architecture.md) | How the pieces fit, why one Linux user per context, the security model |
 | [Installation](docs/installation.md) | Prerequisites, the install command, first boot, logins, pairing |
-| [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, monitoring (options, disk use, backups), adding a context |
+| [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, monitoring (options, disk use, backups, alerts and adding a rule), adding a context |
 | [Operations](docs/operations.md) | Daily use, dashboards, updates, restarts, troubleshooting |
 
 ## Known limits
