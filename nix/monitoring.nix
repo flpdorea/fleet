@@ -72,6 +72,8 @@ let
         { record = "statuspage:component:severity";
           expr = severity "statuspage_component_info" "status" "statuspage, component, is_group, group_id"
             { operational = 0; under_maintenance = 1; degraded_performance = 2; partial_outage = 3; major_outage = 4; }; }
+        # A scheduled maintenance is listed as an incident too, with impact
+        # "maintenance": it is planned, so it weighs nothing.
         { record = "statuspage:incident:impact";
           expr = severity "statuspage_incident_info" "impact" "statuspage, incident, state, link"
             { none = 0; maintenance = 0; minor = 1; major = 2; critical = 3; }; }

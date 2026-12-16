@@ -168,7 +168,7 @@ Options, in `/etc/nixos/fleet.nix`:
 | `fleet.monitoring.grafanaPort` | `3000` | Grafana's port. |
 | `fleet.monitoring.metricsRetention` | `"90d"` | How long Prometheus keeps metrics. |
 | `fleet.monitoring.logsRetention` | `"720h"` | How long Loki keeps logs and Tempo keeps traces. Give it in hours, a multiple of 24 (`"720h"`, not `"30d"`): Tempo only takes Go durations, and Loki applies retention by day. |
-| `fleet.monitoring.statusPages` | Claude and GitHub | The status pages to follow, by name: `{ claude = "https://status.claude.com"; github = "https://www.githubstatus.com"; }`. Any page run on Atlassian Statuspage works. `{ }` follows none. |
+| `fleet.monitoring.statusPages` | Claude and GitHub | The status pages to follow, by name: `{ claude = "https://status.claude.com"; github = "https://www.githubstatus.com"; }`. Any page run on Atlassian Statuspage works. `{ }` follows none. The names `claude` and `github` matter: the Claude Code and API dashboards read the page named `claude`; renaming or removing it leaves their status panels empty. |
 
 Grafana lets anyone on the tailnet view every dashboard without signing in; changing one needs the `admin` account, whose password `fleet dashboards` prints for root. The dashboards are Nix files (`nix/monitoring/dashboards/*.nix`, written with the helpers in `lib.nix`) turned into JSON at build time: a change made in Grafana's editor is not saved, so edit the Nix file instead, or export the JSON from Grafana and port the change.
 
