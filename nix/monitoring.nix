@@ -130,6 +130,8 @@ in
             storage = "file_storage";
           };
           # The fleet services log to files (fleet logs reads them there).
+          # From the beginning: the first start ships what the files already
+          # hold; after that, file_storage keeps each file's offset.
           filelog = {
             include = [ "/var/log/fleet/*.log" ];
             start_at = "beginning";
@@ -252,7 +254,9 @@ in
       path = [ pkgs.systemd ];
       after = [ "prometheus.service" "loki.service" "tempo.service" ];
       # The fleet logs belong to their context users (0600): read them
-      # anyway, without any other right over those users' files.
+      # anyway. The capability bypasses read permission on every file of the
+      # machine (keyring keys and /etc/nixos/secrets included), so whoever
+      # controls the collector's config can read them; it grants no write.
       serviceConfig.AmbientCapabilities = [ "CAP_DAC_READ_SEARCH" ];
     };
 

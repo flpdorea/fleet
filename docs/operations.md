@@ -36,6 +36,7 @@ Grafana runs on the VPS and is reachable from your devices on the tailnet only:
 
 ```bash
 fleet dashboards        # its address; as root, the admin password too
+                        # (--reset-password: if it no longer works)
 ```
 
 | Folder | Dashboard | Shows |
@@ -43,7 +44,7 @@ fleet dashboards        # its address; as root, the admin password too
 | fleet | Machine | CPU, memory, disk (with how many days until `/` is full), network, pressure, OOM kills, whether the tailnet and the clock are up |
 | fleet | Services | Each context's Orca and keyring, failed units and restarts, CPU, memory, IO and memory pressure per context, the monitoring stack's own use, and the services' logs, errors and warnings first |
 
-Grafana's Explore view queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
+Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
 ### Starting an agent from an issue
 
@@ -143,6 +144,9 @@ You can also pick an older generation from the boot menu.
 | `orca auth status` still says Orca can't save a sign-in, or `fleet logs orca` has no `[secrets] selected --password-store=gnome-libsecret`, right after the rebuild that added the keyring | `fleet services` | Rebuilds do not restart Orca, so the server that was running has no session bus and keeps storing its sign-in unencrypted. Restart it: `fleet restart orca`. Sign in again afterwards if you signed in before the restart. |
 | `keyring` is `failed`, or Orca does not start and `fleet logs orca` says `the default keyring is still locked or missing` | `fleet logs keyring` | The key in `/var/lib/fleet/keyring/<ctx>` no longer opens `~/.local/share/keyrings/login.keyring`, for example after `/home` was restored without `/var/lib/fleet`. As the user, remove `~/.local/share/keyrings/login.keyring` (this drops the secrets in it, including Orca's sign-in), then `fleet restart keyring` and `fleet restart orca`, and sign in again with `orca auth login`. |
 | `/agent` comments are ignored and `fleet logs agent-comments` says gh is not signed in | `gh auth status` | Sign in again with `fleet login`. gh keeps its token in `~/.config/gh/hosts.yml` when given `--insecure-storage`, and otherwise in the keyring; the services read both while the keyring runs. Pass `--insecure-storage` to `gh auth login` and `gh auth refresh` run by hand to keep the token out of the keyring. |
+| Grafana does not start | `journalctl -u grafana -u fleet-grafana-secrets` | Grafana needs `fleet-grafana-secrets` to have created `/var/lib/fleet/grafana/`; its journal says which step failed. |
+| A dashboard shows No data | Grafana's Explore (as `admin`): `up` in Prometheus | A target at `0` is down: `systemctl status` its exporter. With every target up, check the time range, and the Services dashboard's collector panels for data refused. |
+| The collector refuses or drops data | Services dashboard, Collector losses; `journalctl -u opentelemetry-collector` | It refuses data above 1 GiB of memory (`memory_limiter`), and Loki rejects bursts above its ingestion limits; both are in `nix/monitoring.nix`. |
 | `docker`: cannot connect to the daemon | `systemctl --user status docker` as the user | The rootless daemon runs in the user's systemd manager. `systemctl --user restart docker` restarts it. An `orca-serve-<ctx>` started before Docker was added has no `DOCKER_HOST`: restart it (`fleet restart orca`). |
 
 ### The first boot did not finish

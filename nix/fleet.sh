@@ -31,6 +31,8 @@ of every context, or of the one given with --context <ctx>:
 Anyone:
   dashboards  print the Grafana address (tailnet only); as root, also the
               admin password, which changing a dashboard needs
+              [--reset-password, as root: make Grafana's admin password
+              the one printed again, after it was changed in Grafana]
 
 As root:
   rebuild   update to the latest release (or the branch it follows) and apply it
@@ -352,6 +354,14 @@ status() {
 # The Grafana address on the tailnet (MagicDNS name, else the Tailscale IP),
 # and for root the admin password from /var/lib/fleet/grafana.
 dashboards() {
+  if [ "${1:-}" = --reset-password ]; then
+    [ "$(id -u)" -eq 0 ] || { echo "fleet dashboards --reset-password: run as root" >&2; exit 1; }
+    # Grafana applies its admin_password only when it creates its database.
+    runuser -u grafana -- grafana cli --homepath /var/lib/grafana \
+      admin reset-admin-password "$(cat /var/lib/fleet/grafana/admin-password)" >/dev/null
+    echo "Grafana's admin password is the one fleet dashboards prints again."
+    return
+  fi
   local host port=${FLEET_GRAFANA_PORT:-3000}
   host=$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//')
   [ -n "$host" ] || host=$(tailscale ip -4 2>/dev/null | head -1)
@@ -366,7 +376,7 @@ dashboards() {
 
 case "${1:-}" in
   ""|help|-h|--help) usage ;;
-  dashboards) dashboards ;;
+  dashboards) shift; dashboards "$@" ;;
   login)   context; login ;;
   pair)    shift; context; pair "$@" ;;
   status)  context; status ;;

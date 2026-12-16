@@ -15,8 +15,8 @@ let
   # arguments.
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale ])
-      ++ [ config.system.build.nixos-rebuild ];
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale util-linux ])
+      ++ [ config.system.build.nixos-rebuild config.services.grafana.package ];
     runtimeEnv.FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
     text = builtins.readFile ./fleet.sh;
   };

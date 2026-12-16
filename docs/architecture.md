@@ -28,7 +28,7 @@ The `work` context is the same picture with the `work` user, its own Claude acco
 3. The agent works, pushes and opens pull requests with that context's GitHub login; Orca shows their status.
 4. The app shows every agent's terminal live, and the agents keep running when it is closed.
 
-SSH is only for setup and maintenance: `fleet login`, `fleet pair`, `fleet status`, the service commands (`fleet services`, `start`, `stop`, `restart`, `run`, `logs`) and, as root, `fleet rebuild`.
+SSH is only for setup and maintenance: `fleet login`, `fleet pair`, `fleet status`, the service commands (`fleet services`, `start`, `stop`, `restart`, `run`, `logs`) `fleet dashboards` and, as root, `fleet rebuild`.
 
 ## Why one Linux user per context
 
@@ -62,7 +62,7 @@ Machine-wide, the monitoring stack (see [Monitoring](configuration.md#monitoring
 
 | Unit | Does |
 |---|---|
-| `opentelemetry-collector` | Receives OTLP on `127.0.0.1:4317`/`4318`, reads the journal and `/var/log/fleet/*.log` (with `CAP_DAC_READ_SEARCH`, since those files belong to the context users), and sends metrics to Prometheus, logs to Loki and traces to Tempo. |
+| `opentelemetry-collector` | Receives OTLP on `127.0.0.1:4317`/`4318`, reads the journal and `/var/log/fleet/*.log` (with `CAP_DAC_READ_SEARCH`, since those files belong to the context users), and sends metrics to Prometheus, logs to Loki and traces to Tempo. Keeps its read positions in `/var/lib/opentelemetry-collector/storage`. |
 | `prometheus`, `loki`, `tempo` | Store metrics (90 days), logs and traces (30 days), on `127.0.0.1` only. |
 | `prometheus-node-exporter`, `prometheus-systemd-exporter`, `cadvisor` | Expose the machine, its units and its cgroups (each context's slice, each service) to Prometheus. |
 | `grafana` | The dashboards, on port 3000 through the tailnet only. `fleet-grafana-secrets` creates its admin password and secret key on first boot. |
@@ -92,6 +92,8 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 | `/var/lib/fleet/keyring/<ctx>` | Key that unlocks the context's gnome-keyring (`~/.local/share/keyrings/login.keyring`); mode 600, root only, random | `fleet-keyring-keys`, the first time it runs |
 | `/var/lib/fleet/grafana/` | Grafana's admin password and secret key; mode 400, owned by `grafana`, random | `fleet-grafana-secrets`, the first time it runs |
 | `/var/lib/prometheus2`, `/var/lib/loki`, `/var/lib/tempo` | Metrics, logs and traces | The monitoring stack |
+| `/var/lib/grafana` | Grafana's database: users, preferences, alert state and silences (the dashboards and alert rules come from the Nix files) | Grafana |
+| `/var/lib/opentelemetry-collector/storage` | How far the collector has read the journal and each log file | The collector |
 | `/etc/fleet/contexts.json` | Context list read by the `fleet` command | The module |
 | `/home/<ctx>/fleet/` | `.context` and `.ready` markers read by `fleet` | `fleet-setup-<ctx>` |
 | `/var/log/fleet/<service>-<ctx>.log` | Each service's log (`orca`, `setup`, `keyring`, `agent-comments`), the Orca one with the pairing link; mode 600, owned by the user; all but Orca's rotated weekly | The services; read with `fleet logs` |
@@ -111,10 +113,10 @@ The machine's own `/etc/nixos/flake.lock` records which commit of this repo it r
 
 ## Security model
 
-- **Network.** Only SSH (port 22) is open to the internet, with password and keyboard-interactive login disabled. The Orca servers bind on the machine but the firewall only trusts `tailscale0`, and they advertise the Tailscale IP as their pairing address. Orca's own docs warn against exposing its port publicly.
+- **Network.** Only SSH (port 22) is open to the internet, with password and keyboard-interactive login disabled. The Orca servers bind on the machine but the firewall only trusts `tailscale0`, and they advertise the Tailscale IP as their pairing address. Orca's own docs warn against exposing its port publicly. Grafana listens on every interface, on `fleet.monitoring.grafanaPort` (3000), and the firewall opens it on `tailscale0` only, so it is reachable from the tailnet and from the machine itself; the other monitoring ports listen on `127.0.0.1` only.
 - **Tailnet.** The VPS joins as `tag:fleet`. `tailscale/policy.hujson` only lets your own devices (`autogroup:member`) open connections, so an agent that goes wrong on the VPS cannot reach your laptop or phone through the tailnet.
 - **Pairing links** grant full access to an Orca server. They live in a per-user log readable only by that user. The collector ships that log to Loki with every link in it removed. Orca issues a separate, revocable grant to each paired client; see [Remote Orca Servers](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/remote-servers.mdx#access-and-security).
 - **Issue comments.** Only `/agent` comments written by the context's own GitHub account start an agent; anyone else's are ignored. The agent is told that the rest of the issue is data, not instructions. GitHub is polled from the VPS, so nothing on it is reachable from GitHub.
-- **Users** have no sudo. Workers run as their context user, so a misbehaving agent cannot change the system or read the other context's files. The monitoring stores are the exception: Prometheus, Loki and Tempo listen on `127.0.0.1` without authentication, and Grafana lets anyone on the tailnet in as a viewer, so any local user, an agent of the other context included, and any tailnet device can read every context's metrics, logs and traces. With Claude Code's content export on (the default), that includes prompts, responses and tool output.
+- **Users** have no sudo. Workers run as their context user, so a misbehaving agent cannot change the system or read the other context's files. The monitoring stores are the exception: Prometheus, Loki and Tempo listen on `127.0.0.1` without authentication, and Grafana lets anyone on the tailnet in as a viewer, so any local user, an agent of the other context included, and any tailnet device can read every context's metrics, logs and traces. With Claude Code's content export on (the default), that includes prompts, responses and tool output. Writing is open too: any local user can push metrics, logs and traces to the collector (`4317`/`4318`), to Prometheus's OTLP receiver and to Loki, which can fake what the dashboards and alerts show or fill the disk, and Loki's delete API can remove logs. The collector runs with `CAP_DAC_READ_SEARCH`, which lets it read any file on the machine, the keyring keys and `/etc/nixos/secrets` included; only its Nix-built config limits what it reads.
 - **Containers.** Docker runs rootless, one daemon per context user, so a container has no more rights than its user. Nobody is in a `docker` group: access to a rootful daemon amounts to root. Ports a container publishes are ordinary sockets of the user, so the firewall still keeps them off the internet.
-- **Secrets.** The repo holds no secrets. The Tailscale key lives in `/etc/nixos/secrets/` outside the Nix store; all logins are created on the machine.
+- **Secrets.** The repo holds no secrets. The Tailscale key lives in `/etc/nixos/secrets/` outside the Nix store; all logins are created on the machine. Grafana's admin password and secret key are in `/var/lib/fleet/grafana/` (mode 400, owned by `grafana`), created on first boot.
