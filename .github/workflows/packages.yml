@@ -1,5 +1,5 @@
 # Keeps the packages in pkgs/ (Orca, Claude Code, agent-browser) at their
-# latest upstream release. Every six hours, for each package with a new
+# latest upstream release. Once a day, for each package with a new
 # release, it updates source.json, builds the package (which runs its version
 # check) and opens one pull request. Open update pull requests of the same
 # package for any other version are closed, including when upstream pulled
@@ -12,13 +12,13 @@
 # the new release was downloaded and built, for the step that pushes.
 #
 # Unlike Dependabot's seven-day cooldown for actions, releases are proposed
-# as soon as they appear: these agents release often, every pull request is
+# the day they appear: these agents release often, every pull request is
 # merged by hand, and a release upstream pulls closes its pull request.
 name: packages
 
 on:
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "41 7 * * *" # every morning
   workflow_dispatch:
 
 permissions:

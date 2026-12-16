@@ -68,7 +68,7 @@ Moves $name in \`pkgs/$pkg/source.json\` to $version. Release notes: $notes
 
 ## Why
 
-A new upstream release. This pull request was opened by the packages workflow, which checks for new releases every six hours.
+A new upstream release. This pull request was opened by the packages workflow, which checks for new releases once a day.
 
 ## Testing
 
