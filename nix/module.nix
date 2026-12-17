@@ -3,7 +3,8 @@
 
 let
   cfg = config.fleet;
-  # Orca, Claude Code and agent-browser, packaged in pkgs/.
+  # Orca, Claude Code, agent-browser and the orca-otel plugin, packaged in
+  # pkgs/.
   agentsFor = pkgs: import ../pkgs { inherit pkgs; };
   agents = agentsFor pkgs;
   allContexts = import ../homes/contexts.nix;
@@ -11,14 +12,18 @@ let
   forContexts = f: lib.mkMerge (lib.mapAttrsToList f contexts);
 
 
-  # Day-to-day command: login | pair | status for context users, the service
+  # Day-to-day command: login | pair | status | plugins for context users, the service
   # commands for both, rebuild for root, and a help message when run without
   # arguments.
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
     runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale util-linux ])
       ++ [ config.system.build.nixos-rebuild config.services.grafana.package ];
-    runtimeEnv.FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
+    runtimeEnv = {
+      FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
+      # The plugin's files; `fleet plugins approve` installs them into Orca.
+      FLEET_ORCA_OTEL = "${agents.orca-otel}";
+    };
     text = builtins.readFile ./fleet.sh;
   };
 

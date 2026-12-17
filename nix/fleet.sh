@@ -11,7 +11,11 @@ As a context user (personal, work):
   login     set up the git identity, GitHub and the agent's login
   pair      print the link that connects the Orca app to this server
             [--mobile: the QR code and link for Orca Mobile instead]
-  status    show whether setup ran and whether the Orca server is ready
+  status    show whether setup ran, whether the Orca server is ready and
+            whether the orca-otel plugin is installed
+  plugins   show whether fleet's Orca plugin (orca-otel, which feeds the
+            Orca dashboard) is installed at the version fleet pins
+            [approve: show what it may do, and install it once you agree]
 
 Services (orca, setup, agent-comments) of your context, or as root
 of every context, or of the one given with --context <ctx>:
@@ -329,6 +333,73 @@ pair_mobile() {
   orca pair --mobile --address "$ip"
 }
 
+# fleet's Orca plugin, orca-otel: it exports the context's workspace and agent
+# lifecycle to the monitoring stack. Orca installs a plugin that runs code
+# only once its user approves it, version by version, so fleet cannot install
+# it unattended: `fleet plugins approve` installs it from the store path the
+# fleet package pins, after the user agrees.
+plugin_key() { jq -r '"local." + .id' "$FLEET_ORCA_OTEL/orca-plugin.json"; }
+plugin_version() { jq -r .version "$FLEET_ORCA_OTEL/orca-plugin.json"; }
+
+plugins() {
+  case "${1:-}" in
+    "") plugins_status ;;
+    approve) plugins_approve ;;
+    *) echo "usage: fleet plugins [approve]" >&2; exit 1 ;;
+  esac
+}
+
+plugins_status() {
+  local key want list have
+  key=$(plugin_key)
+  want=$(plugin_version)
+  if ! list=$(orca plugin list --json 2>/dev/null); then
+    echo "orca-otel: unknown, the Orca server does not answer (systemctl status orca-serve-$CTX)"
+    return
+  fi
+  have=$(jq -r --arg k "$key" '.result.plugins[]? | select(.pluginKey == $k)
+      | "\(.version) \(.status)\(if .needsReconsent then ", needs approval" else "" end)"' <<<"$list")
+  if [ -z "$have" ]; then
+    echo "orca-otel: not installed ($want pinned); run: fleet plugins approve"
+  elif [ "${have%% *}" != "$want" ]; then
+    echo "orca-otel: $have, but fleet pins $want; run: fleet plugins approve"
+  else
+    echo "orca-otel: $have"
+  fi
+}
+
+plugins_approve() {
+  local out code fingerprint answer
+  # Without --approve, Orca refuses a plugin that runs code before writing
+  # anything, and says what it would grant.
+  if out=$(orca plugin install "$FLEET_ORCA_OTEL" --json 2>/dev/null); then
+    echo "orca-otel $(plugin_version): installed"
+    return
+  fi
+  code=$(jq -r '.error.code // empty' <<<"$out" 2>/dev/null || true)
+  case "$code" in
+    approval_required|approval_stale) ;;
+    *)
+      echo "fleet: $(jq -r '.error.message // empty' <<<"$out" 2>/dev/null || echo "$out")" >&2
+      exit 1 ;;
+  esac
+  jq -r '.error.message' <<<"$out"
+  fingerprint=$(jq -r '.error.data.approvalFingerprint' <<<"$out")
+  echo
+  read -r -p "Install orca-otel $(plugin_version) with this access? [y/N] " answer
+  case "$answer" in
+    y|Y|yes) ;;
+    *) echo "Not installed."; exit 1 ;;
+  esac
+  out=$(orca plugin install "$FLEET_ORCA_OTEL" --approve "$fingerprint" --json 2>/dev/null) || true
+  if jq -e '.ok == true' <<<"$out" >/dev/null 2>&1; then
+    echo "orca-otel $(plugin_version): installed. It exports to the collector on this machine."
+  else
+    echo "fleet: $(jq -r '.error.message // empty' <<<"$out" 2>/dev/null || echo "$out")" >&2
+    exit 1
+  fi
+}
+
 status() {
   printf 'setup: '
   if [ -f "$FLEET/.ready" ]; then echo "ok"; else echo "pending (systemctl status fleet-setup-$CTX)"; fi
@@ -339,6 +410,8 @@ status() {
         elif ($r.reachable // .result.runtimeReachable) == true and ($r.state // .result.runtimeState) == "ready" then "ready"
         else "not ready (\($r.state // .result.runtimeState // "?"))" end' 2>/dev/null \
     || echo "no response (systemctl status orca-serve-$CTX)"
+  printf 'plugin: '
+  plugins_status
 }
 
 # The Grafana address on the tailnet (MagicDNS name, else the Tailscale IP),
@@ -474,6 +547,7 @@ case "${1:-}" in
   login)   context; login ;;
   pair)    shift; context; pair "$@" ;;
   status)  context; status ;;
+  plugins) shift; context; plugins "$@" ;;
   rebuild) shift; rebuild "$@" ;;
   alerts)  shift; alerts "$@" ;;
   services) shift; targets "$@"; services ;;
