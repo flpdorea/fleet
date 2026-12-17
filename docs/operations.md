@@ -84,9 +84,9 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 `fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so Claude Code gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
-### Versions (NixOS, Orca, Claude Code, agent-browser)
+### Versions (NixOS, Orca, Claude Code, agent-browser, orca-otel)
 
-Orca, Claude Code and agent-browser are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
+Orca, Claude Code, agent-browser and the orca-otel plugin are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
 
 ```bash
 .github/scripts/update-package.sh orca   # prints the new version, or nothing
@@ -95,7 +95,7 @@ nix build .#orca
 
 When upstream pulls a release whose pull request is still open, the next run closes that pull request. Claude Code follows Anthropic's `latest` pointer, which can move back: if a pulled version was already merged, the next pull request moves it down. A release whose download is not up yet is picked up by a later run. To skip a version, close its pull request without merging: it is not proposed again. Only branches of this repository named `chore/update-<package>-<version>` count, never a fork's.
 
-No binary cache holds these packages: a machine builds them from the upstream downloads, so a release upstream deletes cannot be installed again. CI builds all three on every pull request and before each weekly `flake.lock` update, so a nixpkgs change that breaks one fails there rather than on the VPS.
+No binary cache holds these packages: a machine builds them from the upstream downloads, so a release upstream deletes cannot be installed again. CI builds all four on every pull request and before each weekly `flake.lock` update, so a nixpkgs change that breaks one fails there rather than on the VPS.
 
 NixOS and the skills are flake inputs. CI runs `nix flake update` every Monday and commits the new `flake.lock` if the configuration still evaluates. To update now, run the workflow manually (**Actions → nix → Run workflow**), or locally:
 
