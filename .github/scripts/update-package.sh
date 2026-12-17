@@ -10,7 +10,7 @@
 # Needs curl, jq, nix and an authenticated gh.
 set -euo pipefail
 
-pkg=${1:?usage: update-package.sh <orca|claude-code|agent-browser|orca-otel>}
+pkg=${1:?usage: update-package.sh <orca|claude-code|agent-browser|orca-otel-exporter>}
 cd "$(git rev-parse --show-toplevel)"
 file=pkgs/$pkg/source.json
 current=$(jq -r .version "$file")
@@ -33,7 +33,7 @@ case "$pkg" in
   orca) version=$(latest_release stablyai/orca) ;;
   claude-code) version=$(curl -fsS "$claude_dist/latest") ;;
   agent-browser) version=$(latest_release vercel-labs/agent-browser) ;;
-  orca-otel) version=$(latest_release flpdorea/orca-otel) ;;
+  orca-otel-exporter) version=$(latest_release flpdorea/orca-otel-exporter) ;;
   *) echo "unknown package: $pkg" >&2; exit 2 ;;
 esac
 
@@ -65,9 +65,9 @@ case "$pkg" in
     skills=$(nix flake prefetch --json "github:vercel-labs/agent-browser/v$version" | jq -r .hash)
     jq -n --arg v "$version" --arg h "$hash" --arg s "$skills" '{version: $v, hash: $h, skillsHash: $s}' >"$file"
     ;;
-  orca-otel)
+  orca-otel-exporter)
     # The plugin's files at the tag, as fetchFromGitHub unpacks them.
-    hash=$(nix flake prefetch --json "github:flpdorea/orca-otel/v$version" | jq -r .hash)
+    hash=$(nix flake prefetch --json "github:flpdorea/orca-otel-exporter/v$version" | jq -r .hash)
     jq -n --arg v "$version" --arg h "$hash" '{version: $v, hash: $h}' >"$file"
     ;;
 esac

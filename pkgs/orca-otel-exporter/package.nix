@@ -1,6 +1,6 @@
-# orca-otel, fleet's Orca plugin that exports workspace and agent lifecycle
+# orca-otel-exporter, fleet's Orca plugin that exports workspace and agent lifecycle
 # events to the monitoring stack over OTLP
-# (https://github.com/flpdorea/orca-otel). Orca knows it as otel-exporter:
+# (https://github.com/flpdorea/orca-otel-exporter). Orca knows it as otel-exporter:
 # it reserves plugin ids that start with orca- for its official catalog.
 # Orca installs a plugin from a folder, so the package is the plugin's files
 # as tagged, which fleet installs from the store path; Orca asks the
@@ -15,12 +15,12 @@ let
   source = lib.importJSON ./source.json;
 in
 stdenvNoCC.mkDerivation {
-  pname = "orca-otel";
+  pname = "orca-otel-exporter";
   inherit (source) version;
 
   src = fetchFromGitHub {
     owner = "flpdorea";
-    repo = "orca-otel";
+    repo = "orca-otel-exporter";
     tag = "v${source.version}";
     inherit (source) hash;
   };
@@ -48,7 +48,7 @@ stdenvNoCC.mkDerivation {
 
   meta = {
     description = "Orca plugin that exports workspace and agent lifecycle events over OTLP";
-    homepage = "https://github.com/flpdorea/orca-otel";
+    homepage = "https://github.com/flpdorea/orca-otel-exporter";
     license = lib.licenses.mit;
     platforms = lib.platforms.all;
   };

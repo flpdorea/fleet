@@ -84,9 +84,9 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 `fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so Claude Code gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
-### Versions (NixOS, Orca, Claude Code, agent-browser, orca-otel)
+### Versions (NixOS, Orca, Claude Code, agent-browser, orca-otel-exporter)
 
-Orca, Claude Code, agent-browser and the orca-otel plugin are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
+Orca, Claude Code, agent-browser and the orca-otel-exporter plugin are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
 
 ```bash
 .github/scripts/update-package.sh orca   # prints the new version, or nothing

@@ -14,7 +14,7 @@ Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host t
 | `personal` | `personal` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6768 |
 | `work` | `work` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6769 |
 
-The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock` and `pkgs/`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash, and so is fleet's Orca plugin, [orca-otel](https://github.com/flpdorea/orca-otel).
+The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock` and `pkgs/`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash, and so is fleet's Orca plugin, [orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter).
 
 ## Quick start
 
@@ -62,7 +62,7 @@ fleet/
 ├── flake.lock                the pinned flake inputs (maintained by CI)
 ├── cliff.toml                release notes and versions, from Conventional Commits
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
-├── pkgs/                     the agents fleet packages from their releases (orca, claude-code, agent-browser) and its Orca plugin (orca-otel), one source.json each, bumped by CI
+├── pkgs/                     the agents fleet packages from their releases (orca, claude-code, agent-browser) and its Orca plugin (orca-otel-exporter), one source.json each, bumped by CI
 ├── nix/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
