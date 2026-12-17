@@ -60,16 +60,16 @@ Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), 
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
-### Orca plugin (orca-otel)
+### Orca plugin (orca-otel-exporter)
 
-[orca-otel](https://github.com/flpdorea/orca-otel) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Orca dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
+[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Orca dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
 
 ```bash
 fleet plugins           # as a context user: installed, and at the version fleet pins?
 fleet plugins approve   # show what it may do, and install it once you agree
 ```
 
-`fleet status` shows the same line. Orca asks again for each new version: after a `fleet rebuild` that brings a new orca-otel, run `fleet plugins approve` again in each context. Until then, the context keeps the version it had.
+`fleet status` shows the same line. Orca asks again for each new version: after a `fleet rebuild` that brings a new orca-otel-exporter, run `fleet plugins approve` again in each context. Until then, the context keeps the version it had.
 
 How fleet works around what Orca does not offer yet:
 

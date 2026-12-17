@@ -12,8 +12,8 @@ As a context user (personal, work):
   pair      print the link that connects the Orca app to this server
             [--mobile: the QR code and link for Orca Mobile instead]
   status    show whether setup ran, whether the Orca server is ready and
-            whether the orca-otel plugin is installed
-  plugins   show whether fleet's Orca plugin (orca-otel, which feeds the
+            whether the orca-otel-exporter plugin is installed
+  plugins   show whether fleet's Orca plugin (orca-otel-exporter, which feeds the
             Orca dashboard) is installed at the version fleet pins
             [approve: show what it may do, and install it once you agree]
 
@@ -333,7 +333,7 @@ pair_mobile() {
   orca pair --mobile --address "$ip"
 }
 
-# fleet's Orca plugin, orca-otel: it exports the context's workspace and agent
+# fleet's Orca plugin, orca-otel-exporter: it exports the context's workspace and agent
 # lifecycle to the monitoring stack. Orca installs a plugin that runs code
 # only once its user approves it, version by version, so fleet cannot install
 # it unattended: `fleet plugins approve` installs it from the store path the
@@ -354,17 +354,17 @@ plugins_status() {
   key=$(plugin_key)
   want=$(plugin_version)
   if ! list=$(orca plugin list --json 2>/dev/null); then
-    echo "orca-otel: unknown, the Orca server does not answer (systemctl status orca-serve-$CTX)"
+    echo "orca-otel-exporter: unknown, the Orca server does not answer (systemctl status orca-serve-$CTX)"
     return
   fi
   have=$(jq -r --arg k "$key" '.result.plugins[]? | select(.pluginKey == $k)
       | "\(.version) \(.status)\(if .needsReconsent then ", needs approval" else "" end)"' <<<"$list")
   if [ -z "$have" ]; then
-    echo "orca-otel: not installed ($want pinned); run: fleet plugins approve"
+    echo "orca-otel-exporter: not installed ($want pinned); run: fleet plugins approve"
   elif [ "${have%% *}" != "$want" ]; then
-    echo "orca-otel: $have, but fleet pins $want; run: fleet plugins approve"
+    echo "orca-otel-exporter: $have, but fleet pins $want; run: fleet plugins approve"
   else
-    echo "orca-otel: $have"
+    echo "orca-otel-exporter: $have"
   fi
 }
 
@@ -373,7 +373,7 @@ plugins_approve() {
   # Without --approve, Orca refuses a plugin that runs code before writing
   # anything, and says what it would grant.
   if out=$(orca plugin install "$FLEET_ORCA_OTEL" --json 2>/dev/null); then
-    echo "orca-otel $(plugin_version): installed"
+    echo "orca-otel-exporter $(plugin_version): installed"
     return
   fi
   code=$(jq -r '.error.code // empty' <<<"$out" 2>/dev/null || true)
@@ -386,14 +386,14 @@ plugins_approve() {
   jq -r '.error.message' <<<"$out"
   fingerprint=$(jq -r '.error.data.approvalFingerprint' <<<"$out")
   echo
-  read -r -p "Install orca-otel $(plugin_version) with this access? [y/N] " answer
+  read -r -p "Install orca-otel-exporter $(plugin_version) with this access? [y/N] " answer
   case "$answer" in
     y|Y|yes) ;;
     *) echo "Not installed."; exit 1 ;;
   esac
   out=$(orca plugin install "$FLEET_ORCA_OTEL" --approve "$fingerprint" --json 2>/dev/null) || true
   if jq -e '.ok == true' <<<"$out" >/dev/null 2>&1; then
-    echo "orca-otel $(plugin_version): installed. It exports to the collector on this machine."
+    echo "orca-otel-exporter $(plugin_version): installed. It exports to the collector on this machine."
   else
     echo "fleet: $(jq -r '.error.message // empty' <<<"$out" 2>/dev/null || echo "$out")" >&2
     exit 1

@@ -3,7 +3,7 @@
 
 let
   cfg = config.fleet;
-  # Orca, Claude Code, agent-browser and the orca-otel plugin, packaged in
+  # Orca, Claude Code, agent-browser and the orca-otel-exporter plugin, packaged in
   # pkgs/.
   agentsFor = pkgs: import ../pkgs { inherit pkgs; };
   agents = agentsFor pkgs;
@@ -22,7 +22,7 @@ let
     runtimeEnv = {
       FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
       # The plugin's files; `fleet plugins approve` installs them into Orca.
-      FLEET_ORCA_OTEL = "${agents.orca-otel}";
+      FLEET_ORCA_OTEL = "${agents.orca-otel-exporter}";
     };
     text = builtins.readFile ./fleet.sh;
   };
