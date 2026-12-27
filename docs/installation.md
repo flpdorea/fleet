@@ -188,6 +188,14 @@ fleet dashboards
 
 It prints Grafana's address on the tailnet (and, as root, the admin password). Open it from a device on the tailnet: the dashboards need no sign-in.
 
+The Orca dashboard needs fleet's Orca plugin, orca-otel-exporter, in each context. Orca runs a plugin's code only once you approve it, so install it yourself, as each context user:
+
+```bash
+fleet plugins approve
+```
+
+It prints what the plugin may do, as Orca words it, and installs it once you answer yes. See [Orca plugin](operations.md#orca-plugin-orca-otel-exporter).
+
 Optionally, to get alerts and a daily summary on Discord, create a webhook in each channel you want and run, as root, `fleet alerts` (see [Alerts](configuration.md#alerts)).
 
 ## Notifications on the phone

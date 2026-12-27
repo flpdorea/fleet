@@ -60,6 +60,27 @@ Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), 
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
+### Orca plugin (orca-otel-exporter)
+
+[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Orca dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
+
+```bash
+fleet plugins           # as a context user: installed, and at the version fleet pins?
+fleet plugins approve   # show what it may do, and install it once you agree
+```
+
+`fleet status` shows the same line. Orca asks again for each new version: after a `fleet rebuild` that brings a new orca-otel-exporter, run `fleet plugins approve` again in each context. Until then, the context keeps the version it had.
+
+How fleet works around what Orca does not offer yet:
+
+| Workaround | Why | Upstream | Move to |
+|---|---|---|---|
+| You run `fleet plugins approve` in each context, for each version | Orca enables a plugin that runs code only after its user approves that exact version, and has no way to approve one ahead of time from configuration | None found | `fleet-setup` installing the plugin, if Orca adds a way to approve one declaratively |
+| The plugin installs from its Nix store folder (publisher `local`) | It pins the plugin by hash and needs no plugin catalog | None (works as Orca intends) | The catalog install, `flpdorea.otel-exporter`, if the plugin gets listed in one |
+| The plugin runs on its defaults, so its data says `user_name` (the context's user), not `fleet_context` | Plugin settings have no CLI, so fleet cannot set its resource attributes | None found | `fleet-setup` setting `resourceAttributes` to `fleet.context=<ctx>`, if Orca adds a CLI for plugin settings |
+| Agent tasks come from agent status changes only: Orca bots, their items and orchestration are not exported | The plugin API has no events for them, and its agent hooks skip native chats | [#59505](https://github.com/stablyai/orca/issues/59505), [#58850](https://github.com/stablyai/orca/issues/58850), [#43379](https://github.com/stablyai/orca/issues/43379) | Exporting them from the plugin once those events exist |
+| Tool calls are not exported | Claude Code's own telemetry reports them; another agent without telemetry would need the plugin's `agent.tool.after` hook, which skips native chats | [#43379](https://github.com/stablyai/orca/issues/43379) | Adding the hook in the plugin when a context uses such an agent |
+
 ### Starting an agent from an issue
 
 Comment on an issue, in a repo added to the context's Orca, with a comment that starts with `/agent`, for example:
