@@ -4,7 +4,7 @@ Hand off coding tasks to agents on your own server. Check in from your phone whi
 
 You start agents per account from the Orca app on your Mac or phone, and Orca runs each one in its own worktree and terminal on the VPS. Personal and work run as separate Linux users, so their logins and repos never mix. You follow every agent's terminal live and pick up its GitHub work from the app.
 
-Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host the agents, its own `orca-cli` and `orchestration` skills are installed globally for each harness, and a **NixOS** VPS declared in this flake ties it together.
+Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host the agents, its own `orca-cli` and `orchestration` skills are installed globally for Claude Code, and a **NixOS** VPS declared in this flake ties it together.
 
 > [!NOTE]
 > This is my personal setup, tuned to how I work: my accounts, my models, my VPS. Use it and try it out, I recommend it. But I encourage you even more to build your own, and to treat this repo as inspiration rather than a product. If you fork it, point `FLEET_REPO` in `install.sh` at your fork.
@@ -14,7 +14,7 @@ Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host t
 | `personal` | `personal` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6768 |
 | `work` | `work` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6769 |
 
-The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock`). Orca and Claude Code are packaged in `pkgs/` from their upstream releases; Pi, if a context picks it, comes from numtide's [llm-agents.nix](https://github.com/numtide/llm-agents.nix), prebuilt in their binary cache.
+The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash.
 
 ## Quick start
 
@@ -31,7 +31,7 @@ The whole machine is declared in this flake: users, firewall, Tailscale, both Or
 4. For each context:
    ```bash
    ssh fleet-personal
-   fleet login    # git identity, GitHub, and the Claude (or Pi) login
+   fleet login    # git identity, GitHub, and the Claude login
    fleet pair     # link for the Orca app
    ```
    Add the server in the Orca app with that link and start agents from there. `fleet` alone lists the commands.
@@ -58,7 +58,7 @@ The full walkthrough, including what to watch during the first boot, is in [docs
 
 ```
 fleet/
-├── flake.nix                 inputs: nixpkgs 26.05, llm-agents.nix
+├── flake.nix                 inputs: nixpkgs 26.05, Anthropic's and Matt Pocock's skills
 ├── flake.lock                every pinned version (maintained by CI)
 ├── cliff.toml                release notes and versions, from Conventional Commits
 ├── install.sh                Ubuntu/Debian → NixOS, via nixos-infect
