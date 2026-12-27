@@ -21,8 +21,7 @@
 
 ## Models
 
-- Opus 5.6 is the default for everything, including the agents you start: don't pass a model unless one of the next two rules applies.
-- Sonnet 5.6 is the secondary model: use it for agents you start on simple, well-scoped work, never for reviews.
+- Opus 5.6 is the default for sessions, including the agents you start through Orca. Sonnet 5.6 is the default for subagents. Settings already do both, so don't pass a model.
 - Fable 5.2 is opt-in: use it only when I ask for it by name, for that task only.
 
 ## Git

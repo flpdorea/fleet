@@ -53,7 +53,7 @@ That installs Orca's own skills globally for Claude Code (`~/.claude/skills`), s
 
 `orca skills list` shows the other bundled skills (Linear, emulators, per-workspace environments). To add one, add another `--skill` to `nix/setup-user.sh`.
 
-You can choose an agent's model and effort when you start it in the Orca app (or the agent that spawns it can, through the `orca` CLI). When nobody picks a model, `homes/claude-settings.json` decides: Opus 5.6, with Sonnet 5.6 as the fallback. Fable 5.2 is opt-in: pick it in the app, with `/model fable`, or with `--model claude-fable-5-2` in an [`/agent` comment](operations.md#starting-an-agent-from-an-issue). To steer the choice, say so in your prompt or in the harness's global instructions (`homes/CLAUDE.md`, installed as `~/.claude/CLAUDE.md`, for Claude Code).
+You can choose an agent's model and effort when you start it in the Orca app (or the agent that spawns it can, through the `orca` CLI). When nobody picks a model, `homes/claude-settings.json` decides: Opus 5.6 for sessions, Sonnet 5.6 for their subagents. Fable 5.2 is opt-in: pick it in the app, with `/model fable`, or with `--model claude-fable-5-2` in an [`/agent` comment](operations.md#starting-an-agent-from-an-issue). To steer the choice, say so in your prompt or in the harness's global instructions (`homes/CLAUDE.md`, installed as `~/.claude/CLAUDE.md`, for Claude Code).
 
 ## Claude Code settings
 
@@ -62,7 +62,7 @@ You can choose an agent's model and effort when you start it in the Orca app (or
 | Key | Why |
 |---|---|
 | `model: "claude-opus-5-6"` | The default model of every new session. Without it, the account's own default applies, which can be Fable. A model picked for a session (`--model`, `/model`, the Orca app) still wins. Pinned by ID, so a new release is adopted by changing it here. |
-| `fallbackModel: ["claude-sonnet-5-6"]` | The secondary model: Claude Code finishes the turn on it when Opus is overloaded or unavailable, then tries Opus again on the next one. |
+| `env.CLAUDE_CODE_SUBAGENT_MODEL: "claude-sonnet-5-6"` | The default model of subagents, agent team teammates and workflow agents. A model named in the call or in the agent's definition, `inherit` included, still wins. Agents started through Orca are sessions of their own, so they run on `model`. |
 | `attribution: false` | No `Co-Authored-By` trailer on commits, no "Generated with Claude Code" line in PR descriptions, no session link. |
 | `spinnerTipsEnabled: false` | No feature tips under the spinner while Claude works. |
 | `feedbackSurveyRate: 0` | No session quality survey. |
