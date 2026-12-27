@@ -9,4 +9,4 @@ description: A weekly pass over a project for outdated and vulnerable dependenci
 2. **Docs.** Merged changes since the last pass (`gh pr list --state merged --search "merged:>=<date>"`): does the README, docs/ or any skill still describe what the code does? List each mismatch with file:line.
 3. **Worktrees.** `orca worktree ps`: worktrees whose pull request merged or closed, or with no commit for two weeks.
 4. **Unfinished work.** Worktrees with commits and no pull request: list them for the orchestrator.
-5. **Propose** a numbered list, smallest risk first, each with what it would change. Record the date of this pass in memory. After the owner picks, one worker per group, one pull request each.
+5. **Propose** a numbered list, smallest risk first, each with what it would change. Record the date of this pass in memory. After the owner picks, one worker per group, one pull request each; each spec tells the worker to read the crew file your SOUL.md names and follow it.

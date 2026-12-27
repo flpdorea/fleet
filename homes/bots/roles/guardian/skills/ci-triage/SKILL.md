@@ -13,4 +13,4 @@ description: Decide whether a failed CI check is flaky or a real failure, with e
    - Flaky: unrelated to the change, with a history of the same intermittent failure. Rerun the failed jobs once (`gh run rerun <run-id> --failed`); a second failure is not flaky.
    - Infrastructure: runner, quota, outage, expired secret. Report it as such; it is the owner's.
 5. **Record.** Add or update the job in memory/flaky-checks.md (job, symptom, dates seen). Put the verdict and evidence on the item.
-6. **Propose, don't fix.** A fix worker starts only after the owner's yes.
+6. **Propose, don't fix.** A fix worker starts only after the owner's yes, and its spec tells it to read the crew file your SOUL.md names and follow it.

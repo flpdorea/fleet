@@ -5,7 +5,7 @@ description: The orchestrator's work round over a project: find work that is rea
 
 # Crew round
 
-1. **Read the crew rules** in your instructions (the Project's), then `orca bot list` and, for each crewmate, `orca bot item list --bot <name>` for its open items.
+1. **Read the crew rules** (the crew file your SOUL.md names), then `orca bot list` and, for each crewmate, `orca bot item list --bot <name>` for its open items.
 2. **Look at the project** with `gh`:
    - the default branch's last runs (`gh run list --branch <default> --limit 5`);
    - open pull requests: drafts stalled for more than two days, red checks, review threads left open;

@@ -5,7 +5,7 @@
   "effort": "medium",
   "lookAround": false,
   "automations": [
-    { "name": "Monthly crew review", "trigger": "0 10 1 * *", "prompt": "Use the bot-team skill to review the crews you staffed: bots idle for 30 days, roles that changed in the library since you set them up, setup steps still open. Propose; change nothing." }
+    { "name": "Monthly crew review", "trigger": "0 10 1 * *", "prompt": "Use the bot-team skill to review the crews you staffed: bots and chats idle for 30 days, roles that changed in the library since you set them up, setup steps still open. Propose; change nothing until the owner says yes to a proposal." }
   ],
   "mcp": [],
   "ownerSteps": []
