@@ -25,13 +25,15 @@ stdenvNoCC.mkDerivation {
     inherit (source) hash;
   };
 
-  # Only what Orca loads: the manifest and the worker's sources (Orca
-  # transpiles the TypeScript itself), without the tests.
+  # Only what Orca loads: the manifest, the worker's and panel's sources
+  # (Orca transpiles the TypeScript itself) without the tests, and the
+  # icon, cover and screenshots the manifest names.
   installPhase = ''
     runHook preInstall
-    mkdir -p $out/src
+    mkdir -p $out/src $out/media
     cp orca-plugin.json README.md LICENSE $out/
-    find src -name '*.ts' ! -name '*.test.ts' -exec cp {} $out/src/ \;
+    find src -maxdepth 1 \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' -exec cp {} $out/src/ \;
+    find media -maxdepth 1 -type f -exec cp {} $out/media/ \;
     runHook postInstall
   '';
 
