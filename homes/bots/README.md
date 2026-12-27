@@ -46,7 +46,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 }
 ```
 
-- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`; the Recruiter adds the crew's repository from `orca automations trigger-options`.
+- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so pull requests the owner or the crew's workers open need their own `from=me` rule, as the guardian's review has.
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
 - `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).

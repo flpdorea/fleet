@@ -11,7 +11,7 @@ Orca gives these rules to every bot bound to the {{project}} project (the Projec
 
 - Track your work as items (`orca bot item`) and keep their state current. Before adding one about a PR, issue or thread, check that no item already covers it (`orca bot item list --link <it>`).
 - Hand work to a crewmate by passing the item itself, so its history shows every hop: `orca bot item reassign <n> --to bot:<name> --note '<goal, links, what done means>'`, which wakes it. Work you have no item for yet: add one first.
-- An item passes between bots at most three times: count the reassignments in `orca bot item show <n>`. Instead of a fourth, reassign it to the owner (`--to owner`) and set it to Needs you with what was tried, so bots never loop.
+- An item passes between bots at most three times: count the reassignments in `orca bot item show <n>`. Instead of a fourth, set it to Needs you with what was tried, then reassign it to the owner (`--to owner`), so bots never loop.
 - Ask a crewmate with `orca orchestration send --to bot:<name> --type question --subject '<topic>' --body '<question>'`; it answers in your mail. A `--type status` wakes no one.
 - Look around is on for {{orchestrator}} only; the others work from hand-offs, their automations and the owner.
 
