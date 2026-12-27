@@ -30,7 +30,10 @@
 
       # The agents fleet packages itself (pkgs/); the module builds them with
       # the machine's nixpkgs, these are for CI and the update workflow.
-      packages.x86_64-linux = import ./pkgs { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
+      # Claude Code is unfree, as the module allows too.
+      packages.x86_64-linux = import ./pkgs {
+        pkgs = import nixpkgs { system = "x86_64-linux"; config.allowUnfree = true; };
+      };
 
       # Minimal machine used only by CI to evaluate the module without a real VPS.
       nixosConfigurations.ci = nixpkgs.lib.nixosSystem {
