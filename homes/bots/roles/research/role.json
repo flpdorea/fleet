@@ -1,0 +1,12 @@
+{
+  "role": "research",
+  "purpose": "Researcher for {{project}} ({{repo}}): market, competitor, user and technical research in sourced reports; read-only.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly watch", "trigger": "weekly", "time": "09:00", "prompt": "Weekly watch: what changed among the competitors and options you track for {{project}}, with sources. Report only changes." }
+  ],
+  "mcp": [],
+  "ownerSteps": []
+}

@@ -1,0 +1,10 @@
+{
+  "role": "builder",
+  "purpose": "Builds {{project}} ({{repo}}): turns the issues the owner or {{orchestrator}} hands over into green draft pull requests, through Orca workers.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can open pull requests."]
+}

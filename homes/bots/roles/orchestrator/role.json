@@ -1,0 +1,15 @@
+{
+  "role": "orchestrator",
+  "purpose": "Coordinates the {{project}} crew ({{repo}}): rounds that hand ready work to the right crewmate, issue triage, cross-area requests and a weekly briefing; never writes code.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": true,
+  "automations": [
+    { "name": "Work round", "trigger": "0 9,14 * * 1-5", "prompt": "Do your work round with the crew-round skill. Report a three-line summary only if something changed." },
+    { "name": "New issue triage", "on": "github.issue_opened", "prompt": "Triage this new issue: propose labels, point out duplicates and what is missing. Apply nothing before the owner's yes." },
+    { "name": "Weekly briefing", "trigger": "weekly", "day": 5, "time": "15:00", "prompt": "Write the weekly briefing: what moved, what is blocked, what needs a decision." },
+    { "name": "Backlog cleanup", "trigger": "0 10 1 * *", "prompt": "Monthly backlog cleanup: stale issues, likely duplicates, issues with no owner. Propose the changes." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read issues and pull requests and start on GitHub events."]
+}
