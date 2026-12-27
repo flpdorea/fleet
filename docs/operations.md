@@ -65,7 +65,7 @@ Grafana's Explore view, once signed in as `admin`, queries everything directly: 
 
 ### Orca plugin (orca-otel-exporter)
 
-[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Bots dashboard reads. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
+[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), some of which the Bots dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
 
 ```bash
 fleet plugins           # as a context user: installed, and at the version fleet pins?

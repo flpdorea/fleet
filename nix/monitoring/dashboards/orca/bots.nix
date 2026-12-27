@@ -13,6 +13,8 @@
 #
 # Both become one `bot` label. orca_bot wins, and each session keeps exactly
 # one bot, so nothing counts twice when a session has series of both kinds.
+# Bots are told apart by name: with several contexts selected, bots of the
+# same name add up.
 { lib, d, c, ... }:
 
 let
@@ -28,13 +30,15 @@ let
   named = label: q: ''max by (session_id, bot) (label_replace(${q}, "bot", "$1", "${label}", "(.+)"))'';
 
   # One series per session of the bots that match `bots`, labelled `bot`.
-  # topk keeps one bot for a session that somehow has two.
+  # A session with a tagged series never counts by its home, whatever
+  # `bots` selects, so it belongs to the same bot under every filter. topk
+  # keeps one bot for a session that somehow has two.
   botOf = bots: lib.concatStrings [
     "topk by (session_id) (1, "
     (named "orca_bot" (info ''orca_bot!="", orca_bot=~"${bots}"''))
-    " or on (session_id) "
+    " or on (session_id) ("
     (named "orca_workspace" (info ''orca_bot="", orca_workspace_kind="bot", orca_workspace=~"${bots}"''))
-    ")"
+    " unless on (session_id) ${info ''orca_bot!=""''}))"
   ];
   selected = botOf "$bot";
   every = botOf ".+";
@@ -53,11 +57,12 @@ let
     ''max by (session_id, place) (label_replace(${info ''orca_workspace_kind!="bot"''}, "place", "''${1}s", "orca_workspace_kind", "(.+)"))''
     ")"
   ];
-  # Every session's value by place; the sessions the plugin never saw last.
+  # Every session's value by place; last the sessions with no place, which
+  # the plugin never saw.
   byPlace = sumOf: lib.concatStrings [
     "sum by (place) (${sumOf (c.cost c.ctx)} * on (session_id) group_left (place) ${place})"
     " or "
-    ''label_replace(sum (${sumOf (c.cost c.ctx)} unless on (session_id) ${info ""}), "place", "no workspace", "", "")''
+    ''label_replace(sum (${sumOf (c.cost c.ctx)} unless on (session_id) ${place}), "place", "no workspace", "", "")''
   ];
 
   # The plugin's task metrics have no workspace. A task belongs to a bot by
@@ -71,13 +76,21 @@ let
     " unless on (user_name, orca_project) "
     "group by (user_name, orca_project) (${workspaces ''orca_workspace_kind!="bot"''} > 0)"
   ];
-  tasksOfBots = over: metric: lib.concatStrings [
-    ''label_replace(${over ''${metric}{${orcaCtx}, orca_bot!="", orca_bot=~"$bot"}''}, "bot", "$1", "orca_bot", "(.+)")''
+  tasksOfBots = range: metric: lib.concatStrings [
+    ''label_replace(${grown range ''${metric}{${orcaCtx}, orca_bot!="", orca_bot=~"$bot"}''}, "bot", "$1", "orca_bot", "(.+)")''
     " or "
-    ''label_replace(${over ''${metric}{${orcaCtx}, orca_bot="", orca_project=~"$bot"}''} * on (user_name, orca_project) group_left () ${botProjects}, "bot", "$1", "orca_project", "(.+)")''
+    ''label_replace((${grown range ''${metric}{${orcaCtx}, orca_bot="", orca_project=~"$bot"}''}) * on (user_name, orca_project) group_left () ${botProjects}, "bot", "$1", "orca_project", "(.+)")''
   ];
+  # A task series is first exported with its first task, long after the zero
+  # Prometheus records at the plugin's start. When the range starts between
+  # the two, `increase` has no sample to start from and misses that task:
+  # add the series' lowest value in the range, the count it appeared with.
+  grown = range: m: "(increase(${m}[${range}] anchored) + (min_over_time(${m}[${range}]) unless ${m} offset ${range})) or increase(${m}[${range}] anchored)";
+  whole = "$__range";
+  step = "$__interval";
   tasks = "orca_agent_tasks_total";
-  taskQuantile = q: "histogram_quantile(${q}, ${agg "le, bot" (tasksOfBots c.total "orca_agent_task_duration_seconds_bucket")})";
+  # No task in the range gives NaN, which `>= 0` drops.
+  taskQuantile = q: "histogram_quantile(${q}, ${agg "le, bot" (tasksOfBots whole "orca_agent_task_duration_seconds_bucket")}) >= 0";
 
   limits = "A session counts for a bot when it ran in the bot's home, or when the orca-otel-exporter plugin tags it with the bot. Workers a bot starts run in their own worktree: they count for the bot only once the plugin's polling is on, and as worktrees until then. Sessions from before the plugin ran have no workspace and count for no bot.";
   taskLimits = "Tasks are what the orca-otel-exporter plugin counts: one from the moment an agent starts working until it is done. Until the plugin's polling tags them with their bot, a bot's tasks are the ones of its home, found by its name: workers it starts are not counted, and a bot named like a project that has worktrees or folders shows no tasks.";
@@ -152,7 +165,7 @@ d.dashboard {
     (d.stat {
       title = "Agent tasks";
       description = taskLimits;
-      targets = [ (d.promInstant (c.orZero (agg "" (tasksOfBots c.total tasks))) "") ];
+      targets = [ (d.promInstant (c.orZero (agg "" (tasksOfBots whole tasks))) "") ];
       decimals = 0;
       graph = false;
       w = 4;
@@ -161,7 +174,7 @@ d.dashboard {
     (d.row "By bot")
     (d.table {
       title = "Bots";
-      description = "Each bot's use over the time range. Active time is the agents'. ${limits}";
+      description = "Each bot's use over the time range. Active time is the agents'. Bots are told apart by name: with several contexts selected, bots of the same name add up. ${limits}";
       targets = [
         (d.promTable (botTotal "bot" (c.cost c.ctx)))
         (d.promTable (botTotal "bot" (c.tokens c.ctx)))
@@ -241,7 +254,7 @@ d.dashboard {
     (d.bargauge {
       title = "Tasks by bot and outcome";
       description = "${taskLimits} Orca sets an outcome for few tasks: most are unknown, and abandoned ones are agents whose terminal or workspace closed mid-task.";
-      targets = [ (d.promInstant "sort_desc(${agg "bot, orca_agent_outcome" (tasksOfBots c.total tasks)} > 0)" "{{bot}} · {{orca_agent_outcome}}") ];
+      targets = [ (d.promInstant "sort_desc(${agg "bot, orca_agent_outcome" (tasksOfBots whole tasks)} > 0)" "{{bot}} · {{orca_agent_outcome}}") ];
       unit = "short";
       decimals = 0;
       max = null;
@@ -251,7 +264,7 @@ d.dashboard {
     ((d.timeseries ({
       title = "Tasks finished";
       description = taskLimits;
-      targets = [ (d.prom (agg "orca_agent_outcome" (tasksOfBots c.perStep tasks)) "{{orca_agent_outcome}}") ];
+      targets = [ (d.prom (agg "orca_agent_outcome" (tasksOfBots step tasks)) "{{orca_agent_outcome}}") ];
       decimals = 0;
       w = 8;
     } // bars)) // c.every "1m")
