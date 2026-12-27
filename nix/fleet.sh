@@ -363,6 +363,8 @@ plugins_status() {
     echo "orca-otel-exporter: not installed ($want pinned); run: fleet plugins approve"
   elif [ "${have%% *}" != "$want" ]; then
     echo "orca-otel-exporter: $have, but fleet pins $want; run: fleet plugins approve"
+  elif [[ $have == *"needs approval"* ]]; then
+    echo "orca-otel-exporter: $have; run: fleet plugins approve"
   else
     echo "orca-otel-exporter: $have"
   fi
@@ -384,7 +386,11 @@ plugins_approve() {
       exit 1 ;;
   esac
   jq -r '.error.message' <<<"$out"
-  fingerprint=$(jq -r '.error.data.approvalFingerprint' <<<"$out")
+  fingerprint=$(jq -r '.error.data.approvalFingerprint // empty' <<<"$out")
+  if [ -z "$fingerprint" ]; then
+    echo "fleet: Orca asked for approval but gave no fingerprint" >&2
+    exit 1
+  fi
   echo
   read -r -p "Install orca-otel-exporter $(plugin_version) with this access? [y/N] " answer
   case "$answer" in
