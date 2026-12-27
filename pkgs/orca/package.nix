@@ -191,7 +191,15 @@ stdenvNoCC.mkDerivation {
   postFixup = ''
     autoPatchelf \
       $(find "$out/lib/Orca" -mindepth 1 -maxdepth 1 ! -name resources) \
-      $(find "$out/lib/Orca/resources" -mindepth 1 -maxdepth 1 ! -name orcad-template)
+      $(find "$out/lib/Orca/resources" -mindepth 1 -maxdepth 1 ! -name orcad-template ! -name runtime)
+
+    # The CLI's Bun runtime (Orca 1.4.324 and later) is a single-file
+    # executable whose JavaScript is appended to the ELF: rewriting its
+    # RUNPATH corrupts it and every `orca` command segfaults. It needs only
+    # glibc, so only its interpreter is set.
+    for runtime in $(find "$out/lib/Orca/resources/runtime" -type f -name orca-runtime 2>/dev/null); do
+      patchelf --set-interpreter "$(patchelf --print-interpreter "$out/lib/Orca/orca-ide")" "$runtime"
+    done
 
     makeWrapper "${lib.getExe computerUsePython}" "$out/libexec/orca-computer-use-python" \
       "''${gappsWrapperArgs[@]}" \
@@ -212,8 +220,14 @@ stdenvNoCC.mkDerivation {
   doInstallCheck = true;
   versionCheckProgram = "${placeholder "out"}/bin/orca";
   nativeInstallCheckInputs = [ versionCheckHook ];
-  # Orca writes to its home directory when it starts.
-  preInstallCheck = "export HOME=$(mktemp -d)";
+  # Orca writes to its home directory when it starts. The marker makes the
+  # CLI run through its Bun runtime, as it does once a server has started,
+  # so the check covers that path too.
+  preInstallCheck = ''
+    export HOME=$(mktemp -d)
+    mkdir -p "$HOME/.config/orca/runtime/bun-aot/${version}"
+    touch "$HOME/.config/orca/runtime/bun-aot/${version}/.cli-enabled"
+  '';
 
   meta = {
     description = "ADE for working with a fleet of parallel coding agents";
