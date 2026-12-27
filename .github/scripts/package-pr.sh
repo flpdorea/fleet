@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
-# With a version: commits the updated pkgs/<package>/source.json on a new
-# branch, pushes it and opens a pull request, as the GitHub App whose token
-# is in $GH_TOKEN (slug in $APP_SLUG). Either way, closes the open update
-# pull requests of the package for any other version: superseded, or for a
-# release upstream pulled. Run by the packages workflow after
-# update-package.sh and a successful build.
+# Opens a package's update pull request and closes stale ones. The packages
+# workflow runs it twice, after update-package.sh:
+#
+#   package-pr.sh plan <package> [latest]
+#     With a read-only token: prints propose=true|false and stale=<n> for
+#     $GITHUB_OUTPUT. latest is the release update-package.sh moved
+#     source.json to, empty when main already has it.
+#   package-pr.sh apply <package> [latest] [propose]
+#     After a successful build, as the GitHub App whose token is in $GH_TOKEN
+#     (slug in $APP_SLUG): with propose=true, commits source.json on
+#     chore/update-<package>-<latest>, pushes it and opens a pull request.
+#     Either way, closes the package's other open update pull requests.
+#
+# Only this repository's branches named exactly chore/update-<package>-X.Y.Z
+# count: never a fork's, and never orca-otel-exporter's for orca. A version is not
+# proposed while its pull request is open, nor after the owner closed it
+# unmerged; one the workflow closed, or one merged earlier, can come back, so
+# a pulled release moves main down again.
 set -euo pipefail
 
-pkg=${1:?usage: package-pr.sh <package> [version]}
-version=${2:-}
-: "${GH_TOKEN:?not set}" "${APP_SLUG:?not set}" "${GITHUB_REPOSITORY:?not set}"
+usage="usage: package-pr.sh plan|apply <package> [latest] [propose]"
+mode=${1:?$usage}
+pkg=${2:?$usage}
+version=${3:-}
+propose=${4:-false}
+: "${GH_TOKEN:?not set}" "${GITHUB_REPOSITORY:?not set}"
 
 case "$pkg" in
   orca)
@@ -26,22 +41,55 @@ case "$pkg" in
     ;;
   *) echo "unknown package: $pkg" >&2; exit 2 ;;
 esac
-prefix=chore/update-$pkg-
-branch=$prefix$version
+branch=chore/update-$pkg-$version
 title="chore(nix): update $name to $version"
+# How the comments the workflow leaves on the pull requests it closes start.
+closed_by_workflow='^(Superseded by |Closed: )'
+
+# The package's update pull requests in this repository, in state $1, as a
+# JSON array.
+updates() {
+  gh pr list --repo "$GITHUB_REPOSITORY" --state "$1" --limit 200 \
+    --json number,state,headRefName,isCrossRepository,mergedAt,comments |
+    jq -c --arg pkg "$pkg" '[.[] | select(.isCrossRepository | not)
+      | select(.headRefName | test("^chore/update-" + $pkg + "-[0-9]+\\.[0-9]+\\.[0-9]+$"))]'
+}
+
+stale_count() {
+  updates open | jq --arg b "$branch" '[.[] | select(.headRefName != $b)] | length'
+}
+
+if [ "$mode" = plan ]; then
+  propose=false
+  if [ -n "$version" ]; then
+    blocking=$(updates all | jq --arg b "$branch" --arg re "$closed_by_workflow" '[.[]
+      | select(.headRefName == $b)
+      | select(.state == "OPEN" or (.mergedAt == null and ([.comments[].body | test($re)] | any | not)))]
+      | length')
+    if [ "$blocking" = 0 ]; then propose=true; else echo "$pkg $version already has a pull request" >&2; fi
+  fi
+  echo "propose=$propose"
+  echo "stale=$(stale_count)"
+  exit 0
+fi
+[ "$mode" = apply ] || { echo "$usage" >&2; exit 2; }
 
 close_others() {
-  gh pr list --state open --json number,headRefName \
-    --jq ".[] | select(.headRefName | startswith(\"$prefix\")) | select(.headRefName != \"$branch\") | .number" |
+  updates open | jq -r --arg b "$branch" '.[] | select(.headRefName != $b) | .number' |
     while read -r number; do
-      gh pr close "$number" --delete-branch --comment "$1"
+      gh pr close "$number" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "$1"
     done
 }
 
-if [ -z "$version" ]; then
-  close_others "Closed: $name's latest release is the one main already has, so this version was pulled or replaced upstream."
+if [ "$propose" != true ]; then
+  if [ -n "$version" ]; then
+    close_others "Closed: $name $version is out."
+  else
+    close_others "Closed: $name's latest release is the one main already has, so this version was pulled or replaced upstream."
+  fi
   exit 0
 fi
+: "${APP_SLUG:?not set}"
 
 # A branch left by a run that pushed but failed to open the pull request is
 # reused rather than pushed again.

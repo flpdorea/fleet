@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Moves pkgs/<package>/source.json to the package's latest upstream release:
 # its version and the hashes of what it downloads. Prints the new version, or
-# nothing when the package is already current. The packages workflow runs it
+# nothing when the package is already current; exits 75 when the latest
+# release's downloads are not up yet. The packages workflow runs it
 # once a day; by hand:
 #
 #   .github/scripts/update-package.sh orca && nix build .#orca
@@ -17,11 +18,12 @@ current=$(jq -r .version "$file")
 latest_release() { gh api "repos/$1/releases/latest" --jq '.tag_name | ltrimstr("v")'; }
 prefetch() { nix store prefetch-file --json "$1" | jq -r .hash; }
 # A release can be published before its assets finish uploading: leave
-# source.json alone and let the next run pick it up.
+# source.json alone, exit 75 so the workflow changes nothing, and let the
+# next run pick it up.
 require() {
   if ! curl -fsSIL -o /dev/null "$1"; then
     echo "$pkg $version: $1 is not available yet" >&2
-    exit 0
+    exit 75
   fi
 }
 

@@ -93,7 +93,7 @@ Orca, Claude Code and agent-browser are not flake inputs: `pkgs/<package>/source
 nix build .#orca
 ```
 
-When upstream pulls a release whose pull request is still open, the next run closes that pull request. Claude Code follows Anthropic's `latest` pointer, which can move back: if a pulled version was already merged, the next pull request moves it down. A release whose download is not up yet is picked up by a later run.
+When upstream pulls a release whose pull request is still open, the next run closes that pull request. Claude Code follows Anthropic's `latest` pointer, which can move back: if a pulled version was already merged, the next pull request moves it down. A release whose download is not up yet is picked up by a later run. To skip a version, close its pull request without merging: it is not proposed again. Only branches of this repository named `chore/update-<package>-<version>` count, never a fork's.
 
 No binary cache holds these packages: a machine builds them from the upstream downloads, so a release upstream deletes cannot be installed again. CI builds all three on every pull request and before each weekly `flake.lock` update, so a nixpkgs change that breaks one fails there rather than on the VPS.
 
