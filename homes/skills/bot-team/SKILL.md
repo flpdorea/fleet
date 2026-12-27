@@ -29,10 +29,10 @@ When the owner asks you to become the Recruiter, after creating a bot for it in 
    orca bot create --offer --name "<Name>" --purpose "<filled purpose>" --agent <agent> --effort <effort>
    ```
 
-   Each shows a card the owner accepts with **Create bot**. Record the crew in `memory/crews.md` now (project, repository, each name and role, setup pending).
+   Each shows a card the owner accepts with **Create bot**. Record the crew in `memory/crews.md` now (project, repository, the checkout path its bots read the crew file from, each name and role, setup pending).
 5. **Wait for Create.** Orca does not tell the offering bot when a card is accepted *(workaround)*: ask the owner to say here when the bots are created, then check `orca bot list`. The owner may have renamed a bot on its card or skipped one: match the created bots to the proposal, and before setting anything up, fix the names and members in `memory/crews.md` and, through the worker, in the crew rules' pull request.
 6. **Set up each created bot** (next section), then add the owner's steps (after that).
-7. **Introduce the crew.** Once the crew rules' pull request is merged, send each bot `orca orchestration send --to bot:<name> --type question --subject 'Crew rules' --body '...'` asking it to read its crew file and to introduce itself in one line. A bot that can't find the file is looking at a checkout that hasn't pulled the merge: ask the owner to run `git -C <checkout> pull --ff-only` on the default branch.
+7. **Introduce the crew.** Once the crew rules' pull request is merged, send each bot `orca orchestration send --to bot:<name> --type question --subject 'Crew rules' --body '...'` asking it to read its crew file and to introduce itself in one line, naming the path it read. Do this only once the owner's steps say the bots are bound to the Project; until then, a bot lacks the project's repositories and secrets. A bot that can't find the file names the cause: a path other than `<checkout>/.orca/crew.md` means its `SOUL.md` was rendered wrong (render it again); a checkout on another branch, or one that hasn't pulled the merge, needs the owner to run `git -C <checkout> switch <default branch> && git -C <checkout> pull --ff-only`.
 
 ## Set up a bot
 
@@ -45,6 +45,8 @@ For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`
    set -e
    lib=~/.config/fleet/bots
    test -n "$id"
+   test -n "$checkout"
+   test -d "$checkout"
    match=$(grep -l "\"id\": \"$id\"" ~/.orca/bots/*/bot.json)
    test "$(printf '%s\n' "$match" | wc -l)" = 1
    home=$(dirname "$match")
@@ -118,22 +120,22 @@ orca orchestration send --to bot:<orchestrator> --type question --subject 'Brief
 
 When the owner asks to refresh a crew, or a role changed in the library:
 
-1. For each bot of the crew in `memory/crews.md`, render its role as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks, and compare the role's `agent` with the bot's `agent` in `orca bot list --json`.
-2. Show the owner the diffs and wait for a yes, per bot or for all.
+1. For each bot of the crew in `memory/crews.md`, render its role with the checkout recorded there (for a crew recorded without one, find it with `orca repo list` and ask the owner to confirm it, then record it) as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks, and compare the role's `agent` with the bot's `agent` in `orca bot list --json`.
+2. Show the owner the diffs and wait for a yes, per bot or for all. Show an agent change on its own line, saying that switching clears the bot's current model and options, and propose it only when the role's `agent` changed in the library since setup: a bot whose agent differs from a role that didn't change was set by the owner, so leave it.
 3. Write what was approved. A changed agent is set with `orca bot set --bot <name> --agent <agent> --effort <effort>` (switching agents clears the old agent's model and options, so pass the role's effort again); chats on the bot's defaults switch on their next turn. Never touch `MEMORY.md` or `memory/`, and never re-enable or delete an automation the owner changed: report it instead.
 
 The crew rules live in the project's repository: changes to `CREW.md.tmpl` go there as a pull request through a worker, like step 3 of [Staff a crew](#staff-a-crew).
 
 ## Review crews
 
-Monthly, or when asked, report per crew, changing nothing:
+Monthly, or when asked, report per crew. Change nothing before the owner's yes to a proposal, and a yes covers only the list shown in that report:
 
 - Bots with no chat activity for 30 days (`orca bot chats --bot <name> --json`): propose retiring them. Deleting a bot is the owner's, in Orca *(workaround)*.
 - Chats of active bots idle for 30 days: propose closing them. After the owner's yes, close them; closed chats keep their history and `orca bot chats open <id>` reopens one, and Orca leaves open what must stay (Home Chats, busy chats, chats with items, automations or mail, group seats):
 
   ```bash
   orca bot chats --bot <name> --json |
-    jq -r '.result.chats[] | select(.lastActivityAt < (now - 30*86400) * 1000) | .id' |
+    jq -r '.result.chats[] | select(.lastActivityAt != null and .lastActivityAt < (now - 30*86400) * 1000) | .id' |
     xargs -r -n 100 orca bot chats close --bot <name>
   ```
 - Roles that changed in the library since setup: propose a refresh.
