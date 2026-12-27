@@ -17,12 +17,12 @@
 # Everything listens on 127.0.0.1 except Grafana, which the firewall leaves
 # reachable through the tailnet only (tailscale0 is the one trusted
 # interface; the internet sees SSH only).
-{ llm-agents }:
+{ agentsFor }:
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.fleet.monitoring;
-  agents = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  agents = agentsFor pkgs;
   allContexts = import ../homes/contexts.nix;
   contexts = lib.getAttrs config.fleet.contexts allContexts;
 

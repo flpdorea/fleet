@@ -28,6 +28,10 @@
     {
       nixosModules.default = import ./nix/module.nix { inherit self llm-agents anthropic-skills mattpocock-skills; };
 
+      # The agents fleet packages itself (pkgs/); the module builds them with
+      # the machine's nixpkgs, these are for CI and the update workflow.
+      packages.x86_64-linux = import ./pkgs { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
+
       # Minimal machine used only by CI to evaluate the module without a real VPS.
       nixosConfigurations.ci = nixpkgs.lib.nixosSystem {
         modules = [

@@ -109,7 +109,8 @@ The values are relative, so a VPS upgrade needs no change. `systemd-cgtop` shows
 | What | Pinned by |
 |---|---|
 | NixOS, system packages | `nixpkgs` in `flake.lock` |
-| Orca, Pi, Claude Code | `llm-agents` in `flake.lock` |
+| Orca | `pkgs/orca/source.json`: the release and the hash of its `.deb` |
+| Pi, Claude Code | `llm-agents` in `flake.lock` |
 | nixos-infect | Commit hard-coded in `install.sh` |
 | Orca skills | **Not pinned.** `orca skills install` fetches them from the Orca repo. |
 | Anthropic's `skill-creator` | `anthropic-skills` in `flake.lock` |
