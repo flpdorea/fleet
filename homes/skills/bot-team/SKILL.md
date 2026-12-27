@@ -5,7 +5,7 @@ description: Create and maintain crews of Orca bots for a project from fleet's r
 
 # Bot team
 
-Fleet keeps generic bot roles in `~/.config/fleet/bots` (read-only; its `README.md` describes the files and placeholders). The Recruiter, a bot with this skill, turns them into a crew for one project. Orca 1.4.312 lets a bot propose bots but never create them, and some setup is GUI-only, so parts of this flow are workarounds: they are marked *(workaround)* and listed, with what would replace them, in fleet's `docs/bots.md#workarounds`. If Orca now does one of them natively, use the native way and tell the owner the doc needs updating.
+Fleet keeps generic bot roles in `~/.config/fleet/bots` (read-only; its `README.md` describes the files and placeholders). The Recruiter, a bot with this skill, turns them into a crew for one project. Orca 1.4.324 lets a bot propose bots but never create them, and some setup is GUI-only, so parts of this flow are workarounds: they are marked *(workaround)* and listed, with what would replace them, in fleet's `docs/bots.md#workarounds`. If Orca now does one of them natively, use the native way and tell the owner the doc needs updating.
 
 Every step runs from a bot's chat: `orca bot create --offer` and `orca bot item` need its session. In a terminal session, stop and tell the owner to ask the Recruiter instead.
 
@@ -92,7 +92,7 @@ The description lists, as a checklist:
 - The role's `ownerSteps`.
 - Turn on its automations, one by one, once it has proven itself.
 
-Once per crew, one more item: after the crew rules' pull request merges, set `.orca/crew.md` as the `<project>` Project's instructions in Orca's Project settings *(workaround; `orca.yaml` is not read for it yet)*, and, optionally, create a group room with the crew.
+Once per crew, one more item: after the crew rules' pull request merges, set `.orca/crew.md` as the `<project>` Project's instructions in Orca's Project settings *(workaround; `orca.yaml` is not read for it yet)*, and, optionally, create a group room with the crew (see [Crew room](#crew-room)).
 
 ## Automations
 
@@ -105,13 +105,22 @@ For each `role.json` entry, filled:
 
 If the bot's GitHub connector is not signed in yet, event automations can't be created: list them in its owner's-steps item and create them when the owner says it is connected.
 
+## Crew room
+
+A group room with the crew is optional, and only the owner can create one. Once it exists, the orchestrator's weekly briefing can post there instead of in its own chat. Only a room seat's own bot or the owner can point an automation at a room, so ask the orchestrator, after the owner's yes:
+
+```bash
+orca orchestration send --to bot:<orchestrator> --type question --subject 'Briefing in the crew room' \
+  --body 'Find your seat in the crew room (the bot-group-member-... chat in orca bot chats) and move your Weekly briefing there: orca automations edit <id> --runs-in chat:<seat id> --results-to chat.'
+```
+
 ## Refresh a crew
 
 When the owner asks to refresh a crew, or a role changed in the library:
 
-1. For each bot of the crew in `memory/crews.md`, render its role as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks.
+1. For each bot of the crew in `memory/crews.md`, render its role as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks, and compare the role's `agent` with the bot's `agent` in `orca bot list --json`.
 2. Show the owner the diffs and wait for a yes, per bot or for all.
-3. Write what was approved. Never touch `MEMORY.md` or `memory/`, and never re-enable or delete an automation the owner changed: report it instead.
+3. Write what was approved. A changed agent is set with `orca bot set --bot <name> --agent <agent> --effort <effort>` (switching agents clears the old agent's model and options, so pass the role's effort again); chats on the bot's defaults switch on their next turn. Never touch `MEMORY.md` or `memory/`, and never re-enable or delete an automation the owner changed: report it instead.
 
 The crew rules live in the project's repository: changes to `CREW.md.tmpl` go there as a pull request through a worker, like step 3 of [Staff a crew](#staff-a-crew).
 
@@ -120,5 +129,12 @@ The crew rules live in the project's repository: changes to `CREW.md.tmpl` go th
 Monthly, or when asked, report per crew, changing nothing:
 
 - Bots with no chat activity for 30 days (`orca bot chats --bot <name> --json`): propose retiring them. Deleting a bot is the owner's, in Orca *(workaround)*.
+- Chats of active bots idle for 30 days: propose closing them. After the owner's yes, close them; closed chats keep their history and `orca bot chats open <id>` reopens one, and Orca leaves open what must stay (Home Chats, busy chats, chats with items, automations or mail, group seats):
+
+  ```bash
+  orca bot chats --bot <name> --json |
+    jq -r '.result.chats[] | select(.lastActivityAt < (now - 30*86400) * 1000) | .id' |
+    xargs -r -n 100 orca bot chats close --bot <name>
+  ```
 - Roles that changed in the library since setup: propose a refresh.
 - Owner's steps still open.

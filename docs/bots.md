@@ -2,7 +2,7 @@
 
 [Orca bots](https://orca.dev/docs/bots) are long-lived agents with a name, a persona (`SOUL.md`), a memory and their own chats. You ask them in Orca, Slack, GitHub or Linear, and automations wake them on a schedule or an event. fleet keeps a library of generic roles for crews of bots that work on one project: an orchestrator, a builder, a guardian and so on.
 
-This page describes Orca 1.4.312 (December 2026). Bots are in beta and change with almost every release, so check [Workarounds](#workarounds) when Orca is updated.
+This page describes Orca 1.4.324 (December 2026). Bots are in beta and change with almost every release, so check [Workarounds](#workarounds) when Orca is updated.
 
 ## How a bot is stored
 
@@ -69,7 +69,9 @@ For each crew:
    - turn its automations on when you trust it.
 4. Merge the crew rules' pull request, set `.orca/crew.md` as the Project's instructions in Orca's Project settings, and tell the Recruiter. It asks each bot to confirm it sees the rules.
 
-Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md` and skills before writing, and never touches memory or automations you changed. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days.
+Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory or automations you changed. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
+
+If you create a group room with a crew, the Recruiter can ask the orchestrator to post its weekly briefing there: only a room seat's own bot or you can point an automation at a room.
 
 The crews it staffed are listed in its `memory/crews.md`.
 
@@ -79,7 +81,7 @@ Bots run on the VPS's `orca-ide serve` and are created from a paired desktop or 
 
 ## Workarounds
 
-Each row is something fleet does because Orca 1.4.312 does not offer it yet. When Orca ships what the last column names, move to it and remove the row.
+Each row is something fleet does because Orca 1.4.324 does not offer it yet. When Orca ships what the last column names, move to it and remove the row.
 
 | Workaround | Why | Upstream | Move to |
 |---|---|---|---|
@@ -92,4 +94,4 @@ Each row is something fleet does because Orca 1.4.312 does not offer it yet. Whe
 | Crews are listed in the Recruiter's memory | Orca has no crew or team object besides group rooms, which only a person can create | [#52968](https://github.com/stablyai/orca/issues/52968) (bots create group chats) | A native crew or group the Recruiter manages |
 | The Recruiter's limits (only crews it staffed, only the role's MCP servers and skills) are rules in its `SOUL.md` and the skill, backed by your approvals | Any bot's CLI can change another bot's files, tools, look-around and effort (`bots.tools.add`, `bots.lookAround.set` take any bot); only permissions, Who can ask and the Project binding are owner-only | None found | A per-bot guard on who may change a bot, if Orca adds one |
 | A bot's folder is found by matching `bot.json`'s id | `orca bot list` does not print a bot's folder | None found | A folder field in `orca bot list --json` |
-| The crew file's path is set as the Project's instructions in Orca's settings | The project config resolver has an `orca.yaml` layer for `instructionsPath`, but nothing reads `orca.yaml` for it in 1.4.312 | None found | Set `instructionsPath: .orca/crew.md` in the project's `orca.yaml` |
+| The crew file's path is set as the Project's instructions in Orca's settings | The project config resolver has an `orca.yaml` layer for `instructionsPath`, but nothing reads `orca.yaml` for it in 1.4.324 | None found | Set `instructionsPath: .orca/crew.md` in the project's `orca.yaml` |
