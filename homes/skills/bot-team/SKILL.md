@@ -32,7 +32,7 @@ When the owner asks you to become the Recruiter, after creating a bot for it in 
    Each shows a card the owner accepts with **Create bot**. Record the crew in `memory/crews.md` now (project, repository, each name and role, setup pending).
 5. **Wait for Create.** Orca does not tell the offering bot when a card is accepted *(workaround)*: ask the owner to say here when the bots are created, then check `orca bot list`. The owner may have renamed a bot on its card or skipped one: match the created bots to the proposal, and before setting anything up, fix the names and members in `memory/crews.md` and, through the worker, in the crew rules' pull request.
 6. **Set up each created bot** (next section), then add the owner's steps (after that).
-7. **Introduce the crew.** Once the owner says the bots are bound to the Project and the pull request is merged, send each bot `orca orchestration send --to bot:<name> --type question --subject 'Crew rules' --body '...'` asking it to confirm that the crew rules are in its instructions and to introduce itself in one line. A bot that doesn't see them has one of three causes: it is not bound to the Project; `.orca/crew.md` is not set as the Project's instructions; or the project's primary checkout on this machine hasn't pulled the merged file (Orca reads it from that working tree, so ask the owner to run `git -C <checkout> pull --ff-only` on the default branch).
+7. **Introduce the crew.** Once the crew rules' pull request is merged, send each bot `orca orchestration send --to bot:<name> --type question --subject 'Crew rules' --body '...'` asking it to read its crew file and to introduce itself in one line. A bot that can't find the file is looking at a checkout that hasn't pulled the merge: ask the owner to run `git -C <checkout> pull --ff-only` on the default branch.
 
 ## Set up a bot
 
@@ -86,13 +86,13 @@ orca bot item set <n> --status needs-you --comment "<one line>"
 
 The description lists, as a checklist:
 
-- Bind the bot to the `<project>` Orca Project. The crew rules reach it through the Project's instructions, and it does no work without them.
+- Bind the bot to the `<project>` Orca Project, which gives its chats the project's repositories, environment and granted secrets.
 - Permissions: switch it off Full access, Orca's default, to ask for approval.
 - Who can ask: only the owner, unless a teammate must reach it.
 - The role's `ownerSteps`.
 - Turn on its automations, one by one, once it has proven itself.
 
-Once per crew, one more item: after the crew rules' pull request merges, set `.orca/crew.md` as the `<project>` Project's instructions in Orca's Project settings *(workaround; `orca.yaml` is not read for it yet)*, and, optionally, create a group room with the crew (see [Crew room](#crew-room)).
+Optionally, once per crew, one more item: create a group room with the crew (see [Crew room](#crew-room)).
 
 ## Automations
 
