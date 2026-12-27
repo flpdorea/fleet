@@ -39,10 +39,16 @@ case "$pkg" in
     name=agent-browser
     notes=https://github.com/vercel-labs/agent-browser/releases/tag/v$version
     ;;
+  orca-otel-exporter)
+    name=orca-otel-exporter
+    notes=https://github.com/flpdorea/orca-otel-exporter/releases/tag/v$version
+    after=", and \`fleet plugins approve\` as each context user"
+    ;;
   *) echo "unknown package: $pkg" >&2; exit 2 ;;
 esac
 branch=chore/update-$pkg-$version
 title="chore(nix): update $name to $version"
+after=${after:-}
 # How the comments the workflow leaves on the pull requests it closes start.
 closed_by_workflow='^(Superseded by |Closed: )'
 
@@ -120,7 +126,7 @@ A new upstream release. This pull request was opened by the packages workflow, w
 
 ## Testing
 
-The workflow built \`.#$pkg\` with the new hashes, which runs its version check, and evaluated the \`ci\` configuration. Merge it, then run \`fleet rebuild\`."
+The workflow built \`.#$pkg\` with the new hashes, which runs its version check, and evaluated the \`ci\` configuration. Merge it, then run \`fleet rebuild\`$after."
 url=$(gh pr create --base main --head "$branch" --title "$title" --body "$body")
 echo "opened $url"
 gh pr edit "$url" --add-assignee "${GITHUB_REPOSITORY%%/*}" ||

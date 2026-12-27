@@ -32,7 +32,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir -p $out/src $out/media
     cp orca-plugin.json README.md LICENSE $out/
-    find src -maxdepth 1 \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' -exec cp {} $out/src/ \;
+    find src -maxdepth 1 \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.*' -exec cp {} $out/src/ \;
     find media -maxdepth 1 -type f -exec cp {} $out/media/ \;
     runHook postInstall
   '';
