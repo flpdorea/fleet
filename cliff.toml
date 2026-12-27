@@ -24,7 +24,7 @@ tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+"
 commit_parsers = [
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
-  { message = "^chore\\(nix\\): update pinned versions", group = "<!-- 2 -->Pinned versions" },
+  { message = "^chore\\(nix\\): update ", group = "<!-- 2 -->Pinned versions" },
   { message = "^docs", group = "<!-- 3 -->Documentation" },
   { message = ".*", group = "<!-- 4 -->Other" },
 ]
