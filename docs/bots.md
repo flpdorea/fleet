@@ -32,6 +32,11 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request, old feature flags | Weekly |
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Changes nothing in production alone, except turning a harmful feature flag off. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
+| product-manager | Turns ideas into specs and testable tickets by interviewing you. Files nothing before you approve its text. | Hand-offs only |
+| analyst | Explains what the usage numbers say and what cannot be measured. Reads PostHog when the crew plan's `tools` has it. Read-only. | Weekly numbers |
+| designer | Shows options for a screen or flow before it is built, and writes down the one you pick | Hand-offs only |
+| design-reviewer | Checks finished interface changes against the design, in every state and size, and for accessibility. Never approves. Runs other people's code only after your yes. | The reviewer's question before a merge, hand-offs, and other people's pull requests that are not drafts |
+| brand-designer | Keeps logo, colors, type and tone consistent, in a brand page in the project | Monthly check |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 
@@ -59,6 +64,7 @@ Bots read the file from the checkout's working tree, not from GitHub. So after t
 | Tool | Bot | What you do once |
 |---|---|---|
 | `grafana` | Operator | Create a service account with the Viewer role in the project's Grafana, and connect [gcx](operations.md#dashboards) to it with its token |
+| `posthog` | Analyst | Sign the bot in to PostHog in Orca, choosing only this project on its authorization page |
 
 Give each tool a key that can only read, and only that project. In open source Grafana, a Viewer can query every data source of its organization, whatever folders it sees: a Grafana shared by several projects needs an organization or instance per project, unless it is Enterprise or Cloud, which can limit data sources. Every bot of a context runs as the same user and can use the logins stored there, so the key's own limits are what protects other projects. fleet's own Grafana is always readable from this machine as `gcx`'s default context; the operator is told to pass the project's context instead.
 

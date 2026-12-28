@@ -1,0 +1,11 @@
+{
+  "role": "designer",
+  "title": "Designer",
+  "purpose": "Designer of {{project}} ({{repo}}): shows real, comparable options for a screen or flow before anything is built, and writes down the one the owner picks.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [],
+  "mcp": [],
+  "ownerSteps": []
+}

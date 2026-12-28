@@ -112,6 +112,7 @@ Some roles work better with an outside service that not every project has. The c
 | Tool | Role | What it reads |
 |---|---|---|
 | `grafana` | operator | The project's metrics, logs, traces and alerts, through `gcx` |
+| `posthog` | analyst | How people use the product: events, funnels, retention, errors, through PostHog's MCP server |
 
 For each tool in the plan, a bot whose role has an entry for it gets that entry's `ownerSteps` and `mcp`, added to the role's own; both are lists, and either may be empty. A tool the plan doesn't list is skipped, and so is one no role in the crew has an entry for.
 
