@@ -33,13 +33,13 @@ jobs:
         run: nix flake lock
 
       - name: Shellcheck
-        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh .github/scripts/update-package.sh .github/scripts/package-pr.sh homes/bots/roles/lead/skills/merge-check/merge-gate.sh homes/bots/roles/reviewer/skills/signoff/run-signoff.sh homes/bots/roles/efficiency-analyst/skills/efficiency-report/usage.sh tests/crew-guard.sh tests/crew-scripts.sh tests/bot-library.sh tests/crew-cli.sh
+        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh .github/scripts/update-package.sh .github/scripts/package-pr.sh homes/bots/roles/lead/skills/merge-check/merge-gate.sh homes/bots/roles/reviewer/skills/signoff/run-signoff.sh homes/bots/roles/efficiency-analyst/skills/efficiency-report/usage.sh tests/crew-guard.sh tests/crew-scripts.sh tests/bot-library.sh tests/crew-cli.sh tests/github-stats.sh
 
       # The module packages these with writeShellApplication, whose build
       # runs shellcheck at every severity, info included. Check them the same
       # way, or a finding only shows up when fleet rebuild fails on the VPS.
       - name: Shellcheck packaged scripts
-        run: nix run nixpkgs#shellcheck -- --shell=bash nix/setup-user.sh nix/fleet.sh nix/agent-comments.sh nix/plan-usage.sh nix/daily-summary.sh nix/crew-guard.sh nix/crew.sh
+        run: nix run nixpkgs#shellcheck -- --shell=bash nix/setup-user.sh nix/fleet.sh nix/agent-comments.sh nix/plan-usage.sh nix/github-stats.sh nix/daily-summary.sh nix/crew-guard.sh nix/crew.sh
 
       - name: Test the bot library, its scripts and the crew hook
         run: |
@@ -47,6 +47,9 @@ jobs:
           tests/crew-scripts.sh
           tests/bot-library.sh
           tests/crew-cli.sh
+
+      - name: Test the GitHub collector
+        run: tests/github-stats.sh
 
       # zizmor audits the workflows for security problems (template injection,
       # unpinned actions, leaked credentials); actionlint checks they are valid.

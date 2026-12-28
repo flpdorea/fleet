@@ -67,6 +67,7 @@ fleet/
 │   ├── module.nix            the machine: users, Orca, Tailscale, firewall, services
 │   ├── monitoring.nix        OpenTelemetry Collector, Prometheus, Loki, Tempo, Grafana, Claude Code telemetry
 │   ├── plan-usage.sh         sends each context's subscription usage (from Orca) to the collector
+│   ├── github-stats.sh       sends how the crews' repositories do on GitHub to the collector
 │   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
 │   ├── monitoring/alerts.nix Grafana's alert rules and their Discord channels
 │   ├── daily-summary.sh      posts the last day's summary to Discord

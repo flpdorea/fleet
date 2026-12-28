@@ -66,6 +66,7 @@ Machine-wide, the monitoring stack (see [Monitoring](configuration.md#monitoring
 | `prometheus-node-exporter`, `prometheus-systemd-exporter`, `cadvisor` | Expose the machine, its units and its cgroups (each context's slice, each service) to Prometheus. |
 | `prometheus-json-exporter` | Reads the status pages in `fleet.monitoring.statusPages` for Prometheus, once a minute each. |
 | `fleet-plan-usage-<ctx>` | Every minute (timer), as the user: reads the subscription's usage windows from Orca and sends them to the collector. |
+| `fleet-github-stats-<ctx>` | Every 15 minutes (timer), as the user: reads from GitHub how the repositories with a crew do (merges, waiting pull requests, checks, alerts) and sends it to the collector. Does nothing in a context without crews. |
 | `fleet-daily-summary` | At `fleet.monitoring.summaryAt` (timer), as a dynamic user: posts the last day's summary to the `summary` Discord channel. Only once `fleet alerts` has set that channel's webhook. |
 | `fleet-grafana-alerting` | Before Grafana starts (and again when it restarts): writes its Discord contact points and notification policy for the channels whose webhook file exists in `/var/lib/fleet/discord`. |
 | `grafana` | The dashboards, and the alerts to Discord, on port 3000 through the tailnet only. `fleet-grafana-secrets` creates its admin password and secret key on first boot. |
