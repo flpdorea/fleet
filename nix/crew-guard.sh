@@ -4,6 +4,7 @@
 #   - a bot merges only with the lead's merge-check skill, whose script
 #     requires the sign-off. In a crew's project, any other session that is
 #     about to merge asks first, even with permissions bypassed.
+#   - a crew's bot never changes a crew's plan or rules (fleet crew).
 # Sessions and bots outside a crew are left alone. It catches mistakes, not intent: it
 # reads the text of a command, which can always be written another way
 # (docs/bots.md, "Sign-off"). Any error lets the command through.
@@ -11,12 +12,12 @@
 input=$(cat)
 # Most commands are none of its business: decide that without starting jq.
 case $input in
-  *signoff* | *statuses* | *[mM]erge*) ;;
+  *signoff* | *statuses* | *[mM]erge* | *fleet*crew*) ;;
   *) exit 0 ;;
 esac
 
 # Split the command into simple ones and name what they do: "sign", "merge",
-# "signoff-script", "merge-script", or "cd <folder>". Text a command only
+# "signoff-script", "merge-script", "crew", or "cd <folder>". Text a command only
 # carries (a quoted message, a heredoc) is not a command.
 found=$(jq -r '
   # Drops everything that only carries text, reading left to right as a
@@ -64,6 +65,10 @@ found=$(jq -r '
   | if $w[0] == "cd" then "cd \($w[1] // "")"
     elif $w[0] | endswith("run-signoff.sh") then "signoff-script"
     elif $w[0] | endswith("merge-gate.sh") then select($w | index("--merge")) | "merge-script"
+    elif ($w[0] | test("^(.*/)?fleet(-crew)?$")) then
+      ($w | map(select(startswith("-") | not))) as $p
+      | (if $p[0] | endswith("crew") then $p[1:] elif $p[1] == "crew" then $p[2:] else [] end)
+      | select(.[0] | IN("new", "set")) | "crew"
     elif ($w[0] | test("^(.*/)?gh$") | not) or any($w[]; . == "--help" or . == "-h") then empty
     else ($w[1:] | positional) as $p
       | if $p[0] == "signoff" then
@@ -117,6 +122,9 @@ decide() {
 }
 has() { grep -qx "$1" <<<"$found"; }
 
+if has crew; then
+  [ -z "$bot" ] || decide deny "Only the owner decides who is in a crew and what it may merge. Say in your chat what you would change and why."
+fi
 if has sign || { has signoff-script && [ ! -f "$bot/skills/signoff/run-signoff.sh" ]; }; then
   decide deny "Only the crew's reviewer signs off a commit, with its signoff skill. Whoever built a change never signs it. Report what you tested on the item and let the lead ask the reviewer for a verdict."
 elif has merge || { has merge-script && [ ! -f "$bot/skills/merge-check/merge-gate.sh" ]; }; then

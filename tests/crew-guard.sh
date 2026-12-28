@@ -87,6 +87,18 @@ ln -s "$work/crew" "$HOME/crew"
 expect ask "$work/plain" "cd ~/crew && gh pr merge 3"
 expect ask "$work/plain" "cd $work/crew && gh pr merge 3"
 
+# A crew's bots read crews, and never change them. The command itself is
+# for the owner and the Recruiter, wherever they are.
+for cmd in "fleet crew set hookhouse --merge all" "fleet crew new o/r --project R --bots lead" "fleet crew --json set r --add builder" "/run/current-system/sw/bin/fleet crew set r" "cd / && fleet-crew set r"; do
+  expect deny "$bots/lead" "$cmd"
+  expect allow "$bots/personal" "$cmd"
+  expect allow "$work/crew" "$cmd"
+  expect allow "$work/plain" "$cmd"
+done
+for cmd in "fleet crew show r --json" "fleet crew check" "fleet crew roles" "echo 'fleet crew set r --merge all'" "fleet status"; do
+  expect allow "$bots/lead" "$cmd"
+done
+
 # However the remote is written, in a worktree, and for a fork of the project.
 git -C "$work/crew" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x
 git -C "$work/crew" worktree add -q "$work/tree"

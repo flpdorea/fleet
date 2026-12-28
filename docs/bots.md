@@ -66,10 +66,20 @@ For a crew, the template is filled in and kept as `crew.md` in the [crew's folde
 
 ### The crew's folder
 
-A crew's plan (`crew.json`) and rules (`crew.md`) live on this machine, in `~/.config/fleet/crews/<owner>/<repo>/`. Nothing about a crew is committed to the project.
+A crew's plan (`crew.json`) and rules (`crew.md`) live on this machine, in `~/.config/fleet/crews/<owner>/<repo>/`. Nothing about a crew is committed to the project. `fleet crew` writes them, for you, the Recruiter or any agent you ask:
 
-- The files are read-only and you decide every change to them. That stops mistakes, not a bot set on changing them: every bot runs as your user.
-- They have no history and no backup. If they are lost, have the Recruiter write them again from its `memory/crews.md` and your answers.
+```bash
+fleet crew roles                       # what a crew can have
+fleet crew new flpdorea/hookhouse --project Hookhouse --bots lead,builder,reviewer --merge low-risk
+fleet crew show hookhouse              # the plan, and which bots exist in Orca
+fleet crew set hookhouse --add operator --tools grafana
+fleet crew check                       # problems in any crew, exit code 1 if there are some
+```
+
+Every command takes `--json` and never asks anything, and `new` and `set` take `--dry-run`. It writes files only: bots are created, set up and deleted in Orca. A name of its own follows the role: `--bots "lead,builder=Hookhouse Web Builder"`.
+
+- The files are read-only and you decide every change to them; the `fleet-crew-guard` hook also refuses `fleet crew new` and `set` from a crew's own bots. That stops mistakes, not a bot set on changing them: every bot runs as your user.
+- They have no history and no backup. If they are lost, run `fleet crew new` again with the same bots; the Recruiter's `memory/crews.md` lists them.
 
 ### Public work and users' data
 
@@ -112,7 +122,7 @@ Projects need different amounts of review, so each crew plan sets `merge`:
 
 Always yours to merge: changes to `.orca/` (Orca's own project settings), agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
 
-Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, ask the Recruiter, which edits the crew plan after your yes: the merge script reads it again at every merge.
+Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, run `fleet crew set <crew> --merge <level>`: the merge script reads it again at every merge.
 
 ### Sign-off
 
@@ -152,7 +162,7 @@ Once per machine:
 For each crew:
 
 1. Ask the Recruiter for a crew for a project. It proposes roles, names, a merge level and the optional [tools](#tools) in its chat; answer with a yes or changes.
-2. It writes the crew plan and rules to the crew's folder and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
+2. It creates the crew with `fleet crew new` and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
 3. It writes each bot's `SOUL.md` and skills, sets its effort and look-around, creates its automations disabled, and puts one item per bot in Needs you with the steps only you can do in Orca:
    - bind the bot to the project's Orca Project;
    - switch its permissions off Full access;

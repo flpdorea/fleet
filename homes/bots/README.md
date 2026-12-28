@@ -39,16 +39,17 @@ A crew's files live on the machine its bots run on, in `~/.config/fleet/crews/<o
 | `crew.md` | The crew rules, `CREW.md.tmpl` filled in |
 | the script `signoff` names | Only with a [sign-off](#sign-off-script) |
 
-The folder and its files are read-only, so a bot can't change them by mistake. Only the owner decides a change to them. fleet makes no backup of them.
+`fleet crew` writes the plan and the rules (`fleet crew help`). The folder and its files are read-only, so a bot can't change them by mistake. Only the owner decides a change to them. fleet makes no backup of them.
 
 ## Crew plan
 
-`crew.json` in the crew's folder says who is in a crew and what it may merge. The Recruiter writes it after the owner's yes, and the bots read it.
+`crew.json` in the crew's folder says who is in a crew and what it may merge. `fleet crew new` and `fleet crew set` write it, and the bots read it.
 
 ```json
 {
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
+  "checkout": "/home/personal/Projects/hookhouse",
   "merge": "low-risk",
   "tools": ["grafana"],
   "bots": [
@@ -59,6 +60,7 @@ The folder and its files are read-only, so a bot can't change them by mistake. O
 }
 ```
 
+- `checkout` is the project's clone on this machine, as Orca has it.
 - `tools`, optional, lists the outside services the crew uses, by the names in [Optional tools](#optional-tools). Missing means none.
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
 - `signoff`, optional, names a script in the crew's folder that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
