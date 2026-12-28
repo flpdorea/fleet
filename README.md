@@ -103,6 +103,7 @@ fleet/
 | [Configuration](docs/configuration.md) | Contexts, Orca skills, language runtimes, monitoring (options, disk use, backups, alerts and adding a rule), adding a context |
 | [Workflow](docs/workflow.md) | From an idea to a merged pull request: the skills, who starts each one, and what bots can do alone |
 | [Operations](docs/operations.md) | Daily use, dashboards, updates, restarts, troubleshooting |
+| [Goals](docs/goals.md) | What fleet should achieve, with a check and today's value for each |
 | [Bots](docs/bots.md) | Orca bots, the role library for project crews, and the workarounds to revisit as Orca changes |
 
 ## Known limits
