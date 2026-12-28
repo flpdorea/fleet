@@ -1,4 +1,4 @@
-# Keeps the packages in pkgs/ (Orca, Claude Code, agent-browser) at their
+# Keeps the packages in pkgs/ (Orca, Claude Code, agent-browser, gcx) at their
 # latest upstream release. Once a day, for each package with a new
 # release, it updates source.json, builds the package (which runs its version
 # check) and opens one pull request. Open update pull requests of the same
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [orca, claude-code, agent-browser, orca-otel-exporter]
+        package: [orca, claude-code, agent-browser, gcx, orca-otel-exporter]
     env:
       PACKAGE: ${{ matrix.package }}
     steps:
