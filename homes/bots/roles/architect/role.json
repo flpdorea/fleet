@@ -1,6 +1,7 @@
 {
   "role": "architect",
   "title": "Architect",
+  "summary": "Keeps the codebase simple to change",
   "purpose": "Keeps the codebase of {{project}} ({{repo}}) simple to change: reviews the areas that change most, proposes a few improvements with evidence, and turns the ones the owner picks into tickets; never refactors.",
   "agent": "claude",
   "effort": "high",

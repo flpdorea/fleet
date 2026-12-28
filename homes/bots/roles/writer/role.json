@@ -1,6 +1,7 @@
 {
   "role": "writer",
   "title": "Writer",
+  "summary": "Posts, emails and product copy",
   "purpose": "Writer for {{project}} ({{repo}}): drafts posts, emails and product copy with every claim checked; publishes and sends nothing without the owner's yes.",
   "agent": "claude",
   "effort": "high",

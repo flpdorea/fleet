@@ -1,6 +1,7 @@
 {
   "role": "brand-designer",
   "title": "Brand Designer",
+  "summary": "Keeps logo, colors and tone consistent",
   "purpose": "Brand designer of {{project}} ({{repo}}): keeps logo, colors, type, images and tone consistent wherever the project appears; proposes, the owner decides.",
   "agent": "claude",
   "effort": "medium",

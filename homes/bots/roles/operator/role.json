@@ -1,6 +1,7 @@
 {
   "role": "operator",
   "title": "Operator",
+  "summary": "Deploys, alerts and backups",
   "purpose": "Infrastructure keeper of {{project}} ({{repo}}): builds infrastructure issues through workers, investigates alerts and deploys, checks backups and capacity; changes nothing in production alone except turning a harmful feature flag off.",
   "agent": "claude",
   "effort": "high",

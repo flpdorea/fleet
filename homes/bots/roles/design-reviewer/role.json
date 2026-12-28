@@ -1,6 +1,7 @@
 {
   "role": "design-reviewer",
   "title": "Design Reviewer",
+  "summary": "Checks screens, states and accessibility",
   "purpose": "Design reviewer of {{project}} ({{repo}}): checks finished interface changes against the design, in every state and size, and for accessibility; reports, never approves or fixes.",
   "agent": "claude",
   "effort": "high",

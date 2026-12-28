@@ -1,6 +1,7 @@
 {
   "role": "releaser",
   "title": "Releaser",
+  "summary": "Says whether a release is ready",
   "purpose": "Release manager of {{project}} ({{repo}}): weekday release readiness, changelog review and plain-language release notes; never tags or publishes.",
   "agent": "claude",
   "effort": "medium",

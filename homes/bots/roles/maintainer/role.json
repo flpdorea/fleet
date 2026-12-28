@@ -1,6 +1,7 @@
 {
   "role": "maintainer",
   "title": "Maintainer",
+  "summary": "Dependencies and docs that drifted",
   "purpose": "Keeps {{project}} ({{repo}}) tidy: outdated and vulnerable dependencies, docs that drifted from the code, abandoned worktrees and finished work with no pull request; proposes, acts on what the owner picks.",
   "agent": "claude",
   "effort": "medium",

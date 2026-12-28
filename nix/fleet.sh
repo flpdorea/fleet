@@ -16,8 +16,9 @@ As a context user (personal, work):
   plugins   show whether fleet's Orca plugin (orca-otel-exporter, which feeds the
             Orca dashboard) is installed at the version fleet pins
             [approve: show what it may do, and install it once you agree]
-  crew      the crews of Orca bots that work on your projects: list the roles,
-            create, show, check and change a crew [fleet crew help]
+  crew      the crews of Orca bots that work on your projects: create one step
+            by step (crew new), list the roles, show, check and change a crew
+            [fleet crew help]
 
 Services (orca, setup, agent-comments) of your context, or as root
 of every context, or of the one given with --context <ctx>:

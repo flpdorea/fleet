@@ -14,6 +14,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 | `CREW.md.tmpl` | The rules every bot of a crew follows. Filled in, it becomes `crew.md` in the [crew's folder](#crew-folder); each bot's `SOUL.md` tells it to read that file before any work. |
 | `roles/<role>/SOUL.md` | The bot's persona and limits, written to `~/.orca/bots/<folder>/SOUL.md` |
 | `roles/<role>/role.json` | The rest of its setup: offer text, agent, effort, look-around, automations, MCP servers, extra steps for the owner |
+| `wizard.json` | What `fleet crew new` shows: the starting points with their roles, the order of the roles, and the name of each tool |
 | `recruiter/` | The Recruiter's own `SOUL.md` and `role.json` |
 | `roles/<role>/skills/` | Skills only this role needs, copied to the bot's own `skills/` folder. Skills every agent uses stay in `homes/skills`. |
 
@@ -106,6 +107,7 @@ It is outside the repository, so no pull request can change it. If it calls scri
 {
   "role": "builder",
   "title": "Builder",
+  "summary": "Turns tickets into finished PRs",
   "purpose": "One sentence: the offer card's purpose and the first line of SOUL.md.",
   "agent": "claude",
   "effort": "high",
@@ -123,6 +125,7 @@ It is outside the repository, so no pull request can change it. If it calls scri
 ```
 
 - `title` is the job title that ends the bot's name.
+- `summary` is what the wizard shows next to it, in 45 characters at most.
 - `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so what the owner's account does, which includes the crew's workers and the lead's merges, needs its own `from=me` rule, as the reviewer's automations have.
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
@@ -143,8 +146,8 @@ For each tool in the plan, a bot whose role has an entry for it gets that entry'
 
 Give a bot the least it needs: a key that only reads, limited to that one project. Where the service cannot limit a key, as open source Grafana cannot within one organization, give the project an organization or instance of its own. The owner creates the key and stores it where the tool keeps its login, never in a chat, the crew plan or a bot's memory. Bots of one user can use each other's stored logins, so the limit has to be on the key itself.
 
-A new tool is a new key under `tools` in the roles that use it, a row above, and a line in the skill that uses it saying what to do without it.
+A new tool is a new key under `tools` in the roles that use it, its name in `wizard.json`, a row above, and a line in the skill that uses it saying what to do without it.
 
 ## Adding or changing a role
 
-`tests/bot-library.sh` checks that a role is complete and listed everywhere it should be. Keep a role narrow: one area, mostly reading and proposing. A rule every bot needs goes in `CREW.md.tmpl`, not in each `SOUL.md`. After a change, ask the Recruiter to refresh the crews that use the role; it shows the diff before writing.
+`tests/bot-library.sh` checks that a role is complete and listed everywhere it should be, `wizard.json` included. Keep a role narrow: one area, mostly reading and proposing. A rule every bot needs goes in `CREW.md.tmpl`, not in each `SOUL.md`. After a change, ask the Recruiter to refresh the crews that use the role; it shows the diff before writing.

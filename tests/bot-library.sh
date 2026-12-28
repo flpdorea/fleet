@@ -15,7 +15,7 @@ staff=$(grep -m1 'Propose the crew in your chat' homes/skills/bot-team/SKILL.md)
 round=homes/bots/roles/lead/skills/crew-round/SKILL.md
 for dir in homes/bots/roles/*/; do
   role=$(basename "$dir")
-  jq -e --arg role "$role" '.role == $role and (.title | length > 0) and .agent != null and (.lookAround | type == "boolean")
+  jq -e --arg role "$role" '.role == $role and (.title | length > 0) and (.summary | length > 0 and length <= 45) and .agent != null and (.lookAround | type == "boolean")
     and all(.automations[]; .prompt and .name and (.trigger or .on)) and all(.mcp[]; .name and .source) and (.ownerSteps | type == "array")
     and all((.tools // {})[]; (.ownerSteps | type == "array") and (.mcp | type == "array"))' "$dir/role.json" >/dev/null ||
     bad "$dir/role.json: broken, or its role is not '$role'"
@@ -27,6 +27,10 @@ for dir in homes/bots/roles/*/; do
     grep -q "^| \`$tool\` |" homes/bots/README.md && grep -q "^| \`$tool\` |" docs/bots.md || bad "the tool $tool of $role is missing from a tools table"
   done
 done
+# The wizard (fleet crew new) shows every role once, and only real ones.
+jq -e --argjson roles "$(jq -s 'map(.role)' homes/bots/roles/*/role.json)" --argjson tools "$(jq -s 'map(.tools // {} | keys[]) | unique' homes/bots/roles/*/role.json)" '
+  (.order | sort) == ($roles | sort) and (.tools | keys) == $tools and all(.starters[]; .name and .about and (.roles - $roles) == [])' homes/bots/wizard.json >/dev/null ||
+  bad "homes/bots/wizard.json: its order, starters or tools do not match the roles"
 [ -z "$(jq -r .title homes/bots/roles/*/role.json | sort | uniq -d)" ] || bad "two roles share a title"
 
 unknown=$(grep -rnoE '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout|crew)\}\}$' || true)

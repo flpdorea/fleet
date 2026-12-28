@@ -21,6 +21,9 @@ Usage: fleet crew <command> [--json]
                     [--tools <tool>,...]  services its bots may read
                     [--checkout <path>]   default: the one Orca has
                     [--dry-run]           show it and write nothing
+                    With no option at all, in a terminal, it asks you instead
+  offer <crew>      ask the Recruiter bot to offer you the crew's bots that
+                    don't exist yet; only works in a terminal inside Orca
   set <crew>        change a crew
                     [--add <role>[=<name>],...] [--remove <role or name>,...]
                     [--rename <name>=<new name>] [--merge <level>]
@@ -37,6 +40,7 @@ TXT
 LIB=${FLEET_BOTS:-$HOME/.config/fleet/bots}
 CREWS=$HOME/.config/fleet/crews
 JSON=false
+ASKING=false # in the wizard
 
 fail() { echo "fleet crew: $*" >&2; exit 1; }
 misuse() { echo "fleet crew: $* (see fleet crew help)" >&2; exit 2; }
@@ -44,7 +48,7 @@ misuse() { echo "fleet crew: $* (see fleet crew help)" >&2; exit 2; }
 # Every role of the library, as one array.
 library() {
   [ -d "$LIB/roles" ] || fail "no role library at $LIB (has fleet's setup run?)"
-  jq -s 'map({role, title, tools: (.tools // {} | keys),
+  jq -s 'map({role, title, summary, tools: (.tools // {} | keys),
     purpose: (.purpose | gsub(" *\\(\\{\\{repo\\}\\}\\)"; "") | gsub("\\{\\{project\\}\\}"; "the project"))})' "$LIB"/roles/*/role.json
 }
 
@@ -179,7 +183,7 @@ save() {
     load
   fi
   show "$plan" "$(orca_bots)"
-  $dry && echo "dry run: nothing was written" >&2 || true
+  ! $dry || $ASKING || echo "dry run: nothing was written" >&2
 }
 
 # bots <list> <project> <library>: <role>[=<name>],... as the plan's bots.
@@ -227,6 +231,136 @@ new() {
   save "$(jq -n --arg project "$project" --arg repo "$repo" --arg checkout "$checkout" --arg merge "$merge" \
     --argjson tools "$(tools "$tools")" --argjson bots "$(bots "$list" "$project" "$lib")" \
     '{project: $project, repo: $repo, checkout: $checkout, merge: $merge, tools: $tools, bots: $bots}')" "$dry"
+}
+
+# recruiter: the name of the Recruiter bot, or nothing. It is the bot of no
+# crew whose SOUL.md says that it staffs them with the bot-team skill.
+recruiter() {
+  local soul id name
+  for soul in "$HOME"/.orca/bots/*/SOUL.md; do
+    [ -f "$soul" ] || continue
+    grep -q '^I staff crews of Orca bots' "$soul" || continue
+    id=$(jq -r '.id // empty' "$(dirname "$soul")/bot.json" 2>/dev/null) || continue
+    # A deleted bot's folder can stay behind: look on.
+    name=$({ timeout 20 orca bot list --json 2>/dev/null || true; } |
+      jq -r --arg id "$id" 'first(.result.bots[] | select(.id == $id) | .name) // empty' 2>/dev/null) || continue
+    [ -z "$name" ] || { echo "$name"; return; }
+  done
+}
+
+# offer <crew>: hands the crew to the Recruiter. Exit code 1 and what to do
+# instead when it can't.
+offer() {
+  local repo project missing bot ask out
+  [ $# = 1 ] || misuse "offer takes one crew"
+  find_crew "$1"
+  repo=$(jq -r .repo <<<"$PLAN") project=$(jq -r .project <<<"$PLAN")
+  missing=$(orca_bots | jq -r --argjson plan "$PLAN" 'if . == null then "?" else . as $have | [$plan.bots[].name | select(IN($have[]) | not)] | length end')
+  [ "$missing" != "?" ] || fail "Orca did not answer"
+  if [ "$missing" = 0 ]; then
+    if $JSON; then jq -n '{sent: false, reason: "every bot exists"}'; else echo "Every bot of the $project crew exists in Orca."; fi
+    return
+  fi
+  ask="Use the bot-team skill to staff the $project crew. I made its plan with fleet crew, so don't propose it again: read it with 'fleet crew show $repo --json' and offer me each bot that does not exist yet."
+  bot=$(recruiter)
+  if [ -z "$bot" ]; then
+    fail "there is no Recruiter bot yet. Create a bot in Orca and tell it to become the Recruiter with the bot-team skill. Then run: fleet crew offer $repo"
+  fi
+  if ! out=$(timeout 60 orca orchestration send --to "bot:$bot" --type handoff --subject "Staff the $project crew" --body "$ask" 2>&1); then
+    fail "Orca did not take the message ($(tail -n 1 <<<"$out" | cut -c1-200)). Send it to $bot yourself, in its chat: $ask"
+  fi
+  if $JSON; then jq -n --arg bot "$bot" '{sent: true, to: $bot}'
+  else echo "Asked $bot. In its chat, press Create bot on each card, then tell it they are created."; fi
+}
+
+# The wizard: `fleet crew new` in a terminal, with no option.
+
+# pick <header> <option>...: one of the options.
+pick() { local header=$1; shift; gum choose --height 12 --header "$header" -- "$@"; }
+
+# picks <header> <options> <selected>: any of them, both as lines.
+picks() {
+  local options args=()
+  mapfile -t options <<<"$2"
+  # gum separates the selected ones with commas, so escape theirs.
+  [ -z "$3" ] || args=(--selected "$(paste -sd, <<<"${3//,/\\,}")")
+  gum choose --no-limit --height 20 --header "$1" "${args[@]}" -- "${options[@]}"
+}
+
+wizard() {
+  local lib guide repos line repo checkout project start roles="" using="" labels chosen tools known merge=low-risk answer args
+  ASKING=true
+  lib=$(library)
+  guide=$(jq -c . "$LIB/wizard.json")
+  stop() { echo "Nothing was created." >&2; exit 130; }
+
+  repos=$({ timeout 20 orca repo list --json 2>/dev/null || true; } | jq -c --argjson plans "$PLANS" '
+    [$plans[].repo | ascii_downcase] as $taken
+    | [.result.repos[] | (.gitRemoteIdentity.canonicalKey // "") as $key
+      | select(($key | startswith("github.com/")) and (.hiddenAt == null))
+      | {repo: ($key | ltrimstr("github.com/")), name: .displayName, path}
+      | select(.repo | ascii_downcase | IN($taken[]) | not)
+      | .label = "\(.name)  \(.repo)"]' 2>/dev/null) || repos='[]'
+  [ -n "$repos" ] && [ "$repos" != '[]' ] || fail "Orca has no GitHub project without a crew. Add one in Orca first (fleet crew list shows the crews)"
+  mapfile -t labels < <(jq -r '.[].label' <<<"$repos")
+  line=$(pick "Which project gets a crew?" "${labels[@]}") || stop
+  repo=$(jq -r --arg l "$line" 'first(.[] | select(.label == $l)) | .repo' <<<"$repos")
+  checkout=$(jq -r --arg l "$line" 'first(.[] | select(.label == $l)) | .path' <<<"$repos")
+  project=$(gum input --header "Its short name. Every bot's name starts with it" --value "$(jq -r --arg l "$line" 'first(.[] | select(.label == $l)) | .name' <<<"$repos")") || stop
+
+  mapfile -t labels < <(jq -r '.starters[] | "\(.name): \(.about)"' <<<"$guide")
+  start=$(pick "What are you working on? You can change the bots next" "${labels[@]}") || stop
+  roles=$(jq -r --arg l "$start" '.starters[] | select("\(.name): \(.about)" == $l) | .roles[]' <<<"$guide")
+
+  while true; do
+    # One line per role: its title in a column, then what it does.
+    chosen=$(jq -r --argjson guide "$guide" --arg roles "$roles" '
+      ($roles | split("\n")) as $on | INDEX(.role) as $by
+      | ($guide.order + (map(.role) - $guide.order))[] | $by[.] | select(. != null)
+      | [(.role | IN($on[]) | tostring), .role, .title + (" " * (19 - (.title | length))) + .summary] | @tsv' <<<"$lib")
+    line=$(picks "Which bots? Space to add or remove, Enter to go on" "$(cut -f3 <<<"$chosen")" "$(sed -n 's/^true\t[^\t]*\t//p' <<<"$chosen")") || stop
+    roles=$(jq -rn --arg all "$chosen" --arg on "$line" '($on | split("\n")) as $on | $all | split("\n")[] | split("\t") | select(.[2] | IN($on[])) | .[1]')
+    [ -n "$roles" ] || { echo "Pick at least one bot." >&2; continue; }
+
+    tools=
+    known=$(jq -r --argjson guide "$guide" --arg roles "$roles" '
+      ($roles | split("\n")) as $on | [.[] | select(.role | IN($on[])) | .tools[]] | unique[] | "\(.)\t\($guide.tools[.] // .)"' <<<"$lib")
+    if [ -n "$known" ]; then
+      using=$(picks "Which does the project already use? Enter for none" "$(cut -f2 <<<"$known")" "$using") || stop
+      tools=$(jq -rn --arg all "$known" --arg on "$using" '($on | split("\n")) as $on | [$all | split("\n")[] | split("\t") | select(.[1] | IN($on[])) | .[0]] | join(",")')
+    fi
+
+    merge=$(pick "What may the crew merge without asking you?" \
+      "low-risk: docs, tests and small tested fixes" \
+      "peer-review: nothing, a person merges everything" \
+      "all: whatever passes its checks and review") || stop
+    merge=${merge%%:*}
+
+    args=("$repo" --project "$project" --checkout "$checkout" --bots "$(paste -sd, <<<"$roles")" --merge "$merge" --tools "$tools")
+    echo >&2
+    # A subshell, because a plan with problems ends it.
+    if (new "${args[@]}" --dry-run) >&2; then
+      answer=$(pick "Create this crew?" "Create it" "Change it" "Cancel") || stop
+    else
+      answer=$(pick "This crew can't be created yet" "Change it" "Cancel") || stop
+      [ "$answer" != "Change it" ] || project=$(gum input --header "Its short name. Every bot's name starts with it" --value "$project") || stop
+    fi
+    case $answer in
+      "Create it") break ;;
+      Cancel) stop ;;
+    esac
+  done
+  if ! line=$(new "${args[@]}" 2>&1); then
+    echo "$line" >&2
+    fail "the crew was not created"
+  fi
+  load
+  echo "Created the $project crew. Its bots don't exist in Orca until you press Create bot on each one's card." >&2
+  if gum confirm --default=yes "Ask the Recruiter to show you the cards now?"; then
+    (offer "$repo") || exit 1
+  else
+    echo "When you want them: fleet crew offer $repo" >&2
+  fi
 }
 
 change() {
@@ -322,7 +456,9 @@ case $command in
     [ $# = 1 ] || misuse "show takes one crew"
     find_crew "$1"; show "$PLAN" "$(orca_bots)" ;;
   check) [ $# -le 1 ] || misuse "check takes one crew at most"; check "$@" ;;
-  new) new "$@" ;;
+  new)
+    if [ $# = 0 ] && ! $JSON && [ -t 0 ] && [ -t 2 ]; then wizard; else new "$@"; fi ;;
+  offer) offer "$@" ;;
   set) change "$@" ;;
   *) misuse "unknown command: $command" ;;
 esac

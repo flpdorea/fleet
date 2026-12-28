@@ -1,6 +1,7 @@
 {
   "role": "lead",
   "title": "Lead",
+  "summary": "Hands out work and follows it up",
   "purpose": "Coordinates the {{project}} crew ({{repo}}): rounds that hand ready work to the right crewmate, issue triage, cross-area requests and a weekly briefing; merges what the crew's merge level allows; never writes code.",
   "agent": "claude",
   "effort": "high",
