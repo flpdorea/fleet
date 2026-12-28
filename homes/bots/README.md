@@ -122,4 +122,4 @@ A new tool is a new key under `tools` in the roles that use it, a row above, and
 
 ## Adding or changing a role
 
-Keep a role narrow: one area, mostly reading and proposing. A rule every bot needs goes in `CREW.md.tmpl`, not in each `SOUL.md`. After a change, ask the Recruiter to refresh the crews that use the role; it shows the diff before writing.
+`tests/bot-library.sh` checks that a role is complete and listed everywhere it should be. Keep a role narrow: one area, mostly reading and proposing. A rule every bot needs goes in `CREW.md.tmpl`, not in each `SOUL.md`. After a change, ask the Recruiter to refresh the crews that use the role; it shows the diff before writing.

@@ -16,6 +16,7 @@ description: The lead's work round over a project. Finds work that is ready to m
    - Code to write or fix: first the `ready-check` skill, then the builder, one item at a time, only when it has no item in progress.
    - Red checks and reviews: the reviewer. Security: the security reviewer, or the reviewer in a crew without one.
    - Dependencies, stale docs, abandoned worktrees: the maintainer.
+   - Code that has become hard to change: the architect, which proposes and never refactors.
    - Release readiness: the releaser. Deploys, alerts, backups: the operator. Questions that need sources: the researcher.
    - Ideas or issues too vague to build: the product manager. Usage questions: the analyst. An interface still open: the designer. A look at a screen that already shipped: the design reviewer; before a merge, the reviewer asks it. Logo, colors and visuals: the brand designer.
    - Positioning, pricing, launch plans: the strategist. Public pages: the site builder. Posts, emails, copy: the writer. User feedback: support.

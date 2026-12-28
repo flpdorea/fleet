@@ -81,7 +81,7 @@ fleet/
 │   ├── skills/               installed in ~/.claude/skills, with skill-creator and some of Matt Pocock's
 │   └── bots/                 generic Orca bot roles for project crews, installed at ~/.config/fleet/bots
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
-├── tests/                    tests of the bot crews' hook and scripts, run by CI
+├── tests/                    tests of the bot library, its scripts and the crew hook, run by CI
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
 │   ├── tailscale-bootstrap.sh  one-time: policy, OAuth clients, secrets

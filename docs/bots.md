@@ -41,8 +41,17 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | site-builder | Landing pages and search, through Orca workers and visual checks. The owner merges and publishes, at every merge level. | Hand-offs, monthly site check |
 | writer | Drafts of posts, emails and product copy, every claim checked. Publishes and sends nothing without your yes. | Hand-offs, weekly ideas |
 | support | Turns user feedback into anonymous issue proposals and drafts replies. Sends nothing without your yes. | Hand-offs, weekly feedback |
+| architect | Reviews the areas that change most and proposes a few improvements; the ones you pick become tickets. Never refactors. | Monthly review |
+| security-reviewer | In-depth review of sensitive changes, access, secrets, dependencies and exposure. Read-only; findings go only to you, in its chat. | Weekly review, the reviewer's question before a merge, hand-offs |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
+
+In a crew with both a reviewer and a security reviewer:
+
+- The reviewer keeps the quick security pass on every merge, and hands sensitive merges over.
+- The security reviewer does the weekly review. Turn on its `Weekly security review` first, then turn off the reviewer's `Weekly security`. Until the first is on, the reviewer keeps doing its own.
+- Asked about a commit before a merge, the security reviewer answers `pass` or `not yet, the owner has the details`, and nothing more. The details are in its chat with you, because the rest of the crew can read its items.
+- A fix you approve goes through the lead to the builder, worded so that it doesn't announce the problem, and the security reviewer checks its exact commits before the merge.
 
 ### Crew rules
 
