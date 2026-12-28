@@ -9,10 +9,14 @@
 #     adds for sessions in a bot's home and for the workers a bot starts
 #     (absent while the polling is off), or
 #   - it ran in a bot's home: orca_workspace_kind="bot", where orca_workspace
-#     is the bot's name.
+#     is the home's folder.
 #
 # Both become one `bot` label. orca_bot wins, and each session keeps exactly
 # one bot, so nothing counts twice when a session has series of both kinds.
+# orca_bot is the name Orca shows (Scout) and a home's folder is not
+# (scout): a session known by its home only takes the orca_bot of the tagged
+# sessions of that home, so a bot does not show as two, and keeps the
+# folder's name only when the time range has none.
 # Bots are told apart by name: with several contexts selected, bots of the
 # same name add up.
 { lib, d, c, ... }:
@@ -29,16 +33,26 @@ let
   info = f: seen "orca_agent_session_info{${orcaCtx}${lib.optionalString (f != "") ", ${f}"}}";
   named = label: q: ''max by (session_id, bot) (label_replace(${q}, "bot", "$1", "${label}", "(.+)"))'';
 
-  # One series per session of the bots that match `bots`, labelled `bot`.
-  # A session with a tagged series never counts by its home, whatever
-  # `bots` selects, so it belongs to the same bot under every filter. topk
-  # keeps one bot for a session that somehow has two.
+  # The tagged sessions in bots' homes: they tell which orca_bot a home's
+  # folder (orca_workspace) and project (orca_project) belong to.
+  homeTag = bots: info ''orca_workspace_kind="bot", orca_bot!="", orca_bot=~"${bots}"'';
+  nameBy = label: bots: "topk by (user_name, ${label}) (1, max by (user_name, ${label}, orca_bot) (${homeTag bots}))";
+  untaggedHome = f: info ''orca_bot="", orca_workspace_kind="bot"${f}'';
+
+  # One series per session of the bots that match `bots`, labelled `bot`:
+  # tagged sessions by their orca_bot; then sessions known by their home
+  # only, by the orca_bot of that home, or by its folder when no session
+  # there is tagged. A session with a tagged series never counts by its
+  # home, whatever `bots` selects, so it belongs to the same bot under every
+  # filter. topk keeps one bot for a session that somehow has two.
   botOf = bots: lib.concatStrings [
     "topk by (session_id) (1, "
     (named "orca_bot" (info ''orca_bot!="", orca_bot=~"${bots}"''))
-    " or on (session_id) ("
-    (named "orca_workspace" (info ''orca_bot="", orca_workspace_kind="bot", orca_workspace=~"${bots}"''))
-    " unless on (session_id) ${info ''orca_bot!=""''}))"
+    " or on (session_id) (("
+    (named "orca_bot" "max by (session_id, user_name, orca_workspace) (${untaggedHome ""}) * on (user_name, orca_workspace) group_left (orca_bot) ${nameBy "orca_workspace" bots}")
+    " or on (session_id) "
+    (named "orca_workspace" "${untaggedHome '', orca_workspace=~"${bots}"''} unless on (user_name, orca_workspace) ${homeTag ".+"}")
+    ") unless on (session_id) ${info ''orca_bot!=""''}))"
   ];
   selected = botOf "$bot";
   every = botOf ".+";
@@ -66,21 +80,31 @@ let
   ];
 
   # The plugin's task metrics have no workspace. A task belongs to a bot by
-  # orca_bot, once the plugin sends it; until then by its project, which for
-  # a bot's home is the bot's name. A bot named like a project that also has
-  # worktrees or folders is left out: its tasks and the project's are one
-  # series.
+  # orca_bot, which the plugin's polling adds to the task counter (not to
+  # the durations); without it by its project, which for a bot's home is the
+  # bot's own. A bot named like a project that also has worktrees or folders
+  # is left out there: its tasks and the project's are one series. As for
+  # sessions, a home's project takes the orca_bot of that home's tagged
+  # sessions, and keeps its own name when there is none.
   workspaces = f: seen ''orca_workspace_count{${orcaCtx}, ${f}}'';
   botProjects = lib.concatStrings [
     "group by (user_name, orca_project) (${workspaces ''orca_workspace_kind="bot"''})"
     " unless on (user_name, orca_project) "
     "group by (user_name, orca_project) (${workspaces ''orca_workspace_kind!="bot"''} > 0)"
   ];
-  tasksOfBots = range: metric: lib.concatStrings [
-    ''label_replace(${grown range ''${metric}{${orcaCtx}, orca_bot!="", orca_bot=~"$bot"}''}, "bot", "$1", "orca_bot", "(.+)")''
-    " or "
-    ''label_replace((${grown range ''${metric}{${orcaCtx}, orca_bot="", orca_project=~"$bot"}''}) * on (user_name, orca_project) group_left () ${botProjects}, "bot", "$1", "orca_project", "(.+)")''
-  ];
+  tasksOfBots = range: metric:
+    let
+      untagged = f: "(${grown range ''${metric}{${orcaCtx}, orca_bot=""${f}}''}) * on (user_name, orca_project) group_left () (${botProjects})";
+    in
+    lib.concatStrings [
+      ''label_replace(${grown range ''${metric}{${orcaCtx}, orca_bot!="", orca_bot=~"$bot"}''}, "bot", "$1", "orca_bot", "(.+)")''
+      # `home` keeps these series apart from the tagged ones of the same
+      # project, bot and outcome, which `or` would otherwise drop them for.
+      " or "
+      ''label_replace(label_replace(${untagged ""} * on (user_name, orca_project) group_left (orca_bot) ${nameBy "orca_project" "$bot"}, "bot", "$1", "orca_bot", "(.+)"), "home", "untagged", "", "")''
+      " or "
+      ''label_replace(${untagged '', orca_project=~"$bot"''} unless on (user_name, orca_project) ${homeTag ".+"}, "bot", "$1", "orca_project", "(.+)")''
+    ];
   # A task series is first exported with its first task, long after the zero
   # Prometheus records at the plugin's start. When the range starts between
   # the two, `increase` has no sample to start from and misses that task:
@@ -92,7 +116,7 @@ let
   # No task in the range gives NaN, which `>= 0` drops.
   taskQuantile = q: "histogram_quantile(${q}, ${agg "le, bot" (tasksOfBots whole "orca_agent_task_duration_seconds_bucket")}) >= 0";
 
-  limits = "A session counts for a bot when it ran in the bot's home, or when the orca-otel-exporter plugin tags it with the bot. Workers a bot starts run in their own worktree: they count for the bot only once the plugin's polling is on, and as worktrees until then. Sessions from before the plugin ran have no workspace and count for no bot.";
+  limits = "A session counts for a bot when it ran in the bot's home, or when the orca-otel-exporter plugin tags it with the bot. Workers a bot starts run in their own worktree: they count for the bot only once the plugin's polling is on, and as worktrees until then. Sessions from before the plugin ran have no workspace and count for no bot. A bot the plugin has not tagged in the time range shows under its home folder's name.";
   taskLimits = "Tasks are what the orca-otel-exporter plugin counts: one from the moment an agent starts working until it is done. Until the plugin's polling tags them with their bot, a bot's tasks are the ones of its home, found by its name: workers it starts are not counted, and a bot named like a project that has worktrees or folders shows no tasks.";
 
   bars = { draw = "bars"; stack = true; fill = 80; };
@@ -270,7 +294,7 @@ d.dashboard {
     } // bars)) // c.every "1m")
     (d.bargauge {
       title = "Task duration";
-      description = "How long each bot's tasks ran until the agent's turn ended: the median, and the time 9 tasks in 10 stay under. The plugin measures in buckets, so these are estimates. ${taskLimits}";
+      description = "How long each bot's tasks ran until the agent's turn ended: the median, and the time 9 tasks in 10 stay under. The plugin measures in buckets, so these are estimates, and only of the tasks in the bot's home: the plugin does not say which bot a duration belongs to, so a bot's workers are never counted here, and a bot named like a project that has worktrees or folders shows none.";
       targets = [
         (d.promInstant (taskQuantile "0.5") "{{bot}} · median")
         (d.promInstant (taskQuantile "0.9") "{{bot}} · 90%")
