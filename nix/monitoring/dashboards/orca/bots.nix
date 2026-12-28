@@ -120,6 +120,9 @@ let
   taskLimits = "Tasks are what the orca-otel-exporter plugin counts: one from the moment an agent starts working until it is done. Until the plugin's polling tags them with their bot, a bot's tasks are the ones of its home, found by its name: workers it starts are not counted, and a bot named like a project that has worktrees or folders shows no tasks.";
 
   bars = { draw = "bars"; stack = true; fill = 80; };
+  # Grafana leaves out the name of a bar that is alone in its panel, unless
+  # the field carries a display name of its own.
+  named1 = name: panel: lib.recursiveUpdate panel { fieldConfig.defaults.displayName = name; };
 in
 d.dashboard {
   uid = "orca-bots";
@@ -226,8 +229,11 @@ d.dashboard {
         (d.override "Sessions" { decimals = 0; })
         (d.override "Active time" { unit = "s"; decimals = 0; })
         (d.override "Tokens" { "custom.cellOptions" = { type = "gauge"; mode = "basic"; valueDisplayMode = "text"; }; color = { mode = "continuous-BlYlRd"; }; })
+        # A bot with nothing of a kind has an empty cell: 0, not the empty
+        # table's "None". The width keeps every figure whole on a phone,
+        # where the table scrolls sideways.
+        (d.override "/^(?!Bot$).*/" { noValue = "0"; "custom.minWidth" = 95; })
       ];
-      noValue = "0";
       w = 24;
       h = 8;
     })
@@ -264,18 +270,20 @@ d.dashboard {
       description = "Every session of the context, whatever the Bot filter says. bots: as counted above; worktrees and folders: the other Orca workspaces; no workspace: sessions the plugin never saw, from before it ran or started outside Orca. ${limits}";
       targets = [ (d.promInstant (byPlace c.total) "{{place}}") ];
       unit = "currencyUSD";
-      w = 8;
+      w = 10;
+      h = 9;
     })
     ((d.timeseries ({
       title = "Value by where the session ran, over time";
       description = "Every session of the context, whatever the Bot filter says. ${limits}";
       targets = [ (d.prom (byPlace c.perStep) "{{place}}") ];
       unit = "currencyUSD";
-      w = 16;
+      w = 14;
+      h = 9;
     } // bars)) // c.every "1m")
 
     (d.row "Agent tasks")
-    (d.bargauge {
+    (named1 "\${__field.labels.bot} · \${__field.labels.orca_agent_outcome}" (d.bargauge {
       title = "Tasks by bot and outcome";
       description = "${taskLimits} Orca sets an outcome for few tasks: most are unknown, and abandoned ones are agents whose terminal or workspace closed mid-task.";
       targets = [ (d.promInstant "sort_desc(${agg "bot, orca_agent_outcome" (tasksOfBots whole tasks)} > 0)" "{{bot}} · {{orca_agent_outcome}}") ];
@@ -284,7 +292,7 @@ d.dashboard {
       max = null;
       thresholds = d.oneColor "blue";
       w = 8;
-    })
+    }))
     ((d.timeseries ({
       title = "Tasks finished";
       description = taskLimits;
