@@ -10,8 +10,11 @@ export HOME=$work/home FLEET_BOTS=$root/homes/bots FAKE=$work/fake
 export PATH=$work/bin:$PATH
 crews=$HOME/.config/fleet/crews
 mkdir -p "$HOME" "$FAKE" "$work/bin"
-git init -q "$work/app"
-git init -q "$work/moved"
+# clone <folder> <repository>: a checkout of it.
+clone() { git init -q "$work/$1"; git -C "$work/$1" remote add origin "git@github.com:$2.git"; }
+clone app Me/App
+clone moved me/other
+git -C "$work/moved" remote add upstream https://github.com/me/app
 cat >"$work/bin/orca" <<'ORCA'
 #!/usr/bin/env bash
 [ ! -e "$FAKE/down" ] || exit 1
@@ -84,6 +87,8 @@ run 1 new me/other --project Other --bots lead
 says "Orca has no checkout"
 run 1 new me/other --project Other --bots lead --checkout "$work"
 says "is not a git checkout"
+run 1 new me/other --project Other --bots lead --checkout "$work/app"
+says "is a checkout of another repository"
 run 2 new me/other --bots lead
 run 2 new ../x --project X --bots lead
 run 2 new me/other --project
@@ -119,6 +124,29 @@ chmod u+w "$crews/me/app" "$crews/me/app/crew.json"
 jq '.signoff = "signoff"' "$crews/me/app/crew.json" >"$work/plan" && cp "$work/plan" "$crews/me/app/crew.json"
 run 0 set app --merge low-risk
 plan '.signoff == "signoff" and .merge == "low-risk"'
+
+# A plan someone broke is named, and hides no problem of another crew.
+mkdir -p "$crews/me/broken"
+for broken in '{oops' '{"project":"B","repo":"me/broken","bots":[{"role":"lead"}]}'; do
+  echo "$broken" >"$crews/me/broken/crew.json"
+  run 1 check
+  says "me/broken/crew.json is not a valid crew plan"
+  run 1 set app --tools foo
+  says 'no role knows the tool "foo"'
+  run 0 list
+  says "it is ignored"
+done
+rm -r "$crews/me/broken"
+FLEET_BOTS=$work/none run 1 check
+says "no role library"
+if [ "$(id -u)" != 0 ]; then
+  mkdir "$crews/locked" && chmod 555 "$crews/locked"
+  run 1 new locked/x --project X --bots operator --checkout "$work/x"
+  clone x locked/x
+  run 1 new locked/x --project X --bots operator --checkout "$work/x"
+  says "could not write to"
+  chmod 755 "$crews/locked" && rmdir "$crews/locked"
+fi
 
 # check finds bots Orca lacks and rules that are not fleet's any more.
 run 1 check app

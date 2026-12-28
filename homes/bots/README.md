@@ -49,7 +49,7 @@ A crew's files live on the machine its bots run on, in `~/.config/fleet/crews/<o
 {
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
-  "checkout": "/home/personal/Projects/hookhouse",
+  "checkout": "/home/me/projects/hookhouse",
   "merge": "low-risk",
   "tools": ["grafana"],
   "bots": [

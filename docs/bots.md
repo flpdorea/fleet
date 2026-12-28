@@ -78,7 +78,7 @@ fleet crew check                       # problems in any crew, exit code 1 if th
 
 Every command takes `--json` and never asks anything, and `new` and `set` take `--dry-run`. It writes files only: bots are created, set up and deleted in Orca. A name of its own follows the role: `--bots "lead,builder=Hookhouse Web Builder"`.
 
-- The files are read-only and you decide every change to them; the `fleet-crew-guard` hook also refuses `fleet crew new` and `set` from a crew's own bots. That stops mistakes, not a bot set on changing them: every bot runs as your user.
+- The files are read-only and you decide every change to them; the `fleet-crew-guard` hook also refuses `fleet crew new` and `set` from a crew's own bots, and asks first in any other session in the crew's project, such as a worker's. That stops mistakes, not a bot set on changing them: every bot runs as your user.
 - They have no history and no backup. If they are lost, run `fleet crew new` again with the same bots; the Recruiter's `memory/crews.md` lists them.
 
 ### Public work and users' data

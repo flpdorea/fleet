@@ -63,7 +63,7 @@ You can choose an agent's model and effort when you start it in the Orca app (or
 |---|---|
 | `model: "claude-opus-5-6"` | The default model of every new session. Without it, the account's own default applies, which can be Fable. A model picked for a session (`--model`, `/model`, the Orca app) still wins. Pinned by ID, so a new release is adopted by changing it here. |
 | `env.CLAUDE_CODE_SUBAGENT_MODEL: "claude-sonnet-5-6"` | The default model of subagents, agent team teammates and workflow agents. A model named in the call or in the agent's definition, `inherit` included, still wins. Agents started through Orca are sessions of their own, so they run on `model`. |
-| `hooks.PreToolUse`: `fleet-crew-guard` | In bot crews, keeps signing off to the reviewer and merging to the lead ([Sign-off](bots.md#sign-off)). Other sessions are not affected. |
+| `hooks.PreToolUse`: `fleet-crew-guard` | In bot crews, keeps signing off to the reviewer, merging to the lead, and changes to the crew to you ([Sign-off](bots.md#sign-off), [the crew's folder](bots.md#the-crews-folder)). Other sessions in a crew's project ask before they merge or change the crew; elsewhere nothing changes. |
 | `attribution: false` | No `Co-Authored-By` trailer on commits, no "Generated with Claude Code" line in PR descriptions, no session link. |
 | `spinnerTipsEnabled: false` | No feature tips under the spinner while Claude works. |
 | `feedbackSurveyRate: 0` | No session quality survey. |

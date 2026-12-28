@@ -48,11 +48,22 @@ library() {
     purpose: (.purpose | gsub(" *\\(\\{\\{repo\\}\\}\\)"; "") | gsub("\\{\\{project\\}\\}"; "the project"))})' "$LIB"/roles/*/role.json
 }
 
-# Every crew plan, as one array.
-plans() {
-  local files=("$CREWS"/*/*/crew.json)
-  [ -e "${files[0]}" ] || { echo '[]'; return; }
-  jq -s . "${files[@]}"
+# Reads every crew plan: PLANS is an array of those that make sense, BROKEN the
+# files of the others, one per line. A missing merge level means peer-review.
+PLANS='[]' BROKEN=
+load() {
+  local file plan
+  PLANS='[]' BROKEN=
+  for file in "$CREWS"/*/*/crew.json; do
+    [ -e "$file" ] || continue
+    if plan=$(jq -ce 'select(([.project, .repo] | all(type == "string")) and (.bots | type == "array")
+        and all(.bots[]; (.role | type == "string") and (.name | type == "string")))
+        | .merge //= "peer-review"' "$file" 2>/dev/null); then
+      PLANS=$(jq -c --argjson plan "$plan" '. + [$plan]' <<<"$PLANS")
+    else
+      BROKEN+=$file$'\n'
+    fi
+  done
 }
 
 # The names of the bots Orca has, as an array, or null if Orca can't say.
@@ -66,8 +77,8 @@ folder() { local repo=$1; echo "$CREWS/${repo,,}"; }
 # find <crew>: sets PLAN to the plan of the crew with that project or repository.
 find_crew() {
   local found
-  found=$(plans | jq -c --arg q "$1" '($q | ascii_downcase) as $q
-    | map(select([.project, .repo, (.repo | sub("^.*/"; ""))] | map(ascii_downcase) | index($q)))')
+  found=$(jq -c --arg q "$1" '($q | ascii_downcase) as $q
+    | map(select([.project, .repo, (.repo | sub("^.*/"; ""))] | map(ascii_downcase) | index($q)))' <<<"$PLANS")
   case $(jq length <<<"$found") in
     0) fail "no crew '$1' (fleet crew list shows them)" ;;
     1) PLAN=$(jq '.[0]' <<<"$found") ;;
@@ -85,7 +96,7 @@ rules() {
 
 # problems <plan> <library>: what is wrong with a plan, one per line.
 problems() {
-  jq -r --argjson lib "$2" --argjson others "$(plans)" '. as $plan
+  jq -r --argjson lib "$2" --argjson others "$PLANS" '. as $plan
     | ($lib | map(.role)) as $roles
     | [.bots[]?.role] as $mine
     | (if (.project // "") | test("^[^\\s\"`$\\\\{}][^\"`$\\\\{}\\n]*$") | not then "the project needs a name, without quotes, braces, $ or backslashes" else empty end),
@@ -100,11 +111,17 @@ problems() {
           (.bots[].name | select(ascii_downcase | IN($plan.bots[]?.name | ascii_downcase)) | "the crew of \($other.repo) already has a bot named \"\(.)\"")),
       ((.tools // [])[] | . as $tool | [$lib[] | select(.tools | index($tool)) | .role]
         | if . == [] then "no role knows the tool \"\($tool)\"" elif . - $mine == . then "no bot of this crew uses \($tool): add \(join(" or ")), or drop the tool" else empty end)
-  ' <<<"$1"
-  local checkout
+  ' <<<"$1" || return 1
+  local checkout repo
   checkout=$(jq -r '.checkout // ""' <<<"$1")
   if [ -z "$checkout" ]; then echo "Orca has no checkout of this repository: add the project to Orca, or pass --checkout"
-  elif ! git -C "$checkout" rev-parse --git-dir >/dev/null 2>&1; then echo "$checkout is not a git checkout"; fi
+  elif ! git -C "$checkout" rev-parse --git-dir >/dev/null 2>&1; then echo "$checkout is not a git checkout"
+  else
+    repo=$(jq -r '.repo | ascii_downcase' <<<"$1")
+    git -C "$checkout" config --get-regexp '^remote\..*\.url$' 2>/dev/null |
+      sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\L\1#p' | grep -qxF "$repo" ||
+      echo "$checkout is a checkout of another repository"
+  fi
 }
 
 # warnings <plan>: what is allowed, but worth knowing.
@@ -141,24 +158,25 @@ show() {
 
 # save <plan>: checks a plan, writes it with its rules, read-only, and shows it.
 save() {
-  local plan=$1 dry=$2 dir found tmp
-  found=$(problems "$plan" "$(library)")
+  local plan=$1 dry=$2 dir found tmp lib
+  lib=$(library)
+  found=$(problems "$plan" "$lib") || fail "could not check the plan"
   if [ -n "$found" ]; then
     jq -Rr '"fleet crew: " + .' <<<"$found" >&2
     exit 1
   fi
   dir=$(folder "$(jq -r .repo <<<"$plan")")
   if ! $dry; then
-    mkdir -p "$dir"
-    # Read-only, so that no bot changes its own crew by mistake.
-    chmod u+w "$dir"
-    tmp=$(mktemp -d "$dir/.new.XXXXXX")
-    jq . <<<"$plan" >"$tmp/crew.json"
-    rules "$plan" >"$tmp/crew.md"
-    chmod 444 "$tmp/crew.json" "$tmp/crew.md"
-    mv -f "$tmp/crew.md" "$tmp/crew.json" "$dir/"
-    rmdir "$tmp"
-    chmod 555 "$dir"
+    # Read-only, so that no bot changes its own crew by mistake. Each step says
+    # so when it fails, because errexit is off where a caller handles failure.
+    if ! { mkdir -p "$dir" && chmod u+w "$dir" && tmp=$(mktemp -d "$dir/.new.XXXXXX"); }; then
+      fail "could not write to $dir"
+    fi
+    if ! { jq . <<<"$plan" >"$tmp/crew.json" && rules "$plan" >"$tmp/crew.md" && chmod 444 "$tmp/crew.json" "$tmp/crew.md" &&
+      mv -f "$tmp/crew.md" "$tmp/crew.json" "$dir/" && rmdir "$tmp" && chmod 555 "$dir"; }; then
+      fail "could not write the crew to $dir"
+    fi
+    load
   fi
   show "$plan" "$(orca_bots)"
   $dry && echo "dry run: nothing was written" >&2 || true
@@ -251,13 +269,19 @@ change() {
 
 check() {
   local all have lib plan found name result='[]'
-  if [ $# -gt 0 ]; then find_crew "$1"; all=$(jq -c . <<<"$PLAN"); else all=$(plans | jq -c '.[]'); fi
-  lib=$(library) have=$(orca_bots)
+  lib=$(library)
+  have=$(orca_bots)
+  if [ $# -gt 0 ]; then find_crew "$1"; all=$(jq -c . <<<"$PLAN")
+  else
+    all=$(jq -c '.[]' <<<"$PLANS")
+    result=$(jq -Rn --arg crews "$CREWS/" '[inputs | select(. != "")
+      | {repo: (ltrimstr($crews) | rtrimstr("/crew.json")), problems: ["\(.) is not a valid crew plan"]}]' <<<"$BROKEN")
+  fi
   while IFS= read -r plan; do
     [ -n "$plan" ] || continue
     name=$(jq -r .repo <<<"$plan")
     found=$(
-      problems "$plan" "$lib"
+      problems "$plan" "$lib" || echo "could not check the plan"
       [ "$(cat "$(folder "$name")/crew.md" 2>/dev/null)" = "$(rules "$plan")" ] ||
         echo "crew.md differs from fleet's rules: write it again with fleet crew set $name"
       if [ "$have" = null ]; then echo "Orca did not answer, so its bots were not checked"
@@ -281,6 +305,10 @@ command=${1:-help}
 for arg in "$@"; do
   case $arg in -h | --help) usage; exit ;; esac
 done
+load
+while IFS= read -r file; do
+  [ -z "$file" ] || [ "$command" = check ] || echo "warning: $file is not a valid crew plan, so it is ignored" >&2
+done <<<"$BROKEN"
 case $command in
   help | -h | --help) usage ;;
   roles)
@@ -288,8 +316,8 @@ case $command in
     if $JSON; then library; else library | jq -r '.[] | "\(.role)\n    \(.purpose)"'; fi ;;
   list)
     [ $# = 0 ] || misuse "list takes no argument"
-    if $JSON; then plans
-    else plans | jq -r 'if . == [] then "no crews on this machine" else .[] | "\(.project)  \(.repo)  \(.bots | length) bots, merge level \(.merge)" end'; fi ;;
+    if $JSON; then jq . <<<"$PLANS"
+    else jq -r 'if . == [] then "no crews on this machine" else .[] | "\(.project)  \(.repo)  \(.bots | length) bots, merge level \(.merge)" end' <<<"$PLANS"; fi ;;
   show)
     [ $# = 1 ] || misuse "show takes one crew"
     find_crew "$1"; show "$PLAN" "$(orca_bots)" ;;

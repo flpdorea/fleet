@@ -4,7 +4,8 @@
 #   - a bot merges only with the lead's merge-check skill, whose script
 #     requires the sign-off. In a crew's project, any other session that is
 #     about to merge asks first, even with permissions bypassed.
-#   - a crew's bot never changes a crew's plan or rules (fleet crew).
+#   - a crew's bot never changes a crew's plan or rules (fleet crew), and
+#     another session in a crew's project, such as its workers, asks first.
 # Sessions and bots outside a crew are left alone. It catches mistakes, not intent: it
 # reads the text of a command, which can always be written another way
 # (docs/bots.md, "Sign-off"). Any error lets the command through.
@@ -124,6 +125,7 @@ has() { grep -qx "$1" <<<"$found"; }
 
 if has crew; then
   [ -z "$bot" ] || decide deny "Only the owner decides who is in a crew and what it may merge. Say in your chat what you would change and why."
+  decide ask "This changes a bot crew: who is in it, what it may merge, or its bots. Go on only if the owner asked for it."
 fi
 if has sign || { has signoff-script && [ ! -f "$bot/skills/signoff/run-signoff.sh" ]; }; then
   decide deny "Only the crew's reviewer signs off a commit, with its signoff skill. Whoever built a change never signs it. Report what you tested on the item and let the lead ask the reviewer for a verdict."
