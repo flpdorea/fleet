@@ -86,6 +86,16 @@ npm run lint
 npm test
 ```
 
+The owner puts it in place by hand, since the crew's folder is read-only and only a crew that needs it has one:
+
+```bash
+crew=~/.config/fleet/crews/<owner>/<repo>
+chmod u+w "$crew" "$crew/crew.json"
+install -m 555 <your script> "$crew/signoff"
+plan=$(jq '.signoff = "signoff"' "$crew/crew.json") && echo "$plan" >"$crew/crew.json"
+chmod a-w "$crew" "$crew/crew.json"
+```
+
 It is outside the repository, so no pull request can change it. If it calls scripts elsewhere in the repository, a pull request that weakens those is the owner's to merge, by the reviewer's judgment.
 
 ## role.json
