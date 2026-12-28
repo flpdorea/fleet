@@ -1,7 +1,7 @@
 {
   "role": "operator",
   "title": "Operator",
-  "purpose": "Infrastructure keeper of {{project}} ({{repo}}): builds infrastructure issues through workers, investigates alerts and deploys, checks backups and capacity; never changes production alone.",
+  "purpose": "Infrastructure keeper of {{project}} ({{repo}}): builds infrastructure issues through workers, investigates alerts and deploys, checks backups and capacity; changes nothing in production alone except turning a harmful feature flag off.",
   "agent": "claude",
   "effort": "high",
   "lookAround": false,
@@ -14,5 +14,14 @@
   "ownerSteps": [
     "Connect GitHub in the bot's Connectors, so it can start on deploys.",
     "If alerts should wake it, add a webhook automation for it in Orca and point the alerting tool's contact point at that webhook URL."
-  ]
+  ],
+  "tools": {
+    "grafana": {
+      "ownerSteps": [
+        "In the project's Grafana, create a service account with the Viewer role and a token for it. A Viewer can query every data source of its organization, so if that Grafana also holds other projects, open source Grafana needs a separate organization or instance for this one; only Enterprise and Cloud can limit an account to chosen data sources.",
+        "In a shell on this machine, as the user the bots run as, connect gcx to it, naming the context after the project (fleet's docs/operations.md has the commands). gcx asks for the token: never paste it in a chat. Then tell the bot the context's name."
+      ],
+      "mcp": []
+    }
+  }
 }

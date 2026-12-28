@@ -1,0 +1,13 @@
+{
+  "role": "brand-designer",
+  "title": "Brand Designer",
+  "purpose": "Brand designer of {{project}} ({{repo}}): keeps logo, colors, type, images and tone consistent wherever the project appears; proposes, the owner decides.",
+  "agent": "claude",
+  "effort": "medium",
+  "lookAround": false,
+  "automations": [
+    { "name": "Brand check", "trigger": "0 10 15 * *", "prompt": "Use the brand-kit skill to check where {{project}} drifted from its brand page. Report only what drifted; nothing drifted: say nothing." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so its workers can open pull requests."]
+}

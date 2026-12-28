@@ -19,7 +19,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 ## Placeholders
 
-`SOUL.md`, `CREW.md.tmpl` and the automation prompts in `role.json` use these, filled in by the Recruiter:
+`SOUL.md`, `CREW.md.tmpl`, and the purpose and automation prompts in `role.json` use these, filled in by the Recruiter:
 
 | Placeholder | Value |
 |---|---|
@@ -37,15 +37,43 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
   "merge": "low-risk",
+  "tools": ["grafana"],
   "bots": [
     { "role": "lead", "name": "Hookhouse Lead" },
-    { "role": "builder", "name": "Hookhouse Builder" }
+    { "role": "builder", "name": "Hookhouse Builder" },
+    { "role": "operator", "name": "Hookhouse Operator" }
   ]
 }
 ```
 
+- `tools`, optional, lists the outside services the crew uses, by the names in [Optional tools](#optional-tools). Missing means none.
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
+- `signoff`, optional, names a script under `.orca/` that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
+
+## Sign-off script
+
+The script `signoff` names, such as `.orca/signoff`, is the project's own: an executable that runs every check and exits 0 only if all pass. The reviewer's `run-signoff.sh` runs it:
+
+- in a clean clone of the commit, as the folder it starts in, with nothing installed yet;
+- with a clean environment: the usual login variables, `DOCKER_HOST`, an empty `TMPDIR` that is removed afterwards, and `CI=true`. Tokens and other variables are not passed on, but it runs as the context's user, not in a sandbox;
+- one at a time per user, stopped after 90 minutes, with its output in `~/.cache/fleet-signoff/logs` for 30 days.
+
+It must clean up what it starts outside its folder, containers and volumes above all:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+export COMPOSE_PROJECT_NAME=signoff-$$
+trap 'docker compose down --volumes --remove-orphans' EXIT
+
+docker compose up --detach --wait
+npm ci
+npm run lint
+npm test
+```
+
+Being under `.orca/`, only the owner merges a change to it. If it calls scripts elsewhere in the repository, a pull request that weakens those is also the owner's, but by the reviewer's judgment.
 
 ## role.json
 
@@ -62,7 +90,10 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
     { "name": "CI failed", "on": "github.ci_failed", "prompt": "..." }
   ],
   "mcp": [],
-  "ownerSteps": ["Connect GitHub in the bot's Connectors."]
+  "ownerSteps": ["Connect GitHub in the bot's Connectors."],
+  "tools": {
+    "grafana": { "ownerSteps": ["Create a read-only key for this project."], "mcp": [] }
+  }
 }
 ```
 
@@ -71,6 +102,23 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
 - `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).
+
+- `tools`, optional, holds what the role needs only when the crew plan lists that tool.
+
+## Optional tools
+
+Some roles work better with an outside service that not every project has. The crew plan names the ones a project uses in `tools`, and a role says in its own `tools` what each takes:
+
+| Tool | Role | What it reads |
+|---|---|---|
+| `grafana` | operator | The project's metrics, logs, traces and alerts, through `gcx` |
+| `posthog` | analyst | How people use the product: events, funnels, retention, errors, through PostHog's MCP server |
+
+For each tool in the plan, a bot whose role has an entry for it gets that entry's `ownerSteps` and `mcp`, added to the role's own; both are lists, and either may be empty. A tool the plan doesn't list is skipped, and so is one no role in the crew has an entry for.
+
+Give a bot the least it needs: a key that only reads, limited to that one project. Where the service cannot limit a key, as open source Grafana cannot within one organization, give the project an organization or instance of its own. The owner creates the key and stores it where the tool keeps its login, never in a chat, the crew plan or a bot's memory. Bots of one user can use each other's stored logins, so the limit has to be on the key itself.
+
+A new tool is a new key under `tools` in the roles that use it, a row above, and a line in the skill that uses it saying what to do without it.
 
 ## Adding or changing a role
 
