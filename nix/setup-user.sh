@@ -71,10 +71,10 @@ orca skills install --skill orca-cli --skill orchestration --agent claude-code
 # user's: Orca writes its hooks and status line to the same file, so it
 # is never replaced. Keys set here win on every run, even over /config.
 # Hooks are lists that Orca fills too, so ours are appended to each
-# event's list instead, after dropping the fleet-claude-hook entries a
-# previous run added (fleet no longer ships that hook, so this only cleans
-# them up). The global instructions (homes/CLAUDE.md) belong to the repo
-# and are replaced on every run.
+# event's list instead, after dropping the entries a previous run added:
+# fleet-crew-guard, and fleet-claude-hook, which fleet no longer ships. The
+# global instructions (homes/CLAUDE.md) belong to the repo and are replaced
+# on every run.
 echo "applying Claude Code settings and instructions"
 mkdir -p "$HOME/.claude"
 install -m 644 "$FLEET_CLAUDE_MD" "$HOME/.claude/CLAUDE.md"
@@ -86,7 +86,7 @@ jq -s '
   | ($user * ($ours | del(.hooks)))
   | .hooks = (reduce (($ours.hooks // {}) | to_entries[]) as $e (
       ($user.hooks // {})
-      | map_values(map(select(any(.hooks[]?; (.command // "") | startswith("fleet-claude-hook")) | not)));
+      | map_values(map(select(any(.hooks[]?; (.command // "") | test("^fleet-(claude-hook|crew-guard)")) | not)));
       .[$e.key] = (.[$e.key] // []) + $e.value)
     # Events left with no hook once ours are dropped (Notification and Stop,
     # which fleet no longer uses) go too.
@@ -145,15 +145,19 @@ echo "installing the caveman plugin"
     && claude plugin update caveman@caveman; } >/dev/null \
   || echo "caveman install failed; run 'claude plugin install caveman@caveman' as $FLEET_CONTEXT" >&2
 
-# The gh-stack extension for stacked PRs (homes/skills/gh-stack). Needs the
-# network, and usually `gh auth login` for rate limits; a failure must not
-# block the rest of the setup, and the next rebuild retries.
-if gh extension list 2>/dev/null | grep -q 'github/gh-stack'; then
-  gh extension upgrade gh-stack >/dev/null 2>&1 || true
-else
-  echo "installing the gh-stack extension"
-  gh extension install github/gh-stack || echo "gh-stack install failed; run 'gh extension install github/gh-stack' as $FLEET_CONTEXT" >&2
-fi
+# GitHub CLI extensions: gh-stack for stacked PRs (homes/skills/gh-stack),
+# and gh-signoff for crews whose plan names a sign-off script
+# (homes/bots/README.md). They need the network, and usually `gh auth login`
+# for rate limits; a failure must not block the rest of the setup, and the
+# next rebuild retries.
+for ext in github/gh-stack basecamp/gh-signoff; do
+  if gh extension list 2>/dev/null | grep -q "$ext"; then
+    gh extension upgrade "${ext#*/}" >/dev/null 2>&1 || true
+  else
+    echo "installing the ${ext#*/} extension"
+    gh extension install "$ext" || echo "${ext#*/} install failed; run 'gh extension install $ext' as $FLEET_CONTEXT" >&2
+  fi
+done
 
 # Default language runtimes from /etc/mise/config.toml (homes/mise.toml).
 # Already installed versions are skipped. A failed download must not block
