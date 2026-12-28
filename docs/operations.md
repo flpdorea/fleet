@@ -42,6 +42,7 @@ fleet alerts            # as root: set, test and apply the Discord webhooks
 
 | Folder | Dashboard | Shows |
 |---|---|---|
+| fleet | Goals | Each goal of [the goals page](goals.md) that can be measured here, green when met, red when missed and gray without data, and the main ones over time. GitHub's figures need a [crew](bots.md#the-crews-folder) for the repository |
 | fleet | Machine | CPU, memory, disk (with how many days until `/` is full), network, pressure, OOM kills, whether the tailnet and the clock are up |
 | fleet | Services | Each context's Orca and keyring, failed units and restarts, CPU, memory, IO and memory pressure per context, the monitoring stack's own use, and the services' logs, errors and warnings first |
 | fleet | Status pages | What the status pages of Claude, GitHub and any other page in `fleet.monitoring.statusPages` say: overall, per component over time, open incidents and maintenance |

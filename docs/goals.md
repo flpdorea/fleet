@@ -6,6 +6,8 @@ What fleet should achieve, as expectations someone can check. The crew that main
 
 `usage.sh` is the efficiency analyst's script, `homes/bots/roles/efficiency-analyst/skills/efficiency-report/usage.sh`. Run it as `usage.sh --days 30 flpdorea/fleet`, without `--machine`: these goals are about the work on fleet itself. GitHub figures come from `gh`.
 
+The [Goals dashboard](operations.md#dashboards) shows the goals that can be measured on the machine. Its targets are in `nix/monitoring/dashboards/goals.nix`: change a number in both places.
+
 ## Work quality
 
 | Goal | Check | Today |
