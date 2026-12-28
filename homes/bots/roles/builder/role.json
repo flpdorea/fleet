@@ -1,7 +1,7 @@
 {
   "role": "builder",
   "title": "Builder",
-  "purpose": "Builds {{project}} ({{repo}}): turns the issues the owner or the crew's lead hands over into green draft pull requests, through Orca workers.",
+  "purpose": "Builds {{project}} ({{repo}}): turns the issues the owner or the crew's lead hands over into green, reviewed pull requests, through Orca workers.",
   "agent": "claude",
   "effort": "high",
   "lookAround": false,

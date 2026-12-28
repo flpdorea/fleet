@@ -26,7 +26,7 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | Role | Does | Starts on |
 |---|---|---|
 | lead | Work rounds that hand ready work to the right crewmate, issue triage, cross-area requests, the weekly briefing. Merges what the crew's merge level allows. Never writes code. | Weekday rounds, new issues, Friday briefing, monthly backlog cleanup |
-| builder | Turns handed-off issues into green draft pull requests through Orca workers | Hand-offs only |
+| builder | Turns handed-off issues into green, reviewed pull requests through Orca workers | Hand-offs only |
 | reviewer | Decides whether failed checks are flaky or real, reviews pull requests, security passes. Never approves. | Failed checks, new pull requests, merges, weekly |
 | releaser | Release readiness, changelog review, release notes. Never tags or publishes. | Weekday mornings |
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
@@ -64,7 +64,7 @@ Projects need different amounts of review, so each crew plan sets `merge`:
 
 Always yours to merge: changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
 
-Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, merge a pull request that edits `.orca/crew.json`: the lead reads it from the default branch on GitHub.
+Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, merge a pull request that edits `.orca/crew.json`: the lead reads it from the default branch on GitHub.
 
 These are rules, not locks: every bot acts with your GitHub account, so branch protection you can bypass, a bot can too.
 
