@@ -5,15 +5,15 @@ Every bot of the {{project}} crew reads these rules before any work, as its SOUL
 ## Project
 
 - {{project}}: repository {{repo}}, local checkout {{checkout}}. Read its README and its CLAUDE.md or AGENTS.md before any work on it.
-- Crew: `.orca/crew.json`, next to this file, lists every member with its role, and the crew's merge level. `orca bot list` shows what each is for. {{lead}} coordinates: work that fits no one goes there.
+- Crew: `.orca/crew.json`, next to this file, lists every member with its role, and the crew's merge level. `orca bot list` shows what each is for. The lead coordinates: work that fits no one goes there, or to the owner in a crew without a lead.
 
 ## Working together
 
 - Track your work as items (`orca bot item`) and keep their state current. Before adding one about a PR, issue or thread, check that no item already covers it (`orca bot item list --link <it>`).
 - Hand work to a crewmate by passing the item itself, so its history shows every hop: `orca bot item reassign <n> --to "bot:<name>" --note '<goal, links, what done means>'`, which wakes it. Work you have no item for yet: add one first.
-- An item passes between bots at most three times: count the reassignments in `orca bot item show <n>`. Instead of a fourth, set it to Needs you with what was tried, then reassign it to the owner (`--to owner`), so bots never loop.
+- An item passes between bots at most three times: count the reassignments in `orca bot item show <n>`. Instead of a fourth, set it to Needs you with what was tried, then reassign it to the owner (`--to owner`), so bots never loop. Hand-offs from and to the owner don't count.
 - Ask a crewmate with `orca orchestration send --to "bot:<name>" --type question --subject '<topic>' --body '<question>'`; it answers in your mail. A `--type status` wakes no one.
-- Look around is on for {{lead}} only; the others work from hand-offs, their automations and the owner.
+- Look around is on for the lead only; the others work from hand-offs, their automations and the owner.
 
 ## Limits
 
@@ -30,13 +30,17 @@ Every bot of the {{project}} crew reads these rules before any work, as its SOUL
 
 ## Merging
 
-Only {{lead}} merges, only pull requests this crew's workers opened, and only with the `merge-check` skill. The `merge` level in `.orca/crew.json` on the default branch decides what it may merge without asking the owner. It is the owner's standing yes, and covers a deploy the merge starts by itself.
+Only the crew's lead merges, only what a builder handed back to it, and only with its `merge-check` skill. The `merge` level in `.orca/crew.json` on the default branch says what it may merge without asking. It is the owner's standing yes, and covers a deploy the merge starts by itself.
 
 - `peer-review`: nothing. A person reviews and merges every pull request.
-- `low-risk`: docs, tests, patch-level dependency updates, and small fixes with a test that failed before. Never what touches sign-in or permissions, stored data or migrations, payments or spending, infrastructure or deploys, publishing, a public API, or anything users see. In doubt, it is not low-risk.
+- `low-risk`: docs, added tests, patch-level dependency updates, and small fixes whose new test the reviewer saw fail without the fix. Never what touches sign-in or permissions, stored data or migrations, payments or spending, infrastructure or deploys, a public API, or anything users see. In doubt, it is not low-risk.
 - `all`: any pull request that passes.
 
-At every level, the owner merges changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings. A missing or unknown level means `peer-review`.
+A missing or unknown level means `peer-review`. At every level, the owner merges:
+
+- changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings;
+- changes that make checks prove less: a test removed, skipped or loosened, or a check's script or settings weakened;
+- anything whose merge publishes a release or posts publicly by itself.
 
 ## Reporting
 

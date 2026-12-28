@@ -12,7 +12,7 @@ description: The lead's work round over a project: find work that is ready to mo
    - open issues with no item and no pull request, oldest first;
    - worktrees with commits but no pull request (`orca worktree ps`).
 3. **Decide per finding**, smallest set first:
-   - A pull request ready for review, opened by the crew: the `merge-check` skill.
+   - An item you hold that a builder handed back: continue it with the `merge-check` skill. A ready pull request on no such item is the owner's: leave it alone.
    - Code to write or fix: the builder, one item at a time, only when it has no item in progress.
    - Red checks, reviews, security: the reviewer.
    - Dependencies, stale docs, abandoned worktrees: the maintainer.

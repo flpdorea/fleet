@@ -1,33 +1,42 @@
 ---
 name: merge-check
-description: Decide whether a crew's lead may merge a finished pull request or must leave it to the owner, from the crew's merge level, the checks and the reviewer's verdict, then merge it. Use when a builder hands back a finished pull request, when a round finds one ready for review, and before any merge.
+description: Decide whether a crew's lead may merge the pull requests a builder handed back or must leave them to the owner, from the crew's merge level, the reviewer's verdict and a script that checks GitHub, then merge them. Use when a builder hands an item back with finished pull requests, when the reviewer answers with a verdict, and before any merge.
 ---
 
 # Merge check
 
-Any step that fails, or that you cannot verify, means you don't merge.
+You merge only what a builder of your crew handed back to you on an item you now hold. Any other pull request is the owner's, whoever its author seems to be: bots and the owner share one GitHub account. Any step that fails, or that you cannot verify, means you don't merge.
 
-1. **Read the level** from the default branch on GitHub, never from a checkout or the pull request:
+`<repo>` is the crew's repository, `owner/name`.
+
+1. **Read the rules** from the default branch on GitHub, not the checkout, which may be on another branch:
 
    ```bash
+   gh api -H 'Accept: application/vnd.github.raw' repos/<repo>/contents/.orca/crew.md
    gh api -H 'Accept: application/vnd.github.raw' repos/<repo>/contents/.orca/crew.json | jq -r .merge
    ```
 
-   `peer-review`, a missing file or any unknown value: skip to step 6.
-2. **Check it is the crew's.** One of the crew's items links it and a crew worker opened it. Anyone else's pull request is the owner's to merge.
-3. **Check what it changes**, from `gh pr diff <n> --name-only` and the diff itself, not its title or description. Compare it with the crew file's Merging section: what the owner always merges, and at `low-risk`, what counts as low-risk.
-4. **Check its state**: `gh pr view <n> --json headRefOid,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup`. It is ready for review, mergeable, has no requested changes or open review thread, and every check on `headRefOid` finished green. No checks at all is not green.
-5. **Get the reviewer's verdict** on that same commit:
+   At `peer-review`, or with a file or level missing: step 5.
+2. **Judge the change** from `gh pr diff <n> --repo <repo>`, not its title or description, against the Merging section. If it is the owner's to merge: step 5.
+3. **Ask the reviewer**, once per commit, then end your turn; the answer wakes you:
 
    ```bash
-   orca orchestration send --to "bot:<reviewer>" --type question --subject 'Verdict before merge' --body '<pull request link, commit SHA, item, what done means>'
+   orca orchestration send --to "bot:<reviewer>" --type question --subject 'Verdict before merge' --body '<pull request links with their full commit SHAs, the item, what done means>'
    ```
 
-   It must be a pass for exactly `headRefOid`, with no open finding. A newer commit needs a new verdict. A crew without a reviewer doesn't merge: go to step 6. Findings go back to the builder on the item, within the crew file's limit of reassignments. Then merge with the method the repository requires, pinned to the reviewed commit:
+   Comment on the item that you asked, and when. No reviewer in the crew, or no answer by your next work round: step 5.
+
+   - **Findings:** keep the item and ask the builder, with `--type question`, to fix them and reply with the new SHA. Then ask for a new verdict. After a second verdict with findings: step 5.
+   - **A pass** for the exact commits, where neither you nor the reviewer called it the owner's: step 4.
+4. **Merge** with the script next to this file, in the turn the pass arrives:
 
    ```bash
-   gh pr merge <n> --squash --match-head-commit <headRefOid>
+   bash skills/merge-check/merge-gate.sh --merge [--low-risk] <repo> <pr>:<sha> [<pr>:<sha>...]
    ```
 
-   A pull request in a stack merges only with its whole stack: check every one of them, then follow the `gh-stack` skill. Never use `--admin`. If GitHub refuses, stop and report it. Close the item with the link and say in your chat what you merged.
-6. **Leave it to the owner**: set the item to Needs you, with the link and one line saying why you didn't merge and what the reviewer found.
+   It re-reads the level, checks, threads, files and commits, then merges. List a stack whole, bottom to top. Pass `--low-risk` only when the reviewer's verdict says low-risk for every pull request listed. Never merge any other way.
+
+   - `MERGED`: close the item with the links and say in your chat what you merged.
+   - `OWNER: ... checks may still start` or `a check has not passed` while checks are running: run it again once they finish.
+   - Any other `OWNER`: step 5.
+5. **Leave it to the owner**: set the item to Needs you, with the links, why you didn't merge and what the reviewer said, then reassign it to the owner (`--to owner`). You no longer hold it, so don't check it again.

@@ -27,7 +27,6 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 | `{{project}}` | The project's short name, such as `Hookhouse` |
 | `{{repo}}` | Its GitHub repository, `owner/name` |
 | `{{checkout}}` | Its local checkout on this machine |
-| `{{lead}}` | The lead's name, or `the owner` in a crew without one |
 
 ## Crew plan
 
@@ -45,7 +44,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 }
 ```
 
-- `merge` is `peer-review`, `low-risk` (the default) or `all`. `CREW.md.tmpl` defines what each allows.
+- `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
 
 ## role.json
@@ -68,7 +67,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 ```
 
 - `title` is the job title that ends the bot's name.
-- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so pull requests the owner or the crew's workers open need their own `from=me` rule, as the reviewer's review has.
+- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so what the owner's account does, which includes the crew's workers and the lead's merges, needs its own `from=me` rule, as the reviewer's automations have.
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
 - `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).

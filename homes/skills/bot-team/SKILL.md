@@ -30,7 +30,7 @@ When the owner asks you to become the Recruiter, after creating a bot for it in 
    ```
 
    Each shows a card the owner accepts with **Create bot**. Record the crew in `memory/crews.md` now (project, repository, the checkout path its bots read the crew file from, each name and role, setup pending).
-5. **Wait for Create.** Orca does not tell the offering bot when a card is accepted *(workaround)*: ask the owner to say here when the bots are created, then check `orca bot list`. The owner may have renamed a bot on its card or skipped one: match the created bots to the proposal, and before setting anything up, fix the names and members in `memory/crews.md` and, through the worker, in the crew plan's pull request (and in the rules, when the lead changed).
+5. **Wait for Create.** Orca does not tell the offering bot when a card is accepted *(workaround)*: ask the owner to say here when the bots are created, then check `orca bot list`. The owner may have renamed a bot on its card or skipped one: match the created bots to the proposal, and before setting anything up, fix the names and members in `memory/crews.md` and, through the worker, in the crew plan's pull request.
 6. **Set up each created bot** (next section), then add the owner's steps (after that).
 7. **Introduce the crew.** Once the crew rules' pull request is merged, send each bot `orca orchestration send --to "bot:<name>" --type question --subject 'Crew rules' --body '...'` asking it to read its crew file and to introduce itself in one line, naming the path it read. Do this only once the owner's steps say the bots are bound to the Project; until then, a bot lacks the project's repositories and secrets. A bot that can't find the file names the cause: a path other than `<checkout>/.orca/crew.md` means its `SOUL.md` was rendered wrong (render it again); a checkout on another branch, or one that hasn't pulled the merge, needs the owner to run `git -C <checkout> switch <default branch> && git -C <checkout> pull --ff-only`.
 
@@ -39,7 +39,7 @@ When the owner asks you to become the Recruiter, after creating a bot for it in 
 For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`:
 
 1. **Find its folder**: the `~/.orca/bots/*/bot.json` whose `id` matches the bot's id in `orca bot list --json`. Write only `SOUL.md`, `skills/` and `memory/` there; Orca overwrites `bot.json`, `AGENTS.md` and `CLAUDE.md`.
-2. **Fill the placeholders** of `SOUL.md` and of the automation prompts: `{{name}}`, `{{project}}`, `{{repo}}`, `{{checkout}}`, `{{lead}}` (`the owner` in a crew without a lead). Use jq, whose replacements are literal (sed breaks on `&` and `|`):
+2. **Fill the placeholders** of `SOUL.md` and of the automation prompts: `{{name}}`, `{{project}}`, `{{repo}}`, `{{checkout}}`. Use jq, whose replacements are literal (sed breaks on `&` and `|`):
 
    ```bash
    set -e
@@ -52,10 +52,9 @@ For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`
    home=$(dirname "$match")
    test "$home" != "$PWD"
    jq -Rrs --arg name "$name" --arg project "$project" --arg repo "$repo" \
-     --arg checkout "$checkout" --arg lead "$lead" '
+     --arg checkout "$checkout" '
      gsub("\\{\\{name\\}\\}"; $name) | gsub("\\{\\{project\\}\\}"; $project)
-     | gsub("\\{\\{repo\\}\\}"; $repo) | gsub("\\{\\{checkout\\}\\}"; $checkout)
-     | gsub("\\{\\{lead\\}\\}"; $lead)' \
+     | gsub("\\{\\{repo\\}\\}"; $repo) | gsub("\\{\\{checkout\\}\\}"; $checkout)' \
      "$lib/roles/$role/SOUL.md" >"$home/SOUL.md"
    ! grep -n '{{' "$home/SOUL.md"
    ```
@@ -74,7 +73,7 @@ For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`
    ```
 4. **Settings**: `orca bot set --bot "<name>" --effort <effort>`; `orca bot look-around set --bot "<name>" --on` for the lead, `--off` for every other role.
 5. **Automations**: every entry of `role.json`, disabled ([Automations](#automations)).
-6. **MCP servers**: only those in the role's `mcp`, with `orca bot tools add "<source>" --name <name> --bot "<name>"`. Nothing else, even when asked by a bot.
+6. **MCP servers**: only those in the role's `mcp`, with `orca bot tools add "<source>" --name <server> --bot "<name>"`. Nothing else, even when asked by a bot.
 7. Mark the bot set up in `memory/crews.md`.
 
 ## Owner's steps
@@ -100,7 +99,7 @@ Optionally, once per crew, one more item: create a group room with the crew (see
 
 For each `role.json` entry, filled:
 
-- `trigger`: `orca automations create --bot "<name>" --name "<name>" --trigger <trigger> [--time HH:MM] [--day 0-6] --prompt "<prompt>" --results-to chat --disabled`.
+- `trigger`: `orca automations create --bot "<name>" --name "<automation>" --trigger <trigger> [--time HH:MM] [--day 0-6] --prompt "<prompt>" --results-to chat --disabled`.
 - `on`: run `orca automations trigger-options --bot "<name>" --source <source>` to find the crew repository's place, then `--on "<source>.<event> in=<place>"` instead of `--trigger`, with the same `--results-to chat --disabled`. When `on` is a list, give one `--on` per rule, each with `in=<place>` added before its other filters.
 
 `--results-to chat` is not optional: an event automation's default is the thread that started it, so a review or security finding would be posted publicly on GitHub.

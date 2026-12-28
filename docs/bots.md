@@ -59,12 +59,12 @@ Projects need different amounts of review, so each crew plan sets `merge`:
 | Level | The lead merges | You merge |
 |---|---|---|
 | `peer-review` | Nothing | Everything, after a person's review |
-| `low-risk` (default) | Docs, tests, patch-level dependency updates, small fixes with a test | Everything else |
+| `low-risk` (what the Recruiter proposes) | Docs, added tests, patch-level dependency updates, small fixes with a test | Everything else |
 | `all` | Whatever passes | Only what is always yours |
 
-Changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings are always yours to merge. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
+Always yours to merge: changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
 
-Whatever the level, a merge needs green checks and the reviewer's pass on that exact commit. A crew without a lead or a reviewer merges nothing. To change a level, merge a pull request that edits `.orca/crew.json`: the lead reads it from the default branch on GitHub.
+Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, merge a pull request that edits `.orca/crew.json`: the lead reads it from the default branch on GitHub.
 
 These are rules, not locks: every bot acts with your GitHub account, so branch protection you can bypass, a bot can too.
 
