@@ -2,9 +2,11 @@
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
   "merge": "low-risk",
+  "tools": ["grafana"],
   "bots": [
     { "role": "lead", "name": "Hookhouse Lead" },
     { "role": "builder", "name": "Hookhouse Builder" },
-    { "role": "reviewer", "name": "Hookhouse Reviewer" }
+    { "role": "reviewer", "name": "Hookhouse Reviewer" },
+    { "role": "operator", "name": "Hookhouse Operator" }
   ]
 }

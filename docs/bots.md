@@ -25,12 +25,12 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 
 | Role | Does | Starts on |
 |---|---|---|
-| lead | Work rounds that hand ready work to the right crewmate, issue triage, cross-area requests, the weekly briefing. Merges what the crew's merge level allows. Never writes code. | Weekday rounds, new issues, Friday briefing, monthly backlog cleanup |
-| builder | Turns handed-off issues into green, reviewed pull requests through Orca workers | Hand-offs only |
-| reviewer | Decides whether failed checks are flaky or real, reviews pull requests, security passes. Never approves. | Failed checks, new pull requests, merges, weekly |
-| releaser | Release readiness, changelog review, release notes. Never tags or publishes. | Weekday mornings |
-| maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
-| operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
+| lead | Work rounds that hand ready work to the right crewmate, after checking that the ticket is ready and asking you what is missing in one go; issue triage, cross-area requests, the weekly briefing; a monthly look back that proposes checks for repeated mistakes. Merges what the crew's merge level allows. Never writes code. | Weekday rounds, new issues, Friday briefing, monthly backlog cleanup and learn pass |
+| builder | Turns handed-off issues into green, reviewed pull requests through Orca workers, with proof for each thing the ticket asked | Hand-offs only |
+| reviewer | Decides whether failed checks are flaky or real, reviews pull requests and whether their evidence shows what was asked, security passes. Never approves. | Failed checks, new pull requests, merges, weekly |
+| releaser | Release readiness, what a rollback could not undo, changelog review, release notes. Never tags or publishes. | Weekday mornings |
+| maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request, old feature flags | Weekly |
+| operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Changes nothing in production alone, except turning a harmful feature flag off. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
@@ -51,6 +51,24 @@ Bots read the file from the checkout's working tree, not from GitHub. So after t
 ### Crew plan and names
 
 `.orca/crew.json` in a project's repository lists its crew and sets its merge level; the library's [README](../homes/bots/README.md#crew-plan) describes the format. A bot is named after its project and job: `Hookhouse Lead`, `Hookhouse Builder`.
+
+### Tools
+
+`tools` in the crew plan lists outside services the crew reads. A role takes part only if it knows the tool, and the plan has to name it: the Recruiter asks which ones the project already uses.
+
+| Tool | Bot | What you do once |
+|---|---|---|
+| `grafana` | Operator | Create a service account with the Viewer role in the project's Grafana, and connect [gcx](operations.md#dashboards) to it with its token |
+
+Give each tool a key that can only read, and only that project. In open source Grafana, a Viewer can query every data source of its organization, whatever folders it sees: a Grafana shared by several projects needs an organization or instance per project, unless it is Enterprise or Cloud, which can limit data sources. Every bot of a context runs as the same user and can use the logins stored there, so the key's own limits are what protects other projects. fleet's own Grafana is always readable from this machine as `gcx`'s default context; the operator is told to pass the project's context instead.
+
+### Specialists
+
+For a verdict, the reviewer asks the crew's security reviewer about a sensitive change, and its design reviewer about a visible one, if the crew has them. They answer about the exact commit, and without their pass the verdict is not a pass. The question goes by mail, so the item changes no hands. In a crew without them, the reviewer judges that part itself.
+
+### Feature flags
+
+In a project that has feature flags and documents how to turn one off, the operator may do that alone when something behind the flag is hurting users, and tells you at once with the command that puts it back. It never turns a flag on, and every other change to production waits for you.
 
 ### Merge levels
 
@@ -103,7 +121,7 @@ Once per machine:
 
 For each crew:
 
-1. Ask the Recruiter for a crew for a project. It proposes roles, names and a merge level in its chat; answer with a yes or changes.
+1. Ask the Recruiter for a crew for a project. It proposes roles, names, a merge level and the optional [tools](#tools) in its chat; answer with a yes or changes.
 2. It opens a draft pull request in the project adding the crew plan and rules as `.orca/crew.json` and `.orca/crew.md`, through a worker, and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
 3. It writes each bot's `SOUL.md` and skills, sets its effort and look-around, creates its automations disabled, and puts one item per bot in Needs you with the steps only you can do in Orca:
    - bind the bot to the project's Orca Project;
