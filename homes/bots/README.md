@@ -48,7 +48,32 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 - `tools`, optional, lists the outside services the crew uses, by the names in [Optional tools](#optional-tools). Missing means none.
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
+- `signoff`, optional, names a script under `.orca/` that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
+
+## Sign-off script
+
+The script `signoff` names, such as `.orca/signoff`, is the project's own: an executable that runs every check and exits 0 only if all pass. The reviewer's `run-signoff.sh` runs it:
+
+- in a clean clone of the commit, as the folder it starts in, with nothing installed yet;
+- with a clean environment: the usual login variables, `DOCKER_HOST`, an empty `TMPDIR` that is removed afterwards, and `CI=true`. Tokens and other variables are not passed on, but it runs as the context's user, not in a sandbox;
+- one at a time per user, stopped after 90 minutes, with its output in `~/.cache/fleet-signoff/logs` for 30 days.
+
+It must clean up what it starts outside its folder, containers and volumes above all:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+export COMPOSE_PROJECT_NAME=signoff-$$
+trap 'docker compose down --volumes --remove-orphans' EXIT
+
+docker compose up --detach --wait
+npm ci
+npm run lint
+npm test
+```
+
+Being under `.orca/`, only the owner merges a change to it. If it calls scripts elsewhere in the repository, a pull request that weakens those is also the owner's, but by the reviewer's judgment.
 
 ## role.json
 
