@@ -24,6 +24,11 @@ Usage: fleet crew <command> [--json]
                     With no option at all, in a terminal, it asks you instead
   offer <crew>      ask the Recruiter bot to offer you the crew's bots that
                     don't exist yet; only works in a terminal inside Orca
+  setup <bot>       give a bot that exists in Orca its role's persona, skills,
+                    settings, automations (all off) and MCP servers, and list
+                    what only you can do. Run it again when the role changed:
+                    it never touches memory, settings or existing automations
+                    then [--dry-run]: show the differences and change nothing
   set <crew>        change a crew
                     [--add <role>[=<name>],...] [--remove <role or name>,...]
                     [--rename <name>=<new name>] [--merge <level>]
@@ -31,8 +36,9 @@ Usage: fleet crew <command> [--json]
                     [--dry-run]
                     With no option, write its rules again from fleet's
 
-<crew> is its project's name or its repository. Nothing here creates, changes
-or deletes a bot in Orca: the Recruiter offers the bots, you create them.
+<crew> is its project's name or its repository. Only setup changes
+a bot, and nothing here creates or deletes one: the Recruiter offers the bots,
+you create them.
 Results go to standard output, problems and warnings to standard error.
 TXT
 }
@@ -363,6 +369,167 @@ wizard() {
   fi
 }
 
+# rendered <file> <plan> <bot's name>: a role's file with its placeholders filled.
+rendered() {
+  jq -Rrs --argjson plan "$2" --arg name "$3" --arg crew "$(folder "$(jq -r .repo <<<"$2")")" '
+    gsub("\\{\\{name\\}\\}"; $name) | gsub("\\{\\{project\\}\\}"; $plan.project) | gsub("\\{\\{repo\\}\\}"; $plan.repo)
+    | gsub("\\{\\{checkout\\}\\}"; $plan.checkout) | gsub("\\{\\{crew\\}\\}"; $crew) | rtrimstr("\n")' "$1"
+}
+
+# setup <bot>: gives a bot that exists in Orca what its role says: persona,
+# skills, settings, automations (off) and MCP servers. Run again after the
+# library changed, it brings the bot up to date and leaves alone what its owner
+# may have changed since: settings, existing automations and memory.
+setup() {
+  local name="" dry=false plan role def bots id agent home="" file crew new diff first=true list own one label args backup
+  local did=() failed=() notes=() steps=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --dry-run) dry=true ;;
+      -*) misuse "unknown option: $1" ;;
+      *) [ -z "$name" ] || misuse "setup takes one bot: quote its name"; name=$1 ;;
+    esac
+    shift
+  done
+  [ -n "$name" ] || misuse "setup needs a bot's name"
+
+  plan=$(jq -c --arg n "$name" 'first(.[] | select(any(.bots[]; .name == $n))) // empty' <<<"$PLANS")
+  [ -n "$plan" ] || fail "no crew has a bot named '$name' (fleet crew show <crew> lists its bots)"
+  role=$(jq -r --arg n "$name" 'first(.bots[] | select(.name == $n)) | .role' <<<"$plan")
+  [ -f "$LIB/roles/$role/role.json" ] || fail "there is no role '$role' any more"
+  crew=$(folder "$(jq -r .repo <<<"$plan")")
+  [ -f "$crew/crew.md" ] || fail "the crew has no rules: write them with fleet crew set $(jq -r .repo <<<"$plan")"
+  def=$(rendered "$LIB/roles/$role/role.json" "$plan" "$name")
+
+  bots=$({ timeout 20 orca bot list --json 2>/dev/null || true; } | jq -c --arg n "$name" 'select(.ok) | [.result.bots[] | select(.name == $n)]' 2>/dev/null) || bots=
+  [ -n "$bots" ] || fail "Orca did not answer"
+  case $(jq length <<<"$bots") in
+    0) fail "'$name' does not exist in Orca yet: press Create bot on its card first" ;;
+    1) id=$(jq -r '.[0].id' <<<"$bots") agent=$(jq -r '.[0].agent // empty' <<<"$bots") ;;
+    *) fail "Orca has several bots named '$name'" ;;
+  esac
+  for file in "$HOME"/.orca/bots/*/bot.json; do
+    [ "$(jq -r '.id // empty' "$file" 2>/dev/null)" = "$id" ] || continue
+    [ -z "$home" ] || fail "two folders in ~/.orca/bots say they are '$name'"
+    home=$(dirname "$file")
+  done
+  [ -n "$home" ] || fail "found no folder in ~/.orca/bots for '$name'"
+  ! grep -qsF "$crew/crew.md" "$home/SOUL.md" || first=false
+
+  list=$({ timeout 20 orca automations list --json 2>/dev/null || true; } | jq -c --arg id "$id" 'select(.ok) | [.result.automations[] | select(.bot.botId == $id) | .name]' 2>/dev/null) || list=
+  own=$({ timeout 20 orca bot tools --bot "$name" --json 2>/dev/null || true; } | jq -c 'select(.ok) | [.result.own[].name]' 2>/dev/null) || own=
+  [ -n "$list" ] && [ -n "$own" ] || fail "Orca did not list the bot's automations or tools"
+
+  # act <what it does> <orca arguments...>
+  act() {
+    local what=$1 out
+    shift
+    if $dry; then did+=("$what")
+    elif out=$(timeout 60 orca "$@" 2>&1); then did+=("$what")
+    else failed+=("$what: $(tail -n 1 <<<"$out" | cut -c1-300)"); fi
+  }
+
+  # Its settings, only the first time: later they are the owner's.
+  # They come before its files, which are what makes a next time not the first.
+  if $first; then
+    act "set its effort to $(jq -r .effort <<<"$def")" bot set --bot "$name" --effort "$(jq -r .effort <<<"$def")"
+    if [ "$(jq -r .lookAround <<<"$def")" = true ]; then act "turned look around on" bot look-around set --bot "$name" --on
+    else act "turned look around off" bot look-around set --bot "$name" --off; fi
+  fi
+  [ -z "$agent" ] || [ "$agent" = "$(jq -r .agent <<<"$def")" ] ||
+    notes+=("it runs on $agent, and its role is written for $(jq -r .agent <<<"$def")")
+
+  # Its files.
+  new=$(mktemp -d)
+  # shellcheck disable=SC2064 # the folder's name is known now
+  trap "rm -rf '$new'" EXIT
+  mkdir "$new/skills"
+  rendered "$LIB/roles/$role/SOUL.md" "$plan" "$name" >"$new/SOUL.md"
+  [ ! -d "$LIB/roles/$role/skills" ] || cp -r "$LIB/roles/$role/skills/." "$new/skills/"
+  chmod -R u+w "$new"
+  ! grep -rqE '\{\{(name|project|repo|checkout|crew)\}\}' "$new/SOUL.md" || fail "could not fill in $role's SOUL.md"
+  diff=$(
+    for file in SOUL.md skills; do
+      if [ -e "$home/$file" ]; then diff -ruN "$home/$file" "$new/$file" || true
+      elif [ "$file" = SOUL.md ]; then diff -uN "$home/$file" "$new/$file" || true
+      else find "$new/skills" -type f -printf 'new file: skills/%P\n'; fi
+    done | sed "s#$new/#new/#g"
+  )
+  if [ -n "$diff" ] && $first && [ ${#failed[@]} -gt 0 ]; then
+    failed+=("SOUL.md and skills: not written until its settings are, so run it again")
+  elif [ -n "$diff" ]; then
+    did+=("wrote SOUL.md and the role's skills")
+    if ! $dry; then
+      backup=${XDG_STATE_HOME:-$HOME/.local/state}/fleet/crew-setup/$(basename "$home")-$(date +%Y%m%dT%H%M%S)
+      for file in SOUL.md skills; do
+        [ -e "$home/$file" ] || continue
+        mkdir -p "$backup"
+        cp -r "$home/$file" "$backup/"
+      done
+      [ ! -d "$backup" ] || notes+=("what was there before is in $backup")
+      [ ! -d "$home/skills" ] || { chmod -R u+w "$home/skills"; rm -rf "$home/skills"; }
+      cp -r "$new/skills" "$home/skills"
+      cp "$new/SOUL.md" "$home/SOUL.md"
+    fi
+  fi
+
+  # The automations it lacks, off, with results in its own chat: an event's
+  # default is the public thread that started it.
+  while IFS= read -r one; do
+    [ -n "$one" ] || continue
+    label=$(jq -r .name <<<"$one")
+    args=(automations create --bot "$name" --name "$label" --prompt "$(jq -r .prompt <<<"$one")" --runs-in new --results-to chat --disabled)
+    if jq -e .on <<<"$one" >/dev/null; then
+      while IFS= read -r file; do args+=(--on "$file"); done < <(jq -r --arg repo "$(jq -r .repo <<<"$plan")" '
+        .on | if type == "array" then .[] else . end | sub("^(?<event>\\S+)"; "\(.event) in=\($repo)")' <<<"$one")
+    else
+      args+=(--trigger "$(jq -r .trigger <<<"$one")")
+      while IFS= read -r file; do args+=("$file"); done < <(jq -r '(select(.time) | "--time", .time), (select(.day != null) | "--day", (.day | tostring))' <<<"$one")
+    fi
+    act "added the automation '$label', off" "${args[@]}"
+  done < <(jq -c --argjson have "$list" '.automations[] | select(.name | IN($have[]) | not)' <<<"$def")
+
+  # The MCP servers of its role, and of the tools the plan lists.
+  while IFS= read -r one; do
+    [ -n "$one" ] || continue
+    act "added the MCP server $(jq -r .name <<<"$one")" bot tools add "$(jq -r .source <<<"$one")" --name "$(jq -r .name <<<"$one")" --bot "$name"
+  done < <(jq -c --argjson have "$own" --argjson plan "$plan" '
+    (.mcp + [(.tools // {})[$plan.tools // [] | .[]] | select(. != null) | .mcp[]])[] | select(.name | IN($have[]) | not)' <<<"$def")
+  while IFS= read -r one; do
+    [ -z "$one" ] || notes+=("the plan no longer lists the tool of its MCP server $one: orca bot tools rm $one --bot \"$name\", and revoke its key")
+  done < <(jq -r --argjson have "$own" --argjson plan "$plan" '
+    (.tools // {}) | to_entries[] | select(.key | IN(($plan.tools // [])[]) | not) | .value.mcp[].name | select(IN($have[]))' <<<"$def")
+
+  # What only the owner can do.
+  steps=("Bind it to the project's Orca Project, which gives its chats the repository, environment and granted secrets."
+    "Permissions: switch it off Full access, to ask for approval."
+    "Who can ask: only you, unless a teammate must reach it.")
+  mapfile -t -O ${#steps[@]} steps < <(jq -r --arg name "$name" --argjson plan "$plan" '
+    (.ownerSteps + [(.tools // {})[$plan.tools // [] | .[]] | select(. != null) | .ownerSteps[]])[] | gsub("<this bot'"'"'s name>"; $name)' <<<"$def")
+  if [[ $role == reviewer || $role == security-reviewer ]] && jq -e '[.bots[].role] | index("reviewer") and index("security-reviewer")' <<<"$plan" >/dev/null; then
+    steps+=("Only one weekly security run is needed: turn on the security reviewer's 'Weekly security review' first, then turn off the reviewer's 'Weekly security'. Never leave both off.")
+  fi
+  [ "$(jq '.automations | length' <<<"$def")" = 0 ] || steps+=("Turn its automations on, one by one, once it has proven itself.")
+
+  lines() { [ $# = 0 ] || printf '%s\n' "$@"; }
+  if $JSON; then
+    jq -n --arg bot "$name" --arg role "$role" --argjson first "$first" --argjson dry "$dry" --arg diff "$diff" \
+      --arg did "$(lines "${did[@]}")" --arg failed "$(lines "${failed[@]}")" --arg notes "$(lines "${notes[@]}")" --arg steps "$(lines "${steps[@]}")" '
+      def list: split("\n") | map(select(. != ""));
+      {bot: $bot, role: $role, first: $first, dryRun: $dry, diff: $diff, done: ($did | list), failed: ($failed | list), notes: ($notes | list), ownerSteps: ($steps | list)}'
+  else
+    [ -z "$diff" ] || ! $dry || printf '%s\n\n' "$diff"
+    if $dry; then echo "$name ($role), dry run, it would have:"; else echo "$name ($role):"; fi
+    [ ${#did[@]} -gt 0 ] || echo "  nothing to change"
+    lines "${did[@]}" | sed 's/^/  /'
+    [ ${#failed[@]} = 0 ] || { echo "Failed:"; lines "${failed[@]}" | sed 's/^/  /'; }
+    [ ${#notes[@]} = 0 ] || { echo "Note:"; lines "${notes[@]}" | sed 's/^/  /'; }
+    echo "For you to do in Orca:"
+    lines "${steps[@]}" | sed 's/^/- [ ] /'
+  fi
+  [ ${#failed[@]} = 0 ]
+}
+
 change() {
   local name="" dry=false lib plan value
   [ $# -gt 0 ] || misuse "set needs a crew"
@@ -459,6 +626,7 @@ case $command in
   new)
     if [ $# = 0 ] && ! $JSON && [ -t 0 ] && [ -t 2 ]; then wizard; else new "$@"; fi ;;
   offer) offer "$@" ;;
+  setup) setup "$@" ;;
   set) change "$@" ;;
   *) misuse "unknown command: $command" ;;
 esac

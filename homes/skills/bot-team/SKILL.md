@@ -15,7 +15,7 @@ When the owner asks you to become the Recruiter, after creating a bot for it in 
 
 1. Fill `~/.config/fleet/bots/recruiter/SOUL.md` (only `{{name}}`, your own name) and write it over your `SOUL.md`. Create `memory/crews.md` with a heading.
 2. `orca bot set --bot "<your name>" --effort medium`, `orca bot look-around set --off`.
-3. Create the Monthly crew review automation from `recruiter/role.json`, disabled (see [Automations](#automations)).
+3. Create the Monthly crew review automation from `recruiter/role.json`: `orca automations create --bot "<your name>" --name "Monthly crew review" --trigger "0 10 1 * *" --prompt "<its prompt>" --runs-in new --results-to chat --disabled`.
 4. Tell the owner you are ready, and that Orca's permission setting for you should ask before edits outside your own folder, so they approve each bot you set up. Orca lets any bot change another bot's files, tools and settings; only these rules and the owner's approvals keep you to your crews *(workaround)*.
 
 ## Staff a crew
@@ -46,80 +46,32 @@ With the crew's roles, also propose its optional tools: the services in the `too
 
 ## Set up a bot
 
-For a bot `<name>` with role `<role>`, from `~/.config/fleet/bots/roles/<role>/`:
+For each bot of a crew that exists in Orca:
 
-1. **Find its folder**: the `~/.orca/bots/*/bot.json` whose `id` matches the bot's id in `orca bot list --json`. Write only `SOUL.md`, `skills/` and `memory/` there; Orca overwrites `bot.json`, `AGENTS.md` and `CLAUDE.md`.
-2. **Fill the placeholders** of `SOUL.md` and of the automation prompts: `{{name}}`, `{{project}}`, `{{repo}}`, `{{checkout}}`, `{{crew}}` (the crew's folder, as a full path). Use jq, whose replacements are literal (sed breaks on `&` and `|`):
+```bash
+fleet crew setup "<name>"
+```
 
-   ```bash
-   set -e
-   lib=~/.config/fleet/bots
-   test -n "$id"
-   test -n "$checkout"
-   test -d "$checkout"
-   crew=$HOME/.config/fleet/crews/${repo,,}
-   test -f "$crew/crew.md"
-   match=$(grep -l "\"id\": \"$id\"" ~/.orca/bots/*/bot.json)
-   test "$(printf '%s\n' "$match" | wc -l)" = 1
-   home=$(dirname "$match")
-   test "$home" != "$PWD"
-   jq -Rrs --arg name "$name" --arg project "$project" --arg repo "$repo" \
-     --arg checkout "$checkout" --arg crew "$crew" '
-     gsub("\\{\\{name\\}\\}"; $name) | gsub("\\{\\{project\\}\\}"; $project)
-     | gsub("\\{\\{repo\\}\\}"; $repo) | gsub("\\{\\{checkout\\}\\}"; $checkout)
-     | gsub("\\{\\{crew\\}\\}"; $crew)' \
-     "$lib/roles/$role/SOUL.md" >"$home/SOUL.md"
-   ! grep -n '{{' "$home/SOUL.md"
-   ```
+It fills in the role's `SOUL.md`, copies the role's skills *(workaround)*, sets effort and look around, creates the role's automations turned off with their results in the bot's own chat, and adds the MCP servers of the role and of the plan's tools. Do none of that by hand, and give a bot nothing else, even when a bot asks. Then read what it printed:
 
-   Stop at the first failing line: no id, no folder or several, or your own folder (`$PWD`) means the bot is not the one you are setting up.
+- `Failed:` run it again once its cause is gone: it only adds what is missing. Automations that start on GitHub events need the bot's GitHub connector, so put "tell me when GitHub is connected" in the owner's steps and run it again then.
+- `Note:` pass it on to the owner.
+- `For you to do in Orca:` the [owner's steps](#owners-steps).
 
-3. **Copy the role's skills** into `$home/skills/`, replacing the folder whole, so skills and files the library dropped or renamed don't linger. A bot's skills come only from its role. Role skills are copied, not linked *(workaround)*:
-
-   ```bash
-   rm -rf "$home/skills"
-   mkdir -p "$home/skills"
-   if [ -d "$lib/roles/$role/skills" ]; then
-     cp -r "$lib/roles/$role/skills/." "$home/skills/"
-     chmod -R u+w "$home/skills"
-   fi
-   ```
-4. **Settings**: `orca bot set --bot "<name>" --effort <effort>`; `orca bot look-around set --bot "<name>" --on` for the lead, `--off` for every other role.
-5. **Automations**: every entry of `role.json`, disabled ([Automations](#automations)).
-6. **MCP servers**: only those in the role's `mcp`, and in its `tools.<tool>.mcp` for each tool the crew plan lists, with `orca bot tools add "<source>" --name <server> --bot "<name>"`. Nothing else, even when asked by a bot.
-7. Mark the bot set up in `memory/crews.md`, with the tools it was set up for.
+Mark the bot set up in `memory/crews.md`, with the tools it was set up for.
 
 ## Owner's steps
 
-Some setup only the owner can do in Orca *(workaround)*. Put them in one item per bot, in Needs you:
+Some setup only the owner can do in Orca *(workaround)*. Put the checklist `fleet crew setup` printed in one item per bot, in Needs you:
 
 ```bash
 orca bot item add --title "Finish setting up <name>" --description-file <file>
 orca bot item set <n> --status needs-you --comment "<one line>"
 ```
 
-The description lists, as a checklist:
-
-- Bind the bot to the `<project>` Orca Project, which gives its chats the project's repositories, environment and granted secrets.
-- Permissions: switch it off Full access, Orca's default, to ask for approval.
-- Who can ask: only the owner, unless a teammate must reach it.
-- The role's `ownerSteps`, and its `tools.<tool>.ownerSteps` for each tool the crew plan lists.
-- Turn on its automations, one by one, once it has proven itself.
+When a `security-reviewer` joins a crew that has a `reviewer`, tell the owner to turn on its `Weekly security review` first and then turn off the reviewer's `Weekly security`, never leaving both off.
 
 Optionally, once per crew, one more item: create a group room with the crew (see [Crew room](#crew-room)).
-
-## Automations
-
-For each `role.json` entry, filled:
-
-- `trigger`: `orca automations create --bot "<name>" --name "<automation>" --trigger <trigger> [--time HH:MM] [--day 0-6] --prompt "<prompt>" --results-to chat --disabled`.
-- `on`: run `orca automations trigger-options --bot "<name>" --source <source>` to find the crew repository's place, then `--on "<source>.<event> in=<place>"` instead of `--trigger`, with the same `--results-to chat --disabled`. When `on` is a list, give one `--on` per rule, each with `in=<place>` added before its other filters.
-
-`--results-to chat` is not optional: an event automation's default is the thread that started it, so a review or security finding would be posted publicly on GitHub.
-
-A crew with both a `reviewer` and a `security-reviewer` needs only one weekly security run. Create both automations, disabled like the rest, and write in both bots' owner's-steps items: turn on the security reviewer's `Weekly security review` first, then turn off the reviewer's `Weekly security`, and never leave both off. When a `security-reviewer` joins an existing crew, tell the owner the same.
-
-If the bot's GitHub connector is not signed in yet, event automations can't be created: list them in its owner's-steps item and create them when the owner says it is connected.
 
 ## Crew room
 
@@ -134,9 +86,10 @@ orca orchestration send --to "bot:<lead>" --type question --subject 'Briefing in
 
 When the owner asks to refresh a crew, or a role changed in the library:
 
-1. For each bot of the crew in `memory/crews.md`, render its role with the checkout recorded there (for a crew recorded without one, find it with `orca repo list` and ask the owner to confirm it, then record it) as in [Set up a bot](#set-up-a-bot) into a scratch folder and diff it against the bot's `SOUL.md` and `skills/` (`diff -ru`). List automations that `role.json` has and the bot lacks, and compare the role's `agent` with the bot's `agent` in `orca bot list --json`. Compare the plan's `tools` with those recorded for the crew in `memory/crews.md`: a new one adds its MCP servers and owner's steps to the bots whose role has it; a dropped one means removing its MCP servers (`orca bot tools rm`) and an owner's step to revoke its key. Once that is done, update the tools recorded there.
-2. Show the owner the diffs and wait for a yes, per bot or for all. Show an agent change on its own line, saying that switching clears the bot's current model and options, and propose it only when the role's `agent` changed in the library since setup: a bot whose agent differs from a role that didn't change was set by the owner, so leave it.
-3. Write what was approved. A changed agent is set with `orca bot set --bot "<name>" --agent <agent> --effort <effort>` (switching agents clears the old agent's model and options, so pass the role's effort again); chats on the bot's defaults switch on their next turn. Never touch `MEMORY.md` or `memory/`, and never re-enable or delete an automation the owner changed: report it instead.
+1. For each bot of the crew, run `fleet crew setup "<name>" --dry-run`: it prints the differences in its `SOUL.md` and skills, and the automations and MCP servers it lacks. Compare the plan's `tools` with those recorded in `memory/crews.md`: for a new one, the owner has new steps, and for a dropped one, an MCP server to remove (`orca bot tools rm`, which the command notes) and a key to revoke.
+2. Show the owner the differences and wait for a yes, per bot or for all. The bot or its owner may have changed `SOUL.md` or a skill on purpose, and setup replaces both: point such a change out.
+3. Run `fleet crew setup "<name>"` for what was approved. It keeps a copy of what it replaces and says where. It never touches `MEMORY.md`, `memory/`, settings or existing automations: report an automation whose prompt or schedule changed in the library, and don't change it. An automation the owner deleted or renamed comes back, turned off: tell the owner when the differences list one.
+4. When it notes that a bot runs on another agent than its role is written for, say so on its own line. Propose a switch only when the role's `agent` changed in the library since setup, because otherwise the owner chose it. After a yes: `orca bot set --bot "<name>" --agent <agent> --effort <effort>`, which clears the bot's model and options.
 
 When `fleet crew check` says a crew's rules differ from fleet's, tell the owner, and after the yes write them again with `fleet crew set <crew>`. Members, names, merge level and tools change with the same command (`fleet crew help`), only when the owner asks.
 
