@@ -1,6 +1,6 @@
 ---
 name: incident-check
-description: Investigate an alert or a finished deploy with metrics, logs and traces, and report the cause and a proposed action, such as a rollback, without acting on production. Use when a crew operator is woken by an alert webhook or a deploy, or when the owner asks why something is slow or down.
+description: Investigate an alert or a finished deploy with metrics, logs and traces, and report the cause and a proposed action, such as a rollback. Changes nothing in production, except that it may lead to the `flag-off` skill. Use when a crew operator is woken by an alert webhook or a deploy, or when the owner asks why something is slow or down.
 ---
 
 # Incident check

@@ -90,7 +90,7 @@ Some roles work better with an outside service that not every project has. The c
 
 For each tool in the plan, a bot whose role has an entry for it gets that entry's `ownerSteps` and `mcp`, added to the role's own; both are lists, and either may be empty. A tool the plan doesn't list is skipped, and so is one no role in the crew has an entry for.
 
-Give a bot the least it needs: a key that only reads, limited to that one project. The owner creates the key and stores it where the tool keeps its login, never in a chat, the crew plan or a bot's memory. Bots of one user can use each other's stored logins, so the limit has to be on the key itself.
+Give a bot the least it needs: a key that only reads, limited to that one project. Where the service cannot limit a key, as open source Grafana cannot within one organization, give the project an organization or instance of its own. The owner creates the key and stores it where the tool keeps its login, never in a chat, the crew plan or a bot's memory. Bots of one user can use each other's stored logins, so the limit has to be on the key itself.
 
 A new tool is a new key under `tools` in the roles that use it, a row above, and a line in the skill that uses it saying what to do without it.
 

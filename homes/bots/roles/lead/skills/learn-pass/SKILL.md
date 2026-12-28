@@ -5,6 +5,8 @@ description: Look back over a crew's finished work for mistakes that happened mo
 
 # Learn pass
 
+In a crew with an `efficiency-analyst`, this is its job: the lead's Learn pass automation stays off.
+
 Proposals only: you change no check, rule or skill without the owner's yes.
 
 1. **Collect** since the last pass, whose date is in memory/lessons.md:
@@ -21,5 +23,5 @@ Proposals only: you change no check, rule or skill without the owner's yes.
 
    Also name rules that changed nothing: propose removing them.
 4. **Propose** at most three, the most costly first: what happened, with links; the check or rule; what it would have caught; what it costs to run. One item in Needs you.
-5. **After the owner's yes**, a check in the project is a ticket for the builder, and the owner merges a change to checks, CI or agent instructions. A change to the crew's own roles or rules belongs to the fleet repository: tell the owner, don't open it.
+5. **After the owner's yes**, a check in the project is a ticket for the builder. If it changes CI, ask the owner to write their yes as a comment on that item, since the builder needs it there. In any case, the owner merges a change to checks, CI or agent instructions. A change to the crew's own roles or rules belongs to the fleet repository: tell the owner, don't open it.
 6. **Record** in memory/lessons.md: the date, what was proposed and the answer. Don't propose again what the owner declined, unless it happens again.

@@ -7,7 +7,7 @@ description: Decide whether a ticket is ready for a builder, and if not, ask the
 
 Ask everything before the ticket is ready. After that, the crew just works. An unclear ticket costs a build, a review and a second build.
 
-1. **May it be built at all?** Only if the owner filed it, labelled it `ready-for-agent` or told you to build it. Bots and the owner share one GitHub account, so an issue or label a bot added counts only if the owner agreed to it. Anyone else's issue is a proposal: triage it and wait for the owner's yes.
+1. **May it be built at all?** Only if the owner filed it, labelled it `ready-for-agent` or told you to build it. Bots and the owner share one GitHub account, so an issue that ends with `Filed by <bot name>` counts only once the owner agreed to it, and one with neither that line nor the label counts as the owner's only if it reads as a request to build; in doubt, ask with the other questions. Anyone else's issue is a proposal: triage it and wait for the owner's yes.
 2. **Is it free to start?** Not if it has open sub-issues (a spec that was split: hand over its tickets instead) or an open blocker (`gh issue view <n> --json blockedBy,subIssues`).
 3. **Does it say enough?** All four, in the ticket or in what it links to:
    - what changes, for whom, and why;

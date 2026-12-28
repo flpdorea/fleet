@@ -14,8 +14,8 @@ The one change to production you may make alone, because it is quick, narrow and
    - Off is a state that ran in production before. A flag that also moves data, gates sign-in or permissions, or whose docs say to ask first, waits.
 2. **Note its current state**, including percentages or lists of users, so it can be put back exactly.
 3. **Turn off that one flag**, with the documented command.
-4. **Watch** the same signal that showed the harm for ten minutes. No better: the flag was not the cause. Say so, and leave putting it back to the owner.
-5. **Tell the owner at once**, in Needs you: what you turned off, when, the evidence, what users lose meanwhile, whether it helped, and the command that puts it back.
+4. **Tell the owner at once**, before anything else, in Needs you: what you turned off, when, the evidence, what users lose meanwhile, and the command that puts it back.
+5. **Watch** the same signal that showed the harm for ten minutes, then comment on that item whether it helped. No better: the flag was not the cause. Say so, and leave putting it back to the owner.
 6. **Record it** in memory/incidents.md, and propose an issue for the cause to the lead.
 
 Never turn a flag on or change who gets it, even to undo your own change: that is the owner's.
