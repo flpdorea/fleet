@@ -3,8 +3,8 @@
 
 let
   cfg = config.fleet;
-  # Orca, Claude Code, agent-browser and the orca-otel-exporter plugin, packaged in
-  # pkgs/.
+  # Orca, Claude Code, agent-browser, gcx and the orca-otel-exporter plugin,
+  # packaged in pkgs/.
   agentsFor = pkgs: import ../pkgs { inherit pkgs; };
   agents = agentsFor pkgs;
   allContexts = import ../homes/contexts.nix;
@@ -196,8 +196,9 @@ in
       environment.systemPackages =
         (with pkgs; [ git gh tmux jq curl nodejs_22 mise gcc gnumake pkg-config ])
         # agent-browser: headless browser for agents (visual-validation skill),
-        # wrapped with its own Nix Chromium.
-        ++ [ agents.orca agents.claude-code agents.agent-browser fleetCli ];
+        # wrapped with its own Nix Chromium. gcx: Grafana from the command line,
+        # pointed at this machine's Grafana by monitoring.nix.
+        ++ [ agents.orca agents.claude-code agents.agent-browser agents.gcx fleetCli ];
 
       # Per-user PATH (mise shims first) and global npm prefix, no sudo needed.
       environment.extraInit = ''

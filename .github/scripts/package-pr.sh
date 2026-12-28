@@ -39,6 +39,10 @@ case "$pkg" in
     name=agent-browser
     notes=https://github.com/vercel-labs/agent-browser/releases/tag/v$version
     ;;
+  gcx)
+    name=gcx
+    notes=https://github.com/grafana/gcx/releases/tag/v$version
+    ;;
   orca-otel-exporter)
     name=orca-otel-exporter
     notes=https://github.com/flpdorea/orca-otel-exporter/releases/tag/v$version
