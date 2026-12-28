@@ -123,8 +123,8 @@ else
   rm -f "$orca_defaults"
 fi
 
-# Our skills (homes/skills) and Anthropic's skill-creator, replaced on
-# every run. Store copies are read-only, so make them writable again.
+# Our skills (homes/skills), Anthropic's skill-creator and Matt Pocock's,
+# replaced on every run. Store copies are read-only, so make them writable again.
 echo "installing Claude Code skills"
 mkdir -p "$HOME/.claude/skills"
 for skill in "$FLEET_CLAUDE_SKILLS"/*/; do

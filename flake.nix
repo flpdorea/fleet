@@ -8,7 +8,7 @@
       url = "github:anthropics/skills";
       flake = false;
     };
-    # Matt Pocock's skills; fleet installs grill-me and grilling from it.
+    # Matt Pocock's skills; fleet installs the ones listed in nix/module.nix.
     mattpocock-skills = {
       url = "github:mattpocock/skills";
       flake = false;

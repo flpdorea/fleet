@@ -41,15 +41,42 @@ let
     text = builtins.readFile ./setup-user.sh;
   };
 
+  # Matt Pocock's skills fleet installs, as paths in his repository. The
+  # first group are slash commands only a person can start; the second,
+  # skills the agent loads itself, which the first group needs too
+  # (docs/workflow.md).
+  pocockSkills = [
+    "productivity/grill-me"
+    "productivity/wait-what"
+    "engineering/grill-with-docs"
+    "engineering/to-spec"
+    "engineering/to-tickets"
+    "engineering/improve-codebase-architecture"
+    "engineering/retro"
+
+    "productivity/grilling"
+    "productivity/writing-for-agents"
+    "engineering/domain-modeling"
+    "engineering/codebase-design"
+    "engineering/tdd"
+    "engineering/diagnosing-bugs"
+  ];
+
+  # Fails the evaluation, which CI runs, instead of a rebuild on the machine
+  # when an update of the input moves or renames one of them.
+  pocockSkill = path:
+    lib.throwIfNot (builtins.pathExists "${mattpocock-skills}/skills/${path}/SKILL.md")
+      "mattpocock-skills has no skills/${path}: it moved or was renamed; update pocockSkills in nix/module.nix"
+      "${mattpocock-skills}/skills/${path}";
+
   # Skills installed globally for Claude Code contexts: ours (homes/skills),
-  # Anthropic's skill-creator and Matt Pocock's grill-me (a slash command
-  # that loads grilling), pinned by their inputs.
+  # Anthropic's skill-creator and the ones of Matt Pocock's above, pinned by
+  # their inputs.
   claudeSkills = pkgs.runCommand "fleet-claude-skills" { } ''
     mkdir -p $out
     cp -r ${../homes/skills}/. $out/
     cp -r ${anthropic-skills}/skills/skill-creator $out/
-    cp -r ${mattpocock-skills}/skills/productivity/grill-me $out/
-    cp -r ${mattpocock-skills}/skills/productivity/grilling $out/
+    cp -r ${lib.concatMapStringsSep " " pocockSkill pocockSkills} $out/
   '';
 
   # The units `fleet start|stop|restart|run` acts on, which a context user may
