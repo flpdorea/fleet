@@ -32,8 +32,12 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
+| architect | Reviews the areas that change most and proposes a few improvements; the ones you pick become tickets. Never refactors. | Monthly review |
+| security-reviewer | In-depth review of sensitive changes, access, secrets, dependencies and exposure. Read-only; findings go only to you, in Needs you. | Weekly review, hand-offs |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
+
+In a crew with both, the reviewer keeps the quick security pass on every merge and hands sensitive ones to the security reviewer, which does the weekly review instead of the reviewer: the Recruiter then leaves out the reviewer's `Weekly security` automation.
 
 ### Crew rules
 
