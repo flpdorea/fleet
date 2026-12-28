@@ -9,12 +9,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME=$work/home
 bots=$HOME/.orca/bots
-mkdir -p "$bots/lead/skills/merge-check" "$bots/reviewer/skills/signoff" "$bots/builder" "$bots/personal" "$work/crew/.orca" "$work/plain"
-touch "$bots/lead/skills/merge-check/merge-gate.sh" "$bots/reviewer/skills/signoff/run-signoff.sh" "$work/crew/.orca/crew.json"
-for bot in lead reviewer builder; do echo "read x/.orca/crew.md" >"$bots/$bot/SOUL.md"; done
+mkdir -p "$bots/lead/skills/merge-check" "$bots/reviewer/skills/signoff" "$bots/builder" "$bots/personal" "$HOME/.config/fleet/crews/o/r" "$work/plain"
+touch "$bots/lead/skills/merge-check/merge-gate.sh" "$bots/reviewer/skills/signoff/run-signoff.sh" "$HOME/.config/fleet/crews/o/r/crew.json"
+for bot in lead reviewer builder; do echo "read $HOME/.config/fleet/crews/o/r/crew.md" >"$bots/$bot/SOUL.md"; done
 echo "a bot of no crew" >"$bots/personal/SOUL.md"
 git init -q "$work/crew"
+git -C "$work/crew" remote add origin git@github.com:O/R.git
 git init -q "$work/plain"
+git -C "$work/plain" remote add origin https://github.com/o/other
 
 failed=0 count=0
 # expect <allow|deny|ask> <folder> <command> [<the session's own folder>]
@@ -84,6 +86,20 @@ expect ask "$work/plain" "cd ../crew && gh pr merge 3"
 ln -s "$work/crew" "$HOME/crew"
 expect ask "$work/plain" "cd ~/crew && gh pr merge 3"
 expect ask "$work/plain" "cd $work/crew && gh pr merge 3"
+
+# However the remote is written, in a worktree, and for a fork of the project.
+git -C "$work/crew" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x
+git -C "$work/crew" worktree add -q "$work/tree"
+expect ask "$work/tree" "gh pr merge 3"
+for url in https://github.com/o/r https://github.com/o/r/ https://x@github.com/o/r.git ssh://git@github.com/o/r git@alias:o/r; do
+  git -C "$work/crew" remote set-url origin "$url"
+  expect ask "$work/crew" "gh pr merge 3"
+done
+git -C "$work/plain" remote add upstream https://github.com/o/r
+expect ask "$work/plain" "gh pr merge 3"
+# The Recruiter names the crews' folder, but is in no crew.
+echo 'crews live in ~/.config/fleet/crews/<owner>/<repo>, with a crew.md each' >"$bots/personal/SOUL.md"
+expect allow "$bots/personal" "gh pr merge 3"
 
 [ "$failed" = 0 ] || exit 1
 echo "crew-guard: $count cases passed"

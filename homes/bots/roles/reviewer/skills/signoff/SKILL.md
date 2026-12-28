@@ -13,7 +13,7 @@ A sign-off is a GitHub status named `signoff` on one commit. It says this machin
    bash skills/signoff/run-signoff.sh <owner/repo> <full sha>
    ```
 
-   It reads the script's name from `.orca/crew.json` on the default branch, clones the repository, runs the script on that commit and posts the result. Runs wait for each other. In a stack, sign every layer, bottom to top.
+   It takes the script from the crew's folder, next to the crew rules, clones the repository, runs the script on that commit and posts the result. Runs wait for each other. In a stack, sign every layer, bottom to top.
 2. **Act on its last line:**
    - `SIGNED`: the commit is signed.
    - `FAILED`: a finding like any other. Read the log it names and answer with the failing check, its shortest decisive line and the likely file:line. If it looks unrelated to the change, use the `ci-triage` skill, and run it again once at most. Never sign a commit whose checks you had to skip.

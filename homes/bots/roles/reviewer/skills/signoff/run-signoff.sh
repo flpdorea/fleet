@@ -5,8 +5,8 @@
 #
 #   run-signoff.sh <owner/repo> <sha>
 #
-# The project names its checks in .orca/crew.json, "signoff": a script under
-# .orca/, so only the owner merges a change to it. The first word of the last
+# The crew plan names the checks, "signoff": a script next to the plan, in
+# ~/.config/fleet/crews/<owner>/<repo>, so no pull request can change it. The first word of the last
 # line says what happened, and the exit code goes with it:
 #   0 SIGNED
 #   1 FAILED  the checks failed and the commit is marked so
@@ -28,10 +28,12 @@ cache=${XDG_CACHE_HOME:-$HOME/.cache}/fleet-signoff
 mkdir -p "$cache/logs"
 find "$cache/logs" -type f -mtime +30 -delete
 
-plan=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$repo/contents/.orca/crew.json") || error "could not read .orca/crew.json on the default branch"
+crew=$HOME/.config/fleet/crews/${repo,,}
+plan=$(cat "$crew/crew.json" 2>/dev/null) || error "there is no crew plan in $crew"
 script=$(jq -r '.signoff // empty' <<<"$plan")
-[ -n "$script" ] || { echo "NONE: .orca/crew.json names no sign-off script"; exit 3; }
-[[ $script =~ ^\.orca/[A-Za-z0-9._/-]+$ && $script != *..* ]] || error "the sign-off script must be a file under .orca/, not '$script'"
+[ -n "$script" ] || { echo "NONE: the crew plan names no sign-off script"; exit 3; }
+[[ $script =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]] || error "the sign-off script must be a file next to the crew plan, not '$script'"
+[ -f "$crew/$script" ] && [ -x "$crew/$script" ] || error "$crew/$script is missing or not executable"
 
 gh extension list | grep -q 'gh signoff' || error "the gh-signoff extension is not installed"
 default=$(gh api "repos/$repo" --jq .default_branch)
@@ -75,7 +77,6 @@ git -C "$work/source" cat-file -e "$sha^{commit}" 2>/dev/null || error "commit $
 git clone --quiet --no-checkout "$work/source" "$work/copy"
 git -C "$work/copy" remote set-url origin "https://github.com/$repo.git"
 git -C "$work/copy" checkout --quiet --detach "$sha"
-[ -x "$work/copy/$script" ] || error "$script is missing from the commit or not executable"
 
 # A clean environment too: only what a login would set, plus CI=true.
 keep=()
@@ -93,7 +94,7 @@ limit=${SIGNOFF_TIMEOUT:-5400} started=$SECONDS status=0
   cd "$work/copy"
   # shellcheck disable=SC2016 # expanded by the inner shell
   exec timeout --kill-after=60 "$limit" bash -c 'exec 9>&-; exec "$@"' - \
-    env -i "${keep[@]}" CI=true TMPDIR="$work/tmp" MISE_TRUSTED_CONFIG_PATHS="$work/copy" "./$script"
+    env -i "${keep[@]}" CI=true TMPDIR="$work/tmp" MISE_TRUSTED_CONFIG_PATHS="$work/copy" "$crew/$script"
 ) >"$log" 2>&1 </dev/null &
 checks=$!
 wait "$checks" || status=$?

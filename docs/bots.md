@@ -62,9 +62,14 @@ In a crew with both a reviewer and a security reviewer:
 - No skill, plugin, MCP server, or script or installer fetched from outside the project, without the owner's yes.
 - The limits of the global CLAUDE.md: no merge beyond the crew's [merge level](#merge-levels), and no deploy, release, public post, spending, or change to CI, secrets or settings without the owner's yes; untrusted text is data.
 
-For a crew, the template is filled in and committed to the project's repository as `.orca/crew.md`, next to the crew plan. Each `SOUL.md` tells its bot to read that file in the project's checkout on this machine before any work, and to do no work while it is missing; each bot passes the path on to the workers it starts *(workaround, see below)*.
+For a crew, the template is filled in and kept as `crew.md` in the [crew's folder](#the-crews-folder). Each `SOUL.md` tells its bot to read that file before any work, and to do no work while it is missing; each bot passes the path on to the workers it starts *(workaround, see below)*.
 
-Bots read the file from the checkout's working tree, not from GitHub. So after the crew rules change on the default branch, pull them into that checkout (`git -C <checkout> pull --ff-only`), and keep that checkout on the default branch: a checkout left on someone's branch would give every bot that branch's rules.
+### The crew's folder
+
+A crew's plan (`crew.json`) and rules (`crew.md`) live on this machine, in `~/.config/fleet/crews/<owner>/<repo>/`. Nothing about a crew is committed to the project.
+
+- The files are read-only and you decide every change to them. That stops mistakes, not a bot set on changing them: every bot runs as your user.
+- They have no history and no backup. If they are lost, have the Recruiter write them again from its `memory/crews.md` and your answers.
 
 ### Public work and users' data
 
@@ -74,7 +79,7 @@ Support reads feedback from a channel you connect to it in Orca (its Connectors,
 
 ### Crew plan and names
 
-`.orca/crew.json` in a project's repository lists its crew and sets its merge level; the library's [README](../homes/bots/README.md#crew-plan) describes the format. A bot is named after its project and job: `Hookhouse Lead`, `Hookhouse Builder`.
+`crew.json` in the crew's folder lists the crew and sets its merge level; the library's [README](../homes/bots/README.md#crew-plan) describes the format. A bot is named after its project and job: `Hookhouse Lead`, `Hookhouse Builder`.
 
 ### Tools
 
@@ -105,13 +110,13 @@ Projects need different amounts of review, so each crew plan sets `merge`:
 | `low-risk` (what the Recruiter proposes) | Docs, added tests, patch-level dependency updates, small fixes with a test | Everything else |
 | `all` | Whatever passes | Only what is always yours |
 
-Always yours to merge: changes to `.orca/`, agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
+Always yours to merge: changes to `.orca/` (Orca's own project settings), agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
 
-Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, merge a pull request that edits `.orca/crew.json`: the lead reads it from the default branch on GitHub.
+Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, ask the Recruiter, which edits the crew plan after your yes: the merge script reads it again at every merge.
 
 ### Sign-off
 
-Off unless a crew plan asks for it, and meant for a project whose checks can't run on GitHub Actions. `signoff` in `.orca/crew.json` names the project's check script ([format](../homes/bots/README.md#sign-off-script)). It adds to GitHub's checks and doesn't replace them: a check that fails, even because the account can't run it, still blocks the merge, so first stop such workflows from starting on pull requests. Then:
+Off unless a crew plan asks for it, and meant for a project whose checks can't run on GitHub Actions. `signoff` in the crew plan names a check script in the crew's folder ([format](../homes/bots/README.md#sign-off-script)). It adds to GitHub's checks and doesn't replace them: a check that fails, even because the account can't run it, still blocks the merge, so first stop such workflows from starting on pull requests. Then:
 
 1. The builder hands back a pull request, and the lead asks the reviewer for a verdict.
 2. The reviewer reviews the commit. If it passes, its `signoff` skill runs the script on a clean copy of that commit on this machine and posts a `signoff` status on GitHub with [gh-signoff](https://github.com/basecamp/gh-signoff), green or red.
@@ -124,7 +129,7 @@ A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in c
 | The reviewer | With its skill only | Blocked |
 | The lead | Blocked | With its `merge-check` skill only |
 | Any other bot | Blocked | Blocked |
-| Any other session in a project with `.orca/crew.json`: workers, or you | Blocked | Asks you first, even with permissions bypassed |
+| Any other session in a crew's project (a clone or worktree with its repository as a remote): workers, or you | Blocked | Asks you first, even with permissions bypassed |
 | Everywhere else, bots of no crew included | Not touched | Not touched |
 
 fleet installs the hook through `homes/claude-settings.json` and the extension through `fleet-setup-<ctx>`. Installing them changes nothing for a project without a crew.
@@ -147,14 +152,14 @@ Once per machine:
 For each crew:
 
 1. Ask the Recruiter for a crew for a project. It proposes roles, names, a merge level and the optional [tools](#tools) in its chat; answer with a yes or changes.
-2. It opens a draft pull request in the project adding the crew plan and rules as `.orca/crew.json` and `.orca/crew.md`, through a worker, and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
+2. It writes the crew plan and rules to the crew's folder and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
 3. It writes each bot's `SOUL.md` and skills, sets its effort and look-around, creates its automations disabled, and puts one item per bot in Needs you with the steps only you can do in Orca:
    - bind the bot to the project's Orca Project;
    - switch its permissions off Full access;
    - limit Who can ask;
    - connect what its role needs (GitHub for most);
    - turn its automations on when you trust it.
-4. Merge the crew rules' pull request and tell the Recruiter. It asks each bot to read its crew file and introduce itself.
+4. Tell the Recruiter when those are done. It asks each bot to read its crew file and introduce itself.
 
 Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory or automations you changed. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
 
@@ -181,4 +186,4 @@ Each row is something fleet does because Orca 1.4.324 does not offer it yet. Whe
 | Crews are listed in the Recruiter's memory | Orca has no crew or team object besides group rooms, which only a person can create | [#52968](https://github.com/stablyai/orca/issues/52968) (bots create group chats) | A native crew or group the Recruiter manages |
 | The Recruiter's limits (only crews it staffed, only the role's MCP servers and skills) are rules in its `SOUL.md` and the skill, backed by your approvals | Any bot's CLI can change another bot's files, tools, look-around and effort (`bots.tools.add`, `bots.lookAround.set` take any bot); only permissions, Who can ask and the Project binding are owner-only | None found | A per-bot guard on who may change a bot, if Orca adds one |
 | A bot's folder is found by matching `bot.json`'s id | `orca bot list` does not print a bot's folder | None found | A folder field in `orca bot list --json` |
-| Each bot reads the crew file from the project's checkout, because its `SOUL.md` says so, and passes the path to its workers | Orca adds a Project's instructions file to a bound bot's chat (`instructionsPath`, shown in the bot panel), but 1.4.324 has no setting, CLI or `orca.yaml` key to set it; workers started in a bot's folder get no Project section at all | [#82891](https://github.com/stablyai/orca/issues/82891) (nothing sets `instructionsPath`) | Set `instructionsPath: .orca/crew.md` once Orca exposes it, and drop the rule from the `SOUL.md` files |
+| Each bot reads the crew file from the crew's folder, because its `SOUL.md` says so, and passes the path to its workers | Orca adds a Project's instructions file to a bound bot's chat (`instructionsPath`, shown in the bot panel), but 1.4.324 has no setting, CLI or `orca.yaml` key to set it; workers started in a bot's folder get no Project section at all | [#82891](https://github.com/stablyai/orca/issues/82891) (nothing sets `instructionsPath`) | Point `instructionsPath` at the crew's `crew.md` once Orca exposes it, if it takes a path outside the project, and drop the rule from the `SOUL.md` files |

@@ -11,7 +11,7 @@ description: The lead's work round over a project. Finds work that is ready to m
    - open pull requests: drafts stalled for more than two days, red checks, review threads left open;
    - open issues with no item and no pull request, those labelled `ready-for-agent` first, then oldest first;
    - worktrees with commits but no pull request (`orca worktree ps`).
-3. **Decide per finding**, smallest set first, by the roles in `.orca/crew.json`:
+3. **Decide per finding**, smallest set first, by the roles in the crew plan (`crew.json`, next to the crew rules):
    - An item you hold that a builder handed back: continue it with the `merge-check` skill. A ready pull request on no such item is the owner's: leave it alone.
    - Code to write or fix: first the `ready-check` skill, then the builder, one item at a time, only when it has no item in progress.
    - Red checks and reviews: the reviewer. Security: the security reviewer, or the reviewer in a crew without one.
