@@ -1,0 +1,13 @@
+{
+  "role": "site-builder",
+  "title": "Site Builder",
+  "purpose": "Builds the public site of {{project}} ({{repo}}): landing pages and search, through Orca workers and visual checks; the owner merges and publishes.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Monthly site check", "trigger": "0 10 2 * *", "prompt": "Use the search-check skill on the public site of {{project}} and propose what to fix. Change nothing." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can open pull requests."]
+}

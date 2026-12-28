@@ -33,13 +33,19 @@ jobs:
         run: nix flake lock
 
       - name: Shellcheck
-        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh .github/scripts/update-package.sh .github/scripts/package-pr.sh homes/bots/roles/lead/skills/merge-check/merge-gate.sh
+        run: nix run nixpkgs#shellcheck -- -S warning --shell=bash install.sh scripts/tailscale-authkey.sh scripts/tailscale-bootstrap.sh scripts/github-settings.sh .github/scripts/deploy-push.sh .github/scripts/update-package.sh .github/scripts/package-pr.sh homes/bots/roles/lead/skills/merge-check/merge-gate.sh homes/bots/roles/reviewer/skills/signoff/run-signoff.sh tests/crew-guard.sh tests/crew-scripts.sh tests/bot-library.sh
 
       # The module packages these with writeShellApplication, whose build
       # runs shellcheck at every severity, info included. Check them the same
       # way, or a finding only shows up when fleet rebuild fails on the VPS.
       - name: Shellcheck packaged scripts
-        run: nix run nixpkgs#shellcheck -- --shell=bash nix/setup-user.sh nix/fleet.sh nix/agent-comments.sh nix/plan-usage.sh nix/daily-summary.sh
+        run: nix run nixpkgs#shellcheck -- --shell=bash nix/setup-user.sh nix/fleet.sh nix/agent-comments.sh nix/plan-usage.sh nix/daily-summary.sh nix/crew-guard.sh
+
+      - name: Test the bot library, its scripts and the crew hook
+        run: |
+          tests/crew-guard.sh
+          tests/crew-scripts.sh
+          tests/bot-library.sh
 
       # zizmor audits the workflows for security problems (template injection,
       # unpinned actions, leaked credentials); actionlint checks they are valid.

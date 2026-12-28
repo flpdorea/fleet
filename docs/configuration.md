@@ -57,12 +57,13 @@ You can choose an agent's model and effort when you start it in the Orca app (or
 
 ## Claude Code settings
 
-`fleet-setup-<ctx>` merges `homes/claude-settings.json` into `~/.claude/settings.json`. It merges instead of replacing because Orca writes its hooks and status line to the same file. Hooks would be appended to the lists Orca keeps for each event; fleet sets none today, and the `fleet-claude-hook` entries an older version added are dropped on every run. Keys set in the repo win on every rebuild, so a `/config` change to one of them lasts only until the next rebuild; keys the repo doesn't set stay as the user left them. Removing a key from the repo doesn't remove it from the user's file.
+`fleet-setup-<ctx>` merges `homes/claude-settings.json` into `~/.claude/settings.json`. It merges instead of replacing because Orca writes its hooks and status line to the same file. Hooks are appended to the lists Orca keeps for each event, after dropping the ones an earlier run added. Keys set in the repo win on every rebuild, so a `/config` change to one of them lasts only until the next rebuild; keys the repo doesn't set stay as the user left them. Removing a key from the repo doesn't remove it from the user's file.
 
 | Key | Why |
 |---|---|
 | `model: "claude-opus-5-6"` | The default model of every new session. Without it, the account's own default applies, which can be Fable. A model picked for a session (`--model`, `/model`, the Orca app) still wins. Pinned by ID, so a new release is adopted by changing it here. |
 | `env.CLAUDE_CODE_SUBAGENT_MODEL: "claude-sonnet-5-6"` | The default model of subagents, agent team teammates and workflow agents. A model named in the call or in the agent's definition, `inherit` included, still wins. Agents started through Orca are sessions of their own, so they run on `model`. |
+| `hooks.PreToolUse`: `fleet-crew-guard` | In bot crews, keeps signing off to the reviewer and merging to the lead ([Sign-off](bots.md#sign-off)). Other sessions are not affected. |
 | `attribution: false` | No `Co-Authored-By` trailer on commits, no "Generated with Claude Code" line in PR descriptions, no session link. |
 | `spinnerTipsEnabled: false` | No feature tips under the spinner while Claude works. |
 | `feedbackSurveyRate: 0` | No session quality survey. |
