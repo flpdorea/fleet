@@ -32,6 +32,10 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
+| strategist | Positioning, pricing and launch plans, with sources and marked assumptions. Never publishes or spends. | Hand-offs, weekly launch check |
+| site-builder | Landing pages and search, through Orca workers and visual checks. The owner merges and publishes, at every merge level. | Hand-offs, monthly site check |
+| writer | Drafts of posts, emails and product copy, every claim checked. Never publishes or sends. | Hand-offs, weekly ideas |
+| support | Turns user feedback into anonymous issue proposals and drafts replies. Never sends them. | Hand-offs, weekly feedback |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 

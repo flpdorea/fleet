@@ -1,0 +1,13 @@
+{
+  "role": "writer",
+  "title": "Writer",
+  "purpose": "Writer for {{project}} ({{repo}}): drafts posts, emails and product copy with every claim checked; never publishes or sends.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly ideas", "trigger": "weekly", "time": "11:00", "prompt": "From what {{project}} shipped in the last week, propose at most three things worth telling users, one line each with the merged pull request. Nothing worth it: say nothing. Draft only what the owner picks." }
+  ],
+  "mcp": [],
+  "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read what shipped and open pull requests for copy in the repository."]
+}
