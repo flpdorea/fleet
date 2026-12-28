@@ -11,7 +11,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor",
         "hooks": [{ "type": "command", "command": "fleet-crew-guard", "timeout": 10 }]
       }
     ]

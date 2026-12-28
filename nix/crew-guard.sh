@@ -19,21 +19,45 @@ esac
 # "signoff-script", "merge-script", or "cd <folder>". Text a command only
 # carries (a quoted message, a heredoc) is not a command.
 found=$(jq -r '
+  # Drops everything that only carries text, reading left to right as a
+  # shell does, and opens what runs: $(...), `...`, sh -c and eval.
+  def plain:
+    gsub("(?<sh>(?<![\\w-])(?:(?:ba|da|z)?sh(?:\\s+-\\S+)*\\s+-\\w*c|eval))\\s+(?:\u0027(?<a>[^\u0027]*)\u0027|\"(?<b>(?:\\\\.|[^\"\\\\])*)\")
+        |(?<esc>\\\\(?:.|\\n))
+        |(?<note>(?<![^\\s;&|(])\\#[^\\n]*)
+        |(?<!<)<<-?[ \\t]*(?!<)[\"\u0027\\\\]?(?<tag>[\\w.-]+)(?<rest>[^\\n]*)\\n(?:[^\\n]*\\n)*?[ \\t]*\\k<tag>(?=\\n|$)
+        |\u0027(?<s>[^\u0027]*)\u0027
+        |\"(?<d>(?:\\\\(?:.|\\n)|[^\"\\\\])*)\"";
+      if .sh then " ; \(.a // .b | plain) ; "
+      elif .esc then (if .esc == "\\\n" then " " elif .esc | test("\\w") then .esc[1:] else "_" end)
+      elif .note then ""
+      elif .tag then " \(.rest | plain)"
+      elif .s then (if .s | test("\\s") then "TEXT" else .s end)
+      else (.d // "" | gsub("\\\\(?:.|\n)"; "_"))
+        | [scan("\\$\\(((?:[^()]|\\([^()]*\\))*)\\)|`([^`]*)`") | .[] | select(. != null)] as $runs
+        | if $runs | length > 0 then "TEXT ; \($runs | map(plain) | join(" ; ")) ; "
+          elif test("\\s") then "TEXT" else . end
+      end; "x");
   def words: [scan("\\S+")];
-  def unwrap: if length > 0 and (.[0] | test("^(\\w+=.*|if|then|elif|else|while|until|do|!|time|exec|command|env|xargs|nohup|nice|setsid|stdbuf|timeout|-.*|[0-9.]+[smhd]?)$"))
-    then .[1:] | unwrap else . end;
+  # Drops what may come before a command: keywords, wrappers with their
+  # options, variables and redirections.
+  def unwrap: if length == 0 then .
+    elif .[0] == "mise" and (.[1] == "exec" or .[1] == "x") and index("--") then .[index("--") + 1:] | unwrap
+    elif .[0] | test("^(-[suagICS]|[0-9]*[<>]+)$") then .[2:] | unwrap
+    elif .[0] | test("^(\\w+=.*|if|then|elif|else|while|until|do|!|time|exec|command|env|xargs|nohup|nice|setsid|stdbuf|timeout|sudo|coproc|-.*|[0-9]*[<>].*|[0-9.]+[smhd]?)$")
+      then .[1:] | unwrap
+    else . end;
   def positional: if length == 0 then []
     elif .[0] | test("^(-R|--repo|--hostname)$") then .[2:] | positional
     elif .[0] | startswith("-") then .[1:] | positional
     else [.[0]] + (.[1:] | positional) end;
+  # The command word of gh signoff, whose options may come before it.
+  def after_options: if length == 0 then ""
+    elif .[0] | test("^--(commit|url)$") then .[2:] | after_options
+    elif .[0] | test("^(-f|--(commit|url)=.*)$") then .[1:] | after_options
+    else .[0] end;
   (.tool_input.command // "") as $raw
-  | $raw
-  | gsub("\\\\\n"; " ")
-  | gsub("(?<open><<-?[ \t]*[\"\u0027]?(?<tag>\\w+)[^\n]*)\n(?:[^\n]*\n)*?[ \t]*\\k<tag>(?=\n|$)"; .open)
-  | gsub("(?<c>\\s-\\w*c|\\beval)\\s+(?:\u0027(?<s>[^\u0027]*)\u0027|\"(?<d>(?:\\\\.|[^\"\\\\])*)\")"; "\(.c) ; \(.s // .d) ; ")
-  | gsub("\u0027(?<s>[^\u0027]*)\u0027|\"(?<d>(?:\\\\.|[^\"\\\\])*)\"";
-      if .s == null and (.d | test("\\$\\(|`")) then " ; \(.d) ; "
-      else (.s // .d) | if test("\\s") then "TEXT" else . end end)
+  | $raw | plain
   | splits("[;&|(){}`\n]+") | words | unwrap | select(length > 0)
   | if .[0] | test("^((.*/)?(ba)?sh|source|\\.)$") then .[1:] | unwrap else . end | select(length > 0)
   | . as $w
@@ -43,12 +67,12 @@ found=$(jq -r '
     elif ($w[0] | test("^(.*/)?gh$") | not) or any($w[]; . == "--help" or . == "-h") then empty
     else ($w[1:] | positional) as $p
       | if $p[0] == "signoff" then
-          select($w[($w | index("signoff")) + 1] // "" | test("^(status|check|contexts|completion|version|help|--version)$") | not) | "sign"
+          select($w[($w | index("signoff")) + 1:] | after_options | test("^(status|check|contexts|completion|version|help|--version)$") | not) | "sign"
         elif ($p[0] == "pr" or $p[0] == "stack") and $p[1] == "merge" then select($w | index("--disable-auto") | not) | "merge"
         elif $p[0] == "api" then
           (select($raw | test("/statuses/")) | "sign"),
           (select($raw | test("/merges\\b|mergePullRequest|enablePullRequestAutoMerge|mergeBranch")
-            or test("/pulls/[^/\\s]+/merge\\b") and test("\\bPUT\\b"; "i")) | "merge")
+            or test("/pulls/[^/\\s]+/merge\\b") and test("(-X|--method)[ =]*[\"\u0027]?PUT"; "i")) | "merge")
         else empty end
     end' <<<"$input" 2>/dev/null) || exit 0
 grep -qv '^cd ' <<<"$found" || exit 0

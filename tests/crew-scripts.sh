@@ -92,11 +92,23 @@ run=$!
 for _ in $(seq 100); do [ ! -s "$FAKE/pid" ] || break; sleep 0.1; done
 check test -s "$FAKE/pid"
 expect 124 waiting timeout 1 bash "$signoff" o/r "$sha"
+stopping=$SECONDS
 kill "$run"
 wait "$run" || true
+check test $((SECONDS - stopping)) -lt 10
 check test ! -e "/proc/$(cat "$FAKE/pid")"
 check test ! -e "$FAKE/signed"
 check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')"
+
+# A killed run leaves a copy, here with a read-only folder, for the next.
+mkdir -p "$XDG_CACHE_HOME/fleet-signoff/run.dead/x"
+touch "$XDG_CACHE_HOME/fleet-signoff/run.dead/x/y"
+chmod 500 "$XDG_CACHE_HOME/fleet-signoff/run.dead/x"
+# What the checks leave running does not hold the lock.
+commit 'mkdir ro && touch ro/x && chmod 500 ro && setsid sleep 15 >/dev/null 2>&1 &'
+expect 0 SIGNED bash "$signoff" o/r "$sha"
+check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')"
+expect 0 SIGNED timeout 10 bash "$signoff" o/r "$sha"
 
 commit 'echo broken; exit 3'
 expect 1 FAILED bash "$signoff" o/r "$sha"

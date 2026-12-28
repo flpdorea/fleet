@@ -46,7 +46,8 @@ exec 9>"$cache/lock"
 echo "waiting for any other sign-off to finish"
 flock 9
 # Nothing else runs now, so copies left here belong to runs that were killed.
-rm -rf "$cache"/run.* 2>/dev/null || true
+chmod -R u+w "$cache"/run.* 2>/dev/null || true
+rm -rf "$cache"/run.*
 
 free=$(df --output=avail -BM "$cache" | tail -1 | tr -dc 0-9)
 [ "$free" -ge "${SIGNOFF_MIN_FREE_MB:-3000}" ] || error "only $free MB free on the disk"
@@ -97,6 +98,8 @@ limit=${SIGNOFF_TIMEOUT:-5400} started=$SECONDS status=0
 checks=$!
 wait "$checks" || status=$?
 checks=
+# The result is known: a signal must not stop it from being posted.
+trap '' INT TERM HUP
 took=$(((SECONDS - started + 59) / 60))
 
 # In a fork, gh would otherwise pick the parent repository.
