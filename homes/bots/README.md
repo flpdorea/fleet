@@ -20,7 +20,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 ## Placeholders
 
-`SOUL.md`, `CREW.md.tmpl`, and the purpose and automation prompts in `role.json` use these, filled in by the Recruiter:
+`SOUL.md`, `CREW.md.tmpl`, and the purpose and automation prompts in `role.json` use these, filled in by `fleet crew`:
 
 | Placeholder | Value |
 |---|---|
@@ -126,10 +126,10 @@ It is outside the repository, so no pull request can change it. If it calls scri
 
 - `title` is the job title that ends the bot's name.
 - `summary` is what the wizard shows next to it, in 45 characters at most.
-- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so what the owner's account does, which includes the crew's workers and the lead's merges, needs its own `from=me` rule, as the reviewer's automations have.
+- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; `fleet crew setup` adds the crew's repository to each. Orca starts nothing on what the owner does, so what the owner's account does, which includes the crew's workers and the lead's merges, needs its own `from=me` rule, as the reviewer's automations have.
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
-- `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).
+- `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets, which `fleet crew setup` prints.
 
 - `tools`, optional, holds what the role needs only when the crew plan lists that tool.
 

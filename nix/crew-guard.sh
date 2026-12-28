@@ -69,7 +69,7 @@ found=$(jq -r '
     elif ($w[0] | test("^(.*/)?fleet(-crew)?$")) then
       ($w | map(select(startswith("-") | not))) as $p
       | (if $p[0] | endswith("crew") then $p[1:] elif $p[1] == "crew" then $p[2:] else [] end)
-      | select(.[0] | IN("new", "set", "offer")) | "crew"
+      | select(.[0] | IN("new", "set", "offer", "setup")) | "crew"
     elif ($w[0] | test("^(.*/)?gh$") | not) or any($w[]; . == "--help" or . == "-h") then empty
     else ($w[1:] | positional) as $p
       | if $p[0] == "signoff" then

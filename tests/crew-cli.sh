@@ -22,6 +22,11 @@ case "$*" in
   "bot list --json") cat "$FAKE/bots" ;;
   "repo list --json") cat "$FAKE/repos" ;;
   "orchestration send "*) [ ! -e "$FAKE/refuse" ] || { echo "error: no_active_sender_terminal" >&2; exit 1; }; printf '%s\n' "$@" >"$FAKE/sent" ;;
+  "automations list --json") cat "$FAKE/automations" ;;
+  "bot tools --bot "*) cat "$FAKE/tools" ;;
+  "bot set "* | "bot look-around set "* | "automations create "* | "bot tools add "*)
+    [ ! -e "$FAKE/refuse" ] || { echo "error: not connected" >&2; exit 1; }
+    printf '%s|' "$@" >>"$FAKE/calls"; echo >>"$FAKE/calls" ;;
   *) echo "fake orca: $*" >&2; exit 1 ;;
 esac
 ORCA
@@ -261,6 +266,67 @@ check test "$(jq -c '[.project, .merge, .tools, (.bots | map(.name))]' "$crews/m
   '["My Site","peer-review",["grafana","posthog"],["My Site Lead","My Site Analyst","My Site Operator"]]'
 wizard 1
 says "no GitHub project without a crew"
+
+# setup: a new bot gets everything its role says, with its automations off.
+echo '{"ok":true,"result":{"bots":[{"id":"a1","name":"App Lead","agent":"claude"},{"id":"s1","name":"My Site Analyst","agent":"codex"}]}}' >"$FAKE/bots"
+echo '{"ok":true,"result":{"automations":[{"name":"Work round","bot":{"botId":"other"}},{"name":"x"}]}}' >"$FAKE/automations"
+echo '{"ok":true,"result":{"own":[],"inherited":[]}}' >"$FAKE/tools"
+lead=$HOME/.orca/bots/lead
+mkdir -p "$lead/memory" "$lead/skills/old"
+echo mine >"$lead/memory/note.md"
+echo old >"$lead/skills/old/SKILL.md"
+run 1 setup "App Boss"
+says "no crew has a bot named"
+run 1 setup "App Maker"
+says "does not exist in Orca yet"
+run 2 setup
+run 0 setup "App Lead" --dry-run
+says "+# App Lead"
+says "Connect GitHub"
+check test ! -e "$FAKE/calls"
+check test -e "$lead/skills/old"
+# Orca refuses at first: the next run still sets what a first one does.
+touch "$FAKE/refuse"
+run 1 setup "App Lead"
+says "SOUL.md and skills: not written"
+check test -e "$lead/skills/old"
+rm "$FAKE/refuse"
+run 0 setup "App Lead"
+says "added the automation 'Work round', off"
+check grep -qF "$crews/me/app/crew.md" "$lead/SOUL.md"
+check test -z "$(grep '{{' "$lead/SOUL.md")"
+check diff -r "$FLEET_BOTS/roles/lead/skills" "$lead/skills"
+check test -w "$lead/skills/crew-round/SKILL.md"
+check grep -qx mine "$lead/memory/note.md"
+check test "$(cat "$HOME"/.local/state/fleet/crew-setup/lead-*/skills/old/SKILL.md)" = old
+check grep -qxF "bot|look-around|set|--bot|App Lead|--on|" "$FAKE/calls"
+check grep -qF -- "--on|github.issue_opened in=Me/App|" "$FAKE/calls"
+check grep -qF -- "--trigger|weekly|--time|15:00|--day|5|" "$FAKE/calls"
+check test "$(grep -c '^automations' "$FAKE/calls")" = 5
+check test "$(grep '^automations' "$FAKE/calls" | grep -c -- '--runs-in|new|--results-to|chat|--disabled|')" = 5
+# Again, it only adds what is missing and leaves its settings alone.
+rm "$FAKE/calls"
+jq -n --slurpfile role "$FLEET_BOTS/roles/lead/role.json" '{ok: true, result: {automations: [$role[0].automations[1:][] | {name, bot: {botId: "a1"}}]}}' >"$FAKE/automations"
+run 0 setup "App Lead"
+check test "$(wc -l <"$FAKE/calls")" = 1
+check grep -q "Work round" "$FAKE/calls"
+jq '.result.automations += [{name: "Work round", bot: {botId: "a1"}}]' "$FAKE/automations" >"$work/list" && cp "$work/list" "$FAKE/automations"
+run 0 setup "App Lead"
+says "nothing to change"
+# A tool of the plan brings its MCP server, one it dropped leaves a note, and
+# what Orca refuses is reported.
+mkdir "$HOME/.orca/bots/site"
+echo '{"id":"s1"}' >"$HOME/.orca/bots/site/bot.json"
+run 0 setup "My Site Analyst"
+check grep -qF "bot|tools|add|https://mcp.posthog.com/mcp?readonly=true|--name|posthog|--bot|My Site Analyst|" "$FAKE/calls"
+says "it runs on codex"
+says 'connect posthog --bot "My Site Analyst"'
+echo '{"ok":true,"result":{"own":[{"name":"posthog"}]}}' >"$FAKE/tools"
+run 0 set "my site" --tools grafana
+check test "$(crew setup "My Site Analyst" --json | jq -r '.notes | map(select(contains("tools rm posthog"))) | length')" = 1
+touch "$FAKE/refuse"
+run 1 setup "My Site Analyst"
+says "Weekly numbers', off: error: not connected"
 
 [ "$failed" = 0 ] || exit 1
 echo "crew-cli: $count cases passed"
