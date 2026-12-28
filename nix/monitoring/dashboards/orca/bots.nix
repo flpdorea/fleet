@@ -303,8 +303,9 @@ d.dashboard {
     (d.bargauge {
       title = "Task duration";
       description = "How long each bot's tasks ran until the agent's turn ended: the median, and the time 9 tasks in 10 stay under. The plugin measures in buckets, so these are estimates, and only of the tasks in the bot's home: the plugin does not say which bot a duration belongs to, so a bot's workers are never counted here, and a bot named like a project that has worktrees or folders shows none.";
-      # One query, so the bars keep their order from one load to the next.
-      targets = [ (d.promInstant ''label_replace(${taskQuantile "0.5"}, "of", "median", "", "") or label_replace(${taskQuantile "0.9"}, "of", "90%", "", "")'' "{{bot}} · {{of}}") ];
+      # One sorted query, so the bars keep their order from one load to the
+      # next: the medians, longest first, then the 90% marks.
+      targets = [ (d.promInstant ''sort_desc(label_replace(${taskQuantile "0.5"}, "of", "median", "", "")) or sort_desc(label_replace(${taskQuantile "0.9"}, "of", "90%", "", ""))'' "{{bot}} · {{of}}") ];
       unit = "s";
       max = null;
       thresholds = d.oneColor "purple";
@@ -334,12 +335,12 @@ d.dashboard {
       ];
       sortBy = [{ displayName = "API value"; desc = true; }];
       overrides = [
-        # Wide enough for every figure and for a whole session id: on a
-        # phone the table scrolls sideways.
+        # Wide enough for every figure, and a fixed width that fits a whole
+        # session id: on a phone the table scrolls sideways.
         (d.override "/.*/" { "custom.minWidth" = 95; })
         (d.override "API value" { unit = "currencyUSD"; decimals = 2; })
         (d.override "Active time" { unit = "s"; decimals = 0; })
-        (d.override "Session" { links = [ c.sessionLink ]; "custom.minWidth" = 300; })
+        (d.override "Session" { links = [ c.sessionLink ]; "custom.width" = 335; })
         (d.override "Tokens" { "custom.cellOptions" = { type = "gauge"; mode = "basic"; valueDisplayMode = "text"; }; color = { mode = "continuous-BlYlRd"; }; })
       ];
       w = 24;
