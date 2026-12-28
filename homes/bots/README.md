@@ -10,6 +10,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 | Path | What it is |
 |---|---|
+| `crew.example.json` | A crew plan: who is in a crew and what it may merge. Each project has its own, committed as `.orca/crew.json`. |
 | `CREW.md.tmpl` | The rules every bot of a crew follows. It is committed to the project's repository as `.orca/crew.md`; each bot's `SOUL.md` tells it to read that file in the project's checkout before any work. |
 | `roles/<role>/SOUL.md` | The bot's persona and limits, written to `~/.orca/bots/<folder>/SOUL.md` |
 | `roles/<role>/role.json` | The rest of its setup: offer text, agent, effort, look-around, automations, MCP servers, extra steps for the owner |
@@ -22,18 +23,36 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 | Placeholder | Value |
 |---|---|
-| `{{name}}` | The bot's name |
-| `{{project}}` | The project's short name, such as `clipper` |
+| `{{name}}` | The bot's name, such as `Hookhouse Builder` |
+| `{{project}}` | The project's short name, such as `Hookhouse` |
 | `{{repo}}` | Its GitHub repository, `owner/name` |
 | `{{checkout}}` | Its local checkout on this machine |
-| `{{crew}}` | Every member, as `Name (role)`, comma-separated |
-| `{{orchestrator}}` | The orchestrator's name |
+
+## Crew plan
+
+`.orca/crew.json` in a project says who its crew is and what it may merge. The Recruiter writes it, the bots read it, and the owner changes it through a pull request.
+
+```json
+{
+  "project": "Hookhouse",
+  "repo": "flpdorea/hookhouse",
+  "merge": "low-risk",
+  "bots": [
+    { "role": "lead", "name": "Hookhouse Lead" },
+    { "role": "builder", "name": "Hookhouse Builder" }
+  ]
+}
+```
+
+- `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
+- `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
 
 ## role.json
 
 ```json
 {
   "role": "builder",
+  "title": "Builder",
   "purpose": "One sentence: the offer card's purpose and the first line of SOUL.md.",
   "agent": "claude",
   "effort": "high",
@@ -47,7 +66,8 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 }
 ```
 
-- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so pull requests the owner or the crew's workers open need their own `from=me` rule, as the guardian's review has.
+- `title` is the job title that ends the bot's name.
+- `trigger` takes what `orca automations create --trigger` takes: a preset (`hourly`, `daily`, `weekdays`, `weekly`, with `time` and `day`), a cron expression or an RRULE. `on` takes a `<source>.<event>`, or a list of them with filters such as `from=me`; the Recruiter adds the crew's repository from `orca automations trigger-options` to each. Orca starts nothing on what the owner does, so what the owner's account does, which includes the crew's workers and the lead's merges, needs its own `from=me` rule, as the reviewer's automations have.
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
 - `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).

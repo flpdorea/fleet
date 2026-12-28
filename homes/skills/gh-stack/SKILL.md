@@ -83,7 +83,7 @@ gh stack merge --yes --squash      # atomic: all PRs merge, or none do
 gh stack sync --prune              # afterwards: update trunk, drop merged local branches
 ```
 
-Use the merge method the repository requires (check its settings or CONTRIBUTING; fleet requires squash). `gh stack merge <pr>` merges only up to that PR, for the rare case where the lower part must land first; only do that if the user asks. Merging is the user's call like any merge: don't run it unasked. Draft PRs can't be merged, so `gh stack submit --open` first.
+Use the merge method the repository requires (check its settings or CONTRIBUTING; fleet requires squash). `gh stack merge <pr>` merges only up to that PR, for the rare case where the lower part must land first; only do that if the user asks. Merging is the user's call like any merge: don't run it unasked. The one exception is a bot crew's lead, whose `merge-check` skill merges through its own script. Draft PRs can't be merged, so `gh stack submit --open` first.
 
 Never merge stack PRs one by one with `gh pr merge`.
 
