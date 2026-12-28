@@ -19,6 +19,11 @@
 - In frontend work, when the look or behavior of some UI is still open, prototype it with the `ui-prototype` skill before implementing it. Once the UI runs, I point at what to change with the Design Mode of Orca's browser.
 - Draft GitHub issues in the chat: show the issue first, then file it with `gh issue create` once I approve, as markdown that fills the repository's issue template, with images attached through `gh --attach`.
 
+## Models
+
+- Opus 5.6 is the default for sessions, including the agents you start through Orca. Sonnet 5.6 is the default for subagents. Settings already do both, so don't pass a model.
+- Fable 5.2 is opt-in: use it only when I ask for it by name, for that task only.
+
 ## Git
 
 - Commit messages follow Conventional Commits: `type(scope): summary`, such as `fix(nix): ...` or `docs: ...`.

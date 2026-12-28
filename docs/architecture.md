@@ -6,7 +6,7 @@
 |---|---|
 | Orca's `orchestration` and `orca-cli` skills | Installed globally for Claude Code in each context, so an agent can drive Orca or dispatch work to other agents when asked. |
 | [Orca](https://github.com/stablyai/orca) | Owns each agent's git worktree and terminal, and its GitHub integration. Runs headless on the VPS (`orca-ide serve`); the Orca app on your Mac or phone is just a client. |
-| Claude Code | The harness of both contexts, each with its own account. Uses Claude Opus 5.5 and Fable 5.1. |
+| Claude Code | The harness of both contexts, each with its own account. Uses Claude Opus 5.6 for sessions and Sonnet 5.6 for their subagents; Fable 5.2 only on request. |
 | NixOS + this flake | Declares the whole machine and pins every version. |
 | Tailscale | Private network between the VPS and your devices. Orca is only reachable through it. |
 
@@ -15,7 +15,7 @@
 ```mermaid
 flowchart LR
     app["Orca app on Mac/phone"] -- tailnet --> serve["orca-serve-personal<br/>port 6768, user personal"]
-    serve -- "worktree + terminal" --> a1["claude agent<br/>Opus/Fable"]
+    serve -- "worktree + terminal" --> a1["claude agent<br/>Opus/Sonnet"]
     serve -- "worktree + terminal" --> a2["claude agent"]
     serve --> more["..."]
 ```
