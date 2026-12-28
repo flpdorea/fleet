@@ -35,6 +35,14 @@ let
     text = builtins.readFile ./agent-comments.sh;
   };
 
+  # Claude Code hook that keeps signing and merging to the right bots of a
+  # crew (homes/claude-settings.json runs it by name).
+  crewGuard = pkgs.writeShellApplication {
+    name = "fleet-crew-guard";
+    runtimeInputs = with pkgs; [ coreutils gnugrep gnused jq git ];
+    text = builtins.readFile ./crew-guard.sh;
+  };
+
   setupScript = pkgs.writeShellApplication {
     name = "fleet-setup-user";
     runtimeInputs = (with pkgs; [ coreutils gnused gnugrep jq procps git gh bash nodejs_22 mise ]) ++ [ agents.orca agents.claude-code ];
@@ -225,7 +233,7 @@ in
         # agent-browser: headless browser for agents (visual-validation skill),
         # wrapped with its own Nix Chromium. gcx: Grafana from the command line,
         # pointed at this machine's Grafana by monitoring.nix.
-        ++ [ agents.orca agents.claude-code agents.agent-browser agents.gcx fleetCli ];
+        ++ [ agents.orca agents.claude-code agents.agent-browser agents.gcx fleetCli crewGuard ];
 
       # Per-user PATH (mise shims first) and global npm prefix, no sudo needed.
       environment.extraInit = ''
