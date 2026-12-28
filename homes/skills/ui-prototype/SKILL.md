@@ -1,6 +1,6 @@
 ---
 name: ui-prototype
-description: Prototype and iterate on web UI before implementing it. Renders React components (the project's real ones or quick sketches) as HTML pages inline in the Orca chat, with alternatives side by side, their states and viewports, and screenshots of the current app, then asks the user to pick a direction with AskUserQuestion. Use during frontend work whenever the look or behavior of a screen or component is still open, the user asks to prototype, mock up, sketch, explore options or "try a few versions" of some UI, or wants to see a component before it is built; also to iterate on an existing component's design. Not for checking a finished change for regressions: that is `visual-validation`.
+description: Prototype and iterate on web UI before implementing it. Renders React components (the project's real ones or quick sketches) as HTML pages inline in the Orca chat, with alternatives side by side, their states and viewports, and screenshots of the current app, then asks the user to pick a direction with AskUserQuestion. Use during frontend work whenever the look or behavior of a screen or component is still open, the user asks to prototype, mock up, sketch, explore options or "try a few versions" of some UI, or wants to see a component before it is built; also to iterate on an existing component's design. Not for checking a finished change for regressions; that is `visual-validation`.
 ---
 
 # UI prototype

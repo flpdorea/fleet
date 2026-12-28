@@ -35,9 +35,18 @@
 - PR bodies: when the repository has a pull request template (such as `.github/pull_request_template.md`), fill it in. Otherwise keep the body short: what changed and why.
 - No AI attribution in commits or PRs: no `Co-Authored-By` trailer and no "Generated with" line.
 
+## Building
+
+- Ask everything before the ticket is ready; after that, just work. A ticket is ready when it says what done means and where it is tested. Once it is, stop only for what these rules leave to me.
+- `/to-spec` and `/to-tickets` need no setup skill. Unless the project names another tracker, theirs is the repository's GitHub issues, through `gh`: tickets are sub-issues of the spec (`--parent`), blocked with `--blocked-by`, and labelled `ready-for-agent` (create the label if it is missing). Show me the issues before filing them, as above.
+- Logic worth testing is written test-first (`tdd`). Test at the seams the ticket names; without any, and with me away, use the highest existing one and say so in the PR.
+- Something is broken and the cause isn't obvious: `diagnosing-bugs`, before changing code. After two failed fixes, stop fixing: test the assumption both shared.
+- When a mistake could come back, prefer a check that catches it (test, lint, type, hook) over a written rule.
+
 ## Review
 
-- After a worthwhile implementation, before calling it done, use the `auto-review` skill: a second Claude agent, started through Orca orchestration, reviews the diff and you fix what it finds.
+- Before calling a change to behavior done, use the `verify` skill: run the real thing and put the evidence in the PR. Passing tests alone are not proof.
+- After a worthwhile implementation, before calling it done, use the `auto-review` skill: a second Claude agent, started through Orca orchestration, checks that the change is correct, matches the request and survives being run, and you fix what it finds.
 - Any change that can alter what users see in a web UI is not done until it passes the `visual-validation` skill: a second Claude agent, started through Orca orchestration (a subagent outside Orca), compares before and after across viewports, color schemes and states, and the before/after screenshots go into the PR body.
 
 ## Third-party content

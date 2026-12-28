@@ -13,7 +13,7 @@ Your global setup is not yours to edit in place. It is declared in the fleet rep
 | Settings | `homes/claude-settings.json` | merged into `~/.claude/settings.json` |
 | Skills | `homes/skills/<name>/` | `~/.claude/skills/<name>/` |
 
-Anthropic's `skill-creator`, Matt Pocock's `grill-me` and `grilling`, and Orca's `orca-cli` and `orchestration` skills are installed by the same service but not stored in `homes/skills`; don't copy them there.
+Anthropic's `skill-creator`, Matt Pocock's skills (listed in `pocockSkills` in `nix/module.nix`; add one there to install it), and Orca's `orca-cli` and `orchestration` skills are installed by the same service but not stored in `homes/skills`; don't copy them there.
 
 So every change to yourself is a pull request to fleet. The user reviews and merges it, then runs `fleet-rebuild` as root on the VPS to apply it.
 
@@ -30,7 +30,7 @@ To spot repeats across sessions, keep count in memory: when the user gives an in
 1. **Get a clean checkout of fleet.** Never work in the main checkout of another session. If the fleet repo is in Orca, create a new worktree for it (see the `orca-cli` skill); otherwise clone it into a new temporary directory with `gh repo clone flpdorea/fleet`. Create a branch from `main`.
 2. **Edit the right file.**
    - A rule: add it to `homes/CLAUDE.md`, in the section where it fits, in the same terse style. Keep that file short; anything longer than a few lines belongs in a skill.
-   - A skill: load the `skill-creator` skill and follow it to write `homes/skills/<name>/SKILL.md` (plus any scripts or references). Skill names are lowercase with hyphens. The description decides when the skill triggers, so say what it does and when to use it.
+   - A skill: load the `skill-creator` skill, and `writing-for-agents` for the wording, and follow them to write `homes/skills/<name>/SKILL.md` (plus any scripts or references). Skill names are lowercase with hyphens. The description decides when the skill triggers, so say what it does and when to use it.
    - A setting: add the key to `homes/claude-settings.json` and add a row to the settings table in `docs/configuration.md` saying why.
 3. **Update the docs** when the change is visible to someone reading the repo: the skills table in `docs/configuration.md` for a new skill, the README layout if you add a directory.
 4. **Commit, push, open a draft PR**, following the global git rules (Conventional Commits such as `feat(claude): ...`, English, no AI attribution). In the body, say what changes in your behavior and why, including the repeated instruction that prompted it, if any.
