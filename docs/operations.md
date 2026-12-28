@@ -57,7 +57,7 @@ fleet alerts            # as root: set, test and apply the Discord webhooks
 
 Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. Claude's status page shows on the Claude Code and API dashboards, and its incidents as red regions on their graphs. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
 
-The Bots dashboard filters by context and bot, and needs the [Orca plugin](#orca-plugin-orca-otel-exporter), which says where each session ran. A session counts for a bot when it ran in the bot's home (`~/.orca/bots/<name>`). The workers a bot starts run in their own worktrees: they count for the bot only once the plugin's polling tags them with it (`orca_bot`), and as worktrees until then. Sessions from before the plugin ran have no workspace and count for no bot.
+The Bots dashboard filters by context and bot, and needs the [Orca plugin](#orca-plugin-orca-otel-exporter), which says where each session ran. A session counts for a bot when it ran in the bot's home (`~/.orca/bots/<name>`). The workers a bot starts run in their own worktrees: they count for the bot only once the plugin's polling tags them with it (`orca_bot`), which fleet turns on with monitoring (see the plugin's workarounds below), and as worktrees until then and for the sessions from before it. Sessions from before the plugin ran have no workspace and count for no bot.
 
 Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), plus a daily summary; `fleet alerts` sets the webhooks, as root ([Alerts](configuration.md#alerts)).
 
