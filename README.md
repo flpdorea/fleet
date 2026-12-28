@@ -11,8 +11,8 @@ Under the hood: [Orca](https://github.com/stablyai/orca) runs headless to host t
 
 | Context | Linux user | Agents | Models | Orca port |
 |---|---|---|---|---|
-| `personal` | `personal` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6768 |
-| `work` | `work` | Claude Code | Claude Opus 5.5 / Fable 5.1 | 6769 |
+| `personal` | `personal` | Claude Code | Claude Opus 5.6 / Sonnet 5.6 (Fable 5.2 on request) | 6768 |
+| `work` | `work` | Claude Code | Claude Opus 5.6 / Sonnet 5.6 (Fable 5.2 on request) | 6769 |
 
 The whole machine is declared in this flake: users, firewall, Tailscale, both Orca servers, and every version (pinned in `flake.lock` and `pkgs/`). Orca, Claude Code and agent-browser are packaged in `pkgs/` from their upstream releases, each pinned by version and hash, and so is fleet's Orca plugin, [orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter).
 
