@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Runs the reviewer's run-signoff.sh and the lead's merge-gate.sh against a
-# fake gh and a local repository, without GitHub.
+# fake gh and a local repository, without GitHub, and the efficiency analyst's
+# usage.sh against a fake gcx, without Grafana.
 #
 #   tests/crew-scripts.sh
 set -euo pipefail
 roles=$(cd "$(dirname "$0")/.." && pwd)/homes/bots/roles
 signoff=$roles/reviewer/skills/signoff/run-signoff.sh
 gate=$roles/lead/skills/merge-check/merge-gate.sh
+usage=$roles/efficiency-analyst/skills/efficiency-report/usage.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME=$work/home XDG_CACHE_HOME=$work/cache GATE_SLEEP=0 SIGNOFF_MIN_FREE_MB=1 FAKE=$work/fake SECRET_TOKEN=leak
@@ -154,6 +156,50 @@ expect 0 OK bash "$gate" o/r "3:$sha"
 expect 0 MERGED bash "$gate" --merge o/r "3:$sha"
 echo '{"merge":"peer-review","signoff":"signoff"}' >"$crew/crew.json"
 expect 1 OWNER bash "$gate" --merge o/r "3:$sha"
+
+# usage.sh: every query is written down, one per line.
+cat >"$work/bin/gcx" <<'GCX'
+#!/usr/bin/env bash
+query=$*
+echo "${query//$'\n'/ }" >>"$FAKE/queries"
+case "$*" in
+  *"$(cat "$FAKE/gcx-fails")"*) exit 1 ;;
+  *"$(cat "$FAKE/gcx-empty")"*) echo '{"status":"success","data":{"result":[]}}' ;;
+  *skill_activated*) echo '{"status":"success","data":{"result":[{"metric":{"skill_name":"used"},"value":[1,"2"]}]}}' ;;
+  *) echo '{"status":"success","data":{"result":[{"metric":{"x":"r"},"value":[1,"86400"]}]}}' ;;
+esac
+GCX
+chmod +x "$work/bin/gcx"
+fake() { echo "${1:-nothing}" >"$FAKE/gcx-fails"; echo "${2:-nothing}" >"$FAKE/gcx-empty"; : >"$FAKE/queries"; }
+mkdir -p "$HOME/.claude/skills/used" "$HOME/.claude/skills/idle"
+touch "$HOME/.claude/skills/used/SKILL.md" "$HOME/.claude/skills/idle/SKILL.md"
+echo '{"bots":[{"role":"lead","name":"R Lead"}]}' >"$crew/crew.json"
+fake
+expect 0 "installed skill not used" bash "$usage" o/r
+check test "$(bash "$usage" o/r | grep -c 'installed skill not used')" = 1
+check grep -q 'R Lead' <(bash "$usage" O/R)
+# Without --machine, no query reaches beyond this user, and none asks for log lines.
+me=$(id -un)
+fake; bash "$usage" o/r >/dev/null
+check test "$(tail -n +2 "$FAKE/queries" | grep -cvE "(fleet_context|user_name)=\"$me\"")" = 0
+check test "$(grep -c 'logs query' "$FAKE/queries")" = 0
+fake; bash "$usage" --machine o/r >/dev/null
+check test "$(grep -c 'logs query' "$FAKE/queries")" = 0
+check grep -q 'fleet_context!=""' "$FAKE/queries"
+fake commit_count
+expect 1 "FAILED: commits" bash "$usage" o/r
+fake nothing api_error
+check grep -qP 'failed model requests\t-\tnone' <(bash "$usage" o/r)
+fake min_over_time
+expect 3 "NO DATA" bash "$usage" o/r
+fake nothing min_over_time
+expect 3 "NO DATA" bash "$usage" o/r
+fake
+expect 2 usage bash "$usage"
+expect 2 usage bash "$usage" --days 0 o/r
+expect 2 usage bash "$usage" --days 91 o/r
+expect 2 usage bash "$usage" 'o/r"} or up'
+check test ! -s "$FAKE/queries"
 
 [ "$failed" = 0 ] || exit 1
 echo "crew-scripts: $count cases passed"

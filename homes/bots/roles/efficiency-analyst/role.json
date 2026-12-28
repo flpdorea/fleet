@@ -1,0 +1,18 @@
+{
+  "role": "efficiency-analyst",
+  "title": "Efficiency Analyst",
+  "summary": "Finds wasted tokens and bottlenecks",
+  "purpose": "Efficiency analyst of {{project}} ({{repo}}): finds wasted tokens, bottlenecks, skills that are unused or misfire, and drift from the project's goals; proposes at most three improvements a week and changes nothing.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly efficiency report", "trigger": "weekly", "day": 1, "time": "10:00", "prompt": "Use the efficiency-report skill for the weekly report of {{project}}. Three proposals at most, none when nothing is worth one." }
+  ],
+  "mcp": [],
+  "ownerSteps": [
+    "Connect GitHub in the bot's Connectors, so it can read pull requests, checks and issues.",
+    "Leave the lead's Learn pass automation off: looking for repeated mistakes is this bot's job.",
+    "If alerts about usage or cost should wake it, add a webhook automation for it in Orca and point the alerting tool's contact point at that webhook URL."
+  ]
+}

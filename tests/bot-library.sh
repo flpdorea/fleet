@@ -33,7 +33,8 @@ jq -e --argjson roles "$(jq -s 'map(.role)' homes/bots/roles/*/role.json)" --arg
   bad "homes/bots/wizard.json: its order, starters or tools do not match the roles"
 [ -z "$(jq -r .title homes/bots/roles/*/role.json | sort | uniq -d)" ] || bad "two roles share a title"
 
-unknown=$(grep -rnoE '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout|crew)\}\}$' || true)
+# Scripts are copied as they are; {{ }} there is a query's own syntax.
+unknown=$(grep -rnoE --exclude='*.sh' '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout|crew)\}\}$' || true)
 [ -z "$unknown" ] || bad "unknown placeholders: $unknown"
 
 for file in homes/skills/*/SKILL.md homes/bots/roles/*/skills/*/SKILL.md; do

@@ -81,7 +81,7 @@ In a crew, each step has a bot:
 | Prove | Builder's workers | `verify`, `auto-review`, `visual-validation` and `pr-babysit`. The builder hands back evidence for each thing the ticket asked. |
 | Judge | Reviewer | A verdict on the exact commit, including its `proof-check`: does the evidence show what was asked? |
 | Merge | Lead | Merges or asks you, as the crew's [merge level](bots.md#merge-levels) says. |
-| Learn | Lead | Monthly, its `learn-pass` proposes a check for each mistake that happened more than once, or a rule where no check can work. You decide. |
+| Learn | Lead, or the efficiency analyst in a crew that has one | Monthly, the lead's `learn-pass` proposes a check for each mistake that happened more than once, or a rule where no check can work. The efficiency analyst's weekly report also covers token use, waiting and unused skills. You decide. |
 
 ## Changing it
 
