@@ -77,7 +77,7 @@ In a crew, each step has a bot:
 | Step | Bot | What it does |
 |---|---|---|
 | Decide | You, then the lead | You plan. The lead's `ready-check` lets a ticket through only if it says what done means and where it is tested; otherwise it asks you everything missing at once. |
-| Build | Builder | Starts one Orca worker per pull request, told to use `tdd`, or `diagnosing-bugs` for a bug. |
+| Build | Builder, or the site builder for public pages | Starts one Orca worker per pull request, told to use `tdd`, or `diagnosing-bugs` for a bug. The site builder hands its pull requests to you. |
 | Prove | Builder's workers | `verify`, `auto-review`, `visual-validation` and `pr-babysit`. The builder hands back evidence for each thing the ticket asked. |
 | Judge | Reviewer | A verdict on the exact commit, including its `proof-check`: does the evidence show what was asked? |
 | Merge | Lead | Merges or asks you, as the crew's [merge level](bots.md#merge-levels) says. |
