@@ -9,12 +9,7 @@ You merge only what a builder of your crew handed back to you on an item you now
 
 `<repo>` is the crew's repository, `owner/name`.
 
-1. **Read the rules** from the default branch on GitHub, not the checkout, which may be on another branch:
-
-   ```bash
-   gh api -H 'Accept: application/vnd.github.raw' repos/<repo>/contents/.orca/crew.md
-   gh api -H 'Accept: application/vnd.github.raw' repos/<repo>/contents/.orca/crew.json | jq -r .merge
-   ```
+1. **Read the rules**: the crew file your SOUL.md names, and `merge` in the crew plan, `crew.json`, next to it.
 
    At `peer-review`, or with a file or level missing: step 5.
 2. **Judge the change** from `gh pr diff <n> --repo <repo>`, not its title or description, against the Merging section. If it is the owner's to merge: step 5.

@@ -19,7 +19,7 @@ for dir in homes/bots/roles/*/; do
     and all(.automations[]; .prompt and .name and (.trigger or .on)) and all(.mcp[]; .name and .source) and (.ownerSteps | type == "array")
     and all((.tools // {})[]; (.ownerSteps | type == "array") and (.mcp | type == "array"))' "$dir/role.json" >/dev/null ||
     bad "$dir/role.json: broken, or its role is not '$role'"
-  grep -qF '.orca/crew.md' "$dir/SOUL.md" || bad "$dir/SOUL.md does not name the crew file, so fleet-crew-guard would not know the bot"
+  grep -qF '{{crew}}/crew.md' "$dir/SOUL.md" || bad "$dir/SOUL.md does not name the crew file, so fleet-crew-guard would not know the bot"
   grep -q "^| $role |" docs/bots.md || bad "docs/bots.md has no row for $role"
   [[ $team == *"$role"* && $staff == *"$role"* ]] || bad "bot-team does not list $role"
   [ "$role" = lead ] || grep -qi "${role//-/[ -]}" "$round" || bad "crew-round sends nothing to $role"
@@ -29,7 +29,7 @@ for dir in homes/bots/roles/*/; do
 done
 [ -z "$(jq -r .title homes/bots/roles/*/role.json | sort | uniq -d)" ] || bad "two roles share a title"
 
-unknown=$(grep -rnoE '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout)\}\}$' || true)
+unknown=$(grep -rnoE '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout|crew)\}\}$' || true)
 [ -z "$unknown" ] || bad "unknown placeholders: $unknown"
 
 for file in homes/skills/*/SKILL.md homes/bots/roles/*/skills/*/SKILL.md; do

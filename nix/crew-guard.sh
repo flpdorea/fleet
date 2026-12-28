@@ -79,14 +79,15 @@ grep -qv '^cd ' <<<"$found" || exit 0
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || exit 0
 
 # A bot's session starts in its own folder, ~/.orca/bots/<name>, which holds
-# the skills of its role. The SOUL.md of a crew's bot names its crew file.
+# the skills of its role. The SOUL.md of a crew's bot names its crew file,
+# <crews>/<owner>/<repo>/crew.md.
 bot=
 for dir in "${CLAUDE_PROJECT_DIR:-}" "$cwd"; do
   case $dir in
     "$HOME"/.orca/bots/?*)
       name=${dir#"$HOME"/.orca/bots/}
       home=$HOME/.orca/bots/${name%%/*}
-      ! grep -qsF '.orca/crew.md' "$home/SOUL.md" || bot=$home
+      ! grep -qsE 'fleet/crews/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/crew\.md' "$home/SOUL.md" || bot=$home
       break
       ;;
   esac
@@ -100,8 +101,11 @@ if [ -z "$bot" ]; then
       /*) ;;
       *) dir=$cwd/$dir ;;
     esac
-    top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || continue
-    [ ! -f "$top/.orca/crew.json" ] || crew=true
+    # A project has a crew when the repository of one of its remotes does.
+    while read -r repo; do
+      [ ! -f "$HOME/.config/fleet/crews/$repo/crew.json" ] || crew=true
+    done < <(git -C "$dir" config --get-regexp '^remote\..*\.url$' 2>/dev/null |
+      sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\L\1#p')
   done < <(echo .; sed -n 's/^cd //p' <<<"$found")
   $crew || exit 0
 fi

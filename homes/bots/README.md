@@ -10,8 +10,8 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 | Path | What it is |
 |---|---|
-| `crew.example.json` | A crew plan: who is in a crew and what it may merge. Each project has its own, committed as `.orca/crew.json`. |
-| `CREW.md.tmpl` | The rules every bot of a crew follows. It is committed to the project's repository as `.orca/crew.md`; each bot's `SOUL.md` tells it to read that file in the project's checkout before any work. |
+| `crew.example.json` | A crew plan: who is in a crew and what it may merge. Each crew has its own, `crew.json` in the [crew's folder](#crew-folder). |
+| `CREW.md.tmpl` | The rules every bot of a crew follows. Filled in, it becomes `crew.md` in the [crew's folder](#crew-folder); each bot's `SOUL.md` tells it to read that file before any work. |
 | `roles/<role>/SOUL.md` | The bot's persona and limits, written to `~/.orca/bots/<folder>/SOUL.md` |
 | `roles/<role>/role.json` | The rest of its setup: offer text, agent, effort, look-around, automations, MCP servers, extra steps for the owner |
 | `recruiter/` | The Recruiter's own `SOUL.md` and `role.json` |
@@ -27,10 +27,23 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 | `{{project}}` | The project's short name, such as `Hookhouse` |
 | `{{repo}}` | Its GitHub repository, `owner/name` |
 | `{{checkout}}` | Its local checkout on this machine |
+| `{{crew}}` | The [crew's folder](#crew-folder), as a full path |
+
+## Crew folder
+
+A crew's files live on the machine its bots run on, in `~/.config/fleet/crews/<owner>/<repo>/` (the GitHub repository's name, in lower case), and never in the project's repository:
+
+| File | What it is |
+|---|---|
+| `crew.json` | The [crew plan](#crew-plan) |
+| `crew.md` | The crew rules, `CREW.md.tmpl` filled in |
+| the script `signoff` names | Only with a [sign-off](#sign-off-script) |
+
+The folder and its files are read-only, so a bot can't change them by mistake. Only the owner decides a change to them. fleet makes no backup of them.
 
 ## Crew plan
 
-`.orca/crew.json` in a project says who its crew is and what it may merge. The Recruiter writes it, the bots read it, and the owner changes it through a pull request.
+`crew.json` in the crew's folder says who is in a crew and what it may merge. The Recruiter writes it after the owner's yes, and the bots read it.
 
 ```json
 {
@@ -48,12 +61,12 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 - `tools`, optional, lists the outside services the crew uses, by the names in [Optional tools](#optional-tools). Missing means none.
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
-- `signoff`, optional, names a script under `.orca/` that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
+- `signoff`, optional, names a script in the crew's folder that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
 
 ## Sign-off script
 
-The script `signoff` names, such as `.orca/signoff`, is the project's own: an executable that runs every check and exits 0 only if all pass. The reviewer's `run-signoff.sh` runs it:
+The script `signoff` names, such as `signoff`, is an executable in the crew's folder that runs every check of the project and exits 0 only if all pass. The reviewer's `run-signoff.sh` runs it:
 
 - in a clean clone of the commit, as the folder it starts in, with nothing installed yet;
 - with a clean environment: the usual login variables, `DOCKER_HOST`, an empty `TMPDIR` that is removed afterwards, and `CI=true`. Tokens and other variables are not passed on, but it runs as the context's user, not in a sandbox;
@@ -73,7 +86,7 @@ npm run lint
 npm test
 ```
 
-Being under `.orca/`, only the owner merges a change to it. If it calls scripts elsewhere in the repository, a pull request that weakens those is also the owner's, but by the reviewer's judgment.
+It is outside the repository, so no pull request can change it. If it calls scripts elsewhere in the repository, a pull request that weakens those is the owner's to merge, by the reviewer's judgment.
 
 ## role.json
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The part of the merge check a script can decide. It reads everything live
-# from GitHub, so run it with --merge only once the reviewer has answered.
+# from GitHub, and the merge level from the crew's folder on this machine
+# (~/.config/fleet/crews/<owner>/<repo>), so run it with --merge only once the reviewer has answered.
 #
 #   merge-gate.sh [--low-risk] [--merge] <owner/repo> <pr>:<sha>...
 #
@@ -51,8 +52,8 @@ owned+='|(^|/)(\.mcp|opencode|(claude-)?settings(\.local)?)\.json$|(^|/)\.(curso
 owned+='|(^|/)(orca\.yaml|CODEOWNERS|Jenkinsfile|(azure|bitbucket)-pipelines\.yml|\.(gitlab-ci|travis|drone|woodpecker)\.yml|\.pre-commit-config\.yaml|\.?lefthook\.ya?ml)$'
 owned+='|(^|/)\.env'
 
-# The crew plan is the one on the default branch, never a checkout's.
-plan=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$repo/contents/.orca/crew.json" 2>/dev/null) || plan=
+# The crew plan is kept outside the project, so no pull request can change it.
+plan=$(cat "$HOME/.config/fleet/crews/${repo,,}/crew.json" 2>/dev/null) || plan=
 level=$(jq -r '.merge // empty' <<<"$plan" 2>/dev/null) || level=
 case $level in
   all) ;;

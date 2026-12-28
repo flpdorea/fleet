@@ -11,7 +11,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME=$work/home XDG_CACHE_HOME=$work/cache GATE_SLEEP=0 SIGNOFF_MIN_FREE_MB=1 FAKE=$work/fake SECRET_TOKEN=leak
 export GIT_CONFIG_GLOBAL=$work/gitconfig
-mkdir -p "$HOME" "$FAKE" "$work/bin"
+crew=$HOME/.config/fleet/crews/o/r
+mkdir -p "$crew" "$FAKE" "$work/bin"
 git config --global user.name Tester
 git config --global user.email tester@example.com
 git config --global init.defaultBranch main
@@ -19,7 +20,6 @@ git config --global init.defaultBranch main
 cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
-  *contents/.orca/crew.json) cat "$FAKE/plan" ;;
   "extension list") echo "gh signoff	basecamp/gh-signoff	v0" ;;
   *stacks*) echo '[]' ;;
   *compare/main...*) cat "$FAKE/behind" ;;
@@ -49,11 +49,11 @@ expect() {
   fi
 }
 check() { count=$((count + 1)); "$@" || { echo "case $count failed: $*"; failed=1; }; }
-# commit <body of the sign-off script>
-commit() {
-  mkdir -p "$FAKE/repo/.orca"
-  printf '#!/bin/sh\n%s\n' "$1" >"$FAKE/repo/.orca/signoff"
-  chmod +x "$FAKE/repo/.orca/signoff"
+# checks <body of the sign-off script>: writes it, and makes a new commit.
+checks() {
+  printf '#!/bin/sh\n%s\n' "$1" >"$crew/signoff"
+  chmod +x "$crew/signoff"
+  date +%s%N >"$FAKE/repo/file"
   git -C "$FAKE/repo" add -A
   git -C "$FAKE/repo" commit -qm x
   sha=$(git -C "$FAKE/repo" rev-parse HEAD)
@@ -62,10 +62,10 @@ commit() {
 }
 git init -q "$FAKE/repo"
 echo 0 >"$FAKE/behind"
-echo '{"merge":"all","signoff":".orca/signoff"}' >"$FAKE/plan"
+echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
 
 # run-signoff.sh
-commit "[ -z \"\$SECRET_TOKEN\" ] && [ \"\$CI\" = true ] && touch '$FAKE/ran'"
+checks "[ -z \"\$SECRET_TOKEN\" ] && [ \"\$CI\" = true ] && touch '$FAKE/ran'"
 expect 0 SIGNED bash "$signoff" o/r "$sha"
 check test -f "$FAKE/ran"
 check grep -qx "signoff create --commit $sha" "$FAKE/signed"
@@ -75,18 +75,18 @@ expect 4 UPDATE bash "$signoff" o/r "$sha"
 echo 0 >"$FAKE/behind"
 # The commit asked for, not the branch's tip.
 old=$sha
-commit 'exit 9'
+checks "[ \"\$(git rev-parse HEAD)\" = $old ]"
 expect 0 SIGNED bash "$signoff" o/r "$old"
 check grep -qx "signoff create --commit $old" "$FAKE/signed"
 rm -f "$FAKE/signed"
 touch "$FAKE/refuse"
 expect 5 ERROR bash "$signoff" o/r "$old"
 rm "$FAKE/refuse"
-commit 'exit 137'
-expect 1 "FAILED: o/r@$sha, .orca/signoff: exit code 137" bash "$signoff" o/r "$sha"
+checks 'exit 137'
+expect 1 "FAILED: o/r@$sha, signoff: exit code 137" bash "$signoff" o/r "$sha"
 
 # Runs wait for each other, and one that is stopped takes its checks along.
-commit "echo \$\$ >'$FAKE/pid'; sleep 30"
+checks "echo \$\$ >'$FAKE/pid'; sleep 30"
 bash "$signoff" o/r "$sha" >/dev/null 2>&1 &
 run=$!
 for _ in $(seq 100); do [ ! -s "$FAKE/pid" ] || break; sleep 0.1; done
@@ -105,21 +105,24 @@ mkdir -p "$XDG_CACHE_HOME/fleet-signoff/run.dead/x"
 touch "$XDG_CACHE_HOME/fleet-signoff/run.dead/x/y"
 chmod 500 "$XDG_CACHE_HOME/fleet-signoff/run.dead/x"
 # What the checks leave running does not hold the lock.
-commit 'mkdir ro && touch ro/x && chmod 500 ro && setsid sleep 15 >/dev/null 2>&1 &'
+checks 'mkdir ro && touch ro/x && chmod 500 ro && setsid sleep 15 >/dev/null 2>&1 &'
 expect 0 SIGNED bash "$signoff" o/r "$sha"
 check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')"
 expect 0 SIGNED timeout 10 bash "$signoff" o/r "$sha"
 
-commit 'echo broken; exit 3'
+checks 'echo broken; exit 3'
 expect 1 FAILED bash "$signoff" o/r "$sha"
 check grep -q "signoff fail --commit $sha" "$FAKE/signed"
-commit 'sleep 20'
+checks 'sleep 20'
 SIGNOFF_TIMEOUT=1 expect 1 FAILED bash "$signoff" o/r "$sha"
 expect 5 ERROR bash "$signoff" o/r "${sha//[0-9]/0}"
 expect 2 usage bash "$signoff" o/r main
-echo '{"signoff":"../evil"}' >"$FAKE/plan"
+echo '{"signoff":"../evil"}' >"$crew/crew.json"
 expect 5 ERROR bash "$signoff" o/r "$sha"
-echo '{"merge":"all"}' >"$FAKE/plan"
+echo '{"signoff":"missing"}' >"$crew/crew.json"
+expect 5 ERROR bash "$signoff" o/r "$sha"
+expect 5 "ERROR: there is no crew plan" bash "$signoff" o/none "$sha"
+echo '{"merge":"all"}' >"$crew/crew.json"
 expect 3 NONE bash "$signoff" o/r "$sha"
 
 # merge-gate.sh: pr <context> <state>
@@ -134,7 +137,9 @@ pr() {
 }
 pr other SUCCESS
 expect 0 OK bash "$gate" o/r "3:$sha"
-echo '{"merge":"all","signoff":".orca/signoff"}' >"$FAKE/plan"
+expect 0 OK bash "$gate" O/R "3:$sha"
+expect 1 "OWNER: the merge level is 'missing'" bash "$gate" o/none "3:$sha"
+echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
 expect 1 "OWNER: #3: the reviewer has not signed" bash "$gate" --merge o/r "3:$sha"
 check test ! -e "$FAKE/merged"
 jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup = null' "$FAKE/pr" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/pr"
@@ -147,7 +152,7 @@ expect 5 UPDATE bash "$gate" --merge o/r "3:$sha"
 echo 0 >"$FAKE/behind"
 expect 0 OK bash "$gate" o/r "3:$sha"
 expect 0 MERGED bash "$gate" --merge o/r "3:$sha"
-echo '{"merge":"peer-review","signoff":".orca/signoff"}' >"$FAKE/plan"
+echo '{"merge":"peer-review","signoff":"signoff"}' >"$crew/crew.json"
 expect 1 OWNER bash "$gate" --merge o/r "3:$sha"
 
 [ "$failed" = 0 ] || exit 1
