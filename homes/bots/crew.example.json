@@ -1,6 +1,7 @@
 {
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
+  "checkout": "/home/me/projects/hookhouse",
   "merge": "low-risk",
   "tools": ["grafana"],
   "bots": [

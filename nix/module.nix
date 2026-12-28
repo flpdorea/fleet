@@ -11,6 +11,12 @@ let
   contexts = lib.getAttrs cfg.contexts allContexts;
   forContexts = f: lib.mkMerge (lib.mapAttrsToList f contexts);
 
+  # `fleet crew`: the crews of Orca bots on this machine.
+  crewCli = pkgs.writeShellApplication {
+    name = "fleet-crew";
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git ]) ++ [ agents.orca ];
+    text = builtins.readFile ./crew.sh;
+  };
 
   # Day-to-day command: login | pair | status | plugins for context users, the service
   # commands for both, rebuild for root, and a help message when run without
@@ -18,7 +24,7 @@ let
   fleetCli = pkgs.writeShellApplication {
     name = "fleet";
     runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git gh nix curl systemd tailscale util-linux ])
-      ++ [ config.system.build.nixos-rebuild config.services.grafana.package ];
+      ++ [ crewCli config.system.build.nixos-rebuild config.services.grafana.package ];
     runtimeEnv = {
       FLEET_GRAFANA_PORT = toString cfg.monitoring.grafanaPort;
       # The plugin's files; `fleet plugins approve` installs them into Orca.

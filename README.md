@@ -71,6 +71,7 @@ fleet/
 │   ├── monitoring/alerts.nix Grafana's alert rules and their Discord channels
 │   ├── daily-summary.sh      posts the last day's summary to Discord
 │   ├── fleet.sh              the fleet command (packaged by Nix)
+│   ├── crew.sh               fleet crew: the crews of Orca bots on this machine
 │   ├── crew-guard.sh         Claude Code hook: who may sign off and merge in a bot crew
 │   └── setup-user.sh         installs Orca's skills, Claude settings, the caveman plugin and mise runtimes, removes firstmate leftovers
 ├── homes/
@@ -81,7 +82,7 @@ fleet/
 │   ├── skills/               installed in ~/.claude/skills, with skill-creator and some of Matt Pocock's
 │   └── bots/                 generic Orca bot roles for project crews, installed at ~/.config/fleet/bots
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
-├── tests/                    tests of the bot library, its scripts and the crew hook, run by CI
+├── tests/                    tests of the bot library, its scripts, the crew hook and fleet crew, run by CI
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
 │   ├── tailscale-bootstrap.sh  one-time: policy, OAuth clients, secrets

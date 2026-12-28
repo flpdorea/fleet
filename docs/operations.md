@@ -115,6 +115,10 @@ Keep the old flag working for one more release.
 
 Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a new worktree named after the issue, reacts to the comment with eyes and replies with the worktree and branch; the worktree shows up in the Orca app. The first line may set `--effort` (`low` to `max`) and `--model`; the rest is instructions. With none, the agent plans the work, asks you to approve the plan with `AskUserQuestion` and waits for your answer. Only comments written by the context's GitHub account (the one `fleet login` signed in) count, and each comment starts one agent: editing it, or an older comment, starts nothing. A comment posted while Orca or GitHub was unreachable for more than an hour is dropped. If the agent cannot start, the reply says so; the details are in `fleet logs agent-comments`.
 
+### Bot crews
+
+`fleet crew` keeps the crews of Orca bots that work on your projects: it lists the roles, creates, shows, checks and changes a crew. See [Bots](bots.md#the-crews-folder).
+
 ## Updating
 
 ### This repo's config (contexts, skills, module)
