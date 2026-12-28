@@ -53,8 +53,11 @@ fleet alerts            # as root: set, test and apply the Discord webhooks
 | claude | API | Requests, error rate, retries given up, time to first token, request duration, output speed and errors by status |
 | claude | Work rhythm | Active time (yours and the agents'), autonomy, sessions at once, prompts and their length, slash commands, sessions per repository |
 | claude | Conversations | Every session, then one session's prompts, answers and tool calls in order, its raw API bodies and its traces |
+| orca | Bots | What each Orca bot used: API-equivalent value, tokens by type, sessions, active time, and its agent tasks with their outcomes and durations; the bots' share of the value next to worktrees and folders; the bots' heaviest sessions |
 
 Each Claude Code dashboard filters by context, and most by repository and model. A session id anywhere links to its conversation. Claude's status page shows on the Claude Code and API dashboards, and its incidents as red regions on their graphs. The values in dollars are what the tokens would cost on the API: on a subscription they measure use, not a bill.
+
+The Bots dashboard filters by context and bot, and needs the [Orca plugin](#orca-plugin-orca-otel-exporter), which says where each session ran. A session counts for a bot when it ran in the bot's home (`~/.orca/bots/<name>`). The workers a bot starts run in their own worktrees: they count for the bot only once the plugin's polling tags them with it (`orca_bot`), which fleet turns on with monitoring (see the plugin's workarounds below), and as worktrees until then and for the sessions from before it. Sessions from before the plugin ran have no workspace and count for no bot.
 
 Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), plus a daily summary; `fleet alerts` sets the webhooks, as root ([Alerts](configuration.md#alerts)).
 
@@ -81,7 +84,7 @@ gcx --context <name> alert rules list
 
 ### Orca plugin (orca-otel-exporter)
 
-[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Orca dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
+[orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), some of which the Bots dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
 
 ```bash
 fleet plugins           # as a context user: installed, and at the version fleet pins?

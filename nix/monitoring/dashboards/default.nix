@@ -19,6 +19,7 @@ let
     "claude/api" = import ./claude/api.nix args;
     "claude/rhythm" = import ./claude/rhythm.nix args;
     "claude/conversations" = import ./claude/conversations.nix args;
+    "orca/bots" = import ./orca/bots.nix args;
   };
   laidOut = lib.attrValues dashboards;
 in
