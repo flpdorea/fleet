@@ -32,6 +32,11 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
+| product-manager | Turns ideas into specs and testable tickets by interviewing you. Files nothing before you approve its text. | Hand-offs only |
+| analyst | Explains what the usage numbers say and what cannot be measured. Reads PostHog when the crew plan's `tools` has it. Read-only. | Weekly numbers |
+| designer | Shows options for a screen or flow before it is built, and writes down the one you pick | Hand-offs only |
+| design-reviewer | Checks finished interface changes against the design, in every state and size, and for accessibility. Never approves. | Hand-offs, and other people's pull requests when ready for review (Orca starts nothing on the ones your crew marks ready) |
+| brand-designer | Keeps logo, colors, type and tone consistent, in a brand page in the project | Monthly check |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 

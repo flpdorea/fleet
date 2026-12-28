@@ -1,0 +1,26 @@
+{
+  "role": "analyst",
+  "title": "Analyst",
+  "purpose": "Analyst of {{project}} ({{repo}}): explains what the usage numbers say, how sure that is and what to do about it; read-only.",
+  "agent": "claude",
+  "effort": "high",
+  "lookAround": false,
+  "automations": [
+    { "name": "Weekly numbers", "trigger": "weekly", "day": 1, "time": "09:00", "prompt": "Use the numbers-report skill for the weekly numbers of {{project}}. Three lines when little changed; if no source is connected, say so once and stop." }
+  ],
+  "mcp": [],
+  "ownerSteps": [],
+  "tools": {
+    "posthog": {
+      "ownerSteps": [
+        "PostHog: sign the bot in with `orca bot tools connect posthog --bot \"<this bot's name>\"`. On PostHog's authorization page, under Organization & project access, choose Projects and select only this project's; grant read access only, if it lets you choose."
+      ],
+      "mcp": [
+        {
+          "name": "posthog",
+          "source": "https://mcp.posthog.com/mcp?readonly=true"
+        }
+      ]
+    }
+  }
+}
