@@ -6,7 +6,7 @@
   "effort": "high",
   "lookAround": false,
   "automations": [
-    { "name": "Weekly security review", "trigger": "weekly", "time": "09:00", "prompt": "Use the deep-security-review skill on the last week's merged changes, the open security alerts and one standing area. Findings go to the owner in Needs you, never to GitHub." }
+    { "name": "Weekly security review", "trigger": "weekly", "time": "09:00", "prompt": "Use the deep-security-review skill on the last week's merged changes, the open security alerts and one standing area. Findings go to the owner in this chat, never to GitHub." }
   ],
   "mcp": [],
   "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read pull requests and security alerts."]

@@ -33,11 +33,16 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
 | architect | Reviews the areas that change most and proposes a few improvements; the ones you pick become tickets. Never refactors. | Monthly review |
-| security-reviewer | In-depth review of sensitive changes, access, secrets, dependencies and exposure. Read-only; findings go only to you, in Needs you. | Weekly review, hand-offs |
+| security-reviewer | In-depth review of sensitive changes, access, secrets, dependencies and exposure. Read-only; findings go only to you, in its chat. | Weekly review, hand-offs |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 
-In a crew with both, the reviewer keeps the quick security pass on every merge and hands sensitive ones to the security reviewer, which does the weekly review instead of the reviewer: the Recruiter then leaves out the reviewer's `Weekly security` automation.
+In a crew with both a reviewer and a security reviewer:
+
+- The reviewer keeps the quick security pass on every merge, and hands sensitive merges over.
+- The security reviewer does the weekly review. Turn on its `Weekly security review` first, then turn off the reviewer's `Weekly security`. Until the first is on, the reviewer keeps doing its own.
+- Asked about a commit before a merge, the security reviewer answers `pass` or `not yet, the owner has the details`, and nothing more. The details are in its chat with you, because the rest of the crew can read its items.
+- A fix you approve goes through the lead to the builder, worded so that it doesn't announce the problem, and the security reviewer checks its exact commits before the merge.
 
 ### Crew rules
 

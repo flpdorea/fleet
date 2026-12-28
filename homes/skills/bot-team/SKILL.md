@@ -104,7 +104,7 @@ For each `role.json` entry, filled:
 
 `--results-to chat` is not optional: an event automation's default is the thread that started it, so a review or security finding would be posted publicly on GitHub.
 
-In a crew with a `security-reviewer`, leave out the reviewer's `Weekly security`: the security reviewer does that review.
+A crew with both a `reviewer` and a `security-reviewer` needs only one weekly security run. Create both automations, disabled like the rest, and write in both bots' owner's-steps items: turn on the security reviewer's `Weekly security review` first, then turn off the reviewer's `Weekly security`, and never leave both off. When a `security-reviewer` joins an existing crew, tell the owner the same.
 
 If the bot's GitHub connector is not signed in yet, event automations can't be created: list them in its owner's-steps item and create them when the owner says it is connected.
 
