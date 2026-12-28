@@ -68,7 +68,16 @@ gcx metrics query 'up'
 gcx logs query -d loki '{service_name="sshd.service"}' --since 1h
 ```
 
-It has no credentials there, so it reads as a Viewer and cannot change anything. For another Grafana, such as a project's own, run `gcx login <name> --server <url>` with a service account token whose role is Viewer, then pass `--context <name>`. gcx's usage reports to Grafana Labs are turned off.
+It has no credentials there, so it reads as a Viewer and cannot change anything. For another Grafana, such as a project's own, create a service account token there with the Viewer role, then:
+
+```sh
+mkdir -p ~/.config/gcx
+gcx login <name> --server <url> --config ~/.config/gcx/config.yaml   # asks for the token
+gcx config set current-context fleet --config ~/.config/gcx/config.yaml
+gcx --context <name> alert rules list
+```
+
+`--config` is needed because gcx otherwise tries to write the system-wide file, which is read-only. The third command keeps `fleet` the default, which a login changes. gcx's usage reports to Grafana Labs are turned off.
 
 ### Orca plugin (orca-otel-exporter)
 
