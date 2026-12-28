@@ -6,7 +6,7 @@
   "effort": "high",
   "lookAround": false,
   "automations": [
-    { "name": "Interface review", "on": "github.pr_ready", "prompt": "If this pull request changes what users see, review it with the design-review skill. Otherwise say so in one line. Report here; do not comment on GitHub." }
+    { "name": "Interface review", "on": ["github.pr_opened", "github.pr_ready"], "prompt": "Skip a draft. If this pull request changes what users see, use the design-review skill on its diff and screenshots only: run none of its code before the owner says yes. Otherwise say so in one line. Report here; do not comment on GitHub." }
   ],
   "mcp": [],
   "ownerSteps": ["Connect GitHub in the bot's Connectors, so it can read pull requests and start on GitHub events."]

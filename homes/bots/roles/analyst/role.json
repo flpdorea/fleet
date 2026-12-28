@@ -6,7 +6,7 @@
   "effort": "high",
   "lookAround": false,
   "automations": [
-    { "name": "Weekly numbers", "trigger": "weekly", "day": 1, "time": "09:00", "prompt": "Use the numbers-report skill for the weekly numbers of {{project}}. Three lines when little changed; if no source is connected, say so once and stop." }
+    { "name": "Weekly numbers", "trigger": "weekly", "day": 1, "time": "09:00", "prompt": "Use the numbers-report skill for the weekly numbers of {{project}}. Three lines when little changed. Without an analytics tool, use what the project publishes and say what that cannot show." }
   ],
   "mcp": [],
   "ownerSteps": [],
