@@ -8,6 +8,14 @@
   "spinnerTipsEnabled": false,
   "feedbackSurveyRate": 0,
   "cleanupPeriodDays": 365,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "fleet-crew-guard", "timeout": 10 }]
+      }
+    ]
+  },
   "extraKnownMarketplaces": {
     "caveman": {
       "source": { "source": "github", "repo": "JuliusBrussee/caveman" }

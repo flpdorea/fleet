@@ -51,13 +51,17 @@ owned+='|(^|/)(\.mcp|opencode|(claude-)?settings(\.local)?)\.json$|(^|/)\.(curso
 owned+='|(^|/)(orca\.yaml|CODEOWNERS|Jenkinsfile|(azure|bitbucket)-pipelines\.yml|\.(gitlab-ci|travis|drone|woodpecker)\.yml|\.pre-commit-config\.yaml|\.?lefthook\.ya?ml)$'
 owned+='|(^|/)\.env'
 
-# The level is the one on the default branch, never a checkout's.
-level=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$repo/contents/.orca/crew.json" 2>/dev/null | jq -r '.merge // empty' 2>/dev/null) || level=
+# The crew plan is the one on the default branch, never a checkout's.
+plan=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$repo/contents/.orca/crew.json" 2>/dev/null) || plan=
+level=$(jq -r '.merge // empty' <<<"$plan" 2>/dev/null) || level=
 case $level in
   all) ;;
   low-risk) $low_risk || owner "the crew merges only low-risk changes, and the reviewer did not call this one low-risk" ;;
   *) owner "the merge level is '${level:-missing}'" ;;
 esac
+# A plan that names a sign-off script wants the reviewer's sign-off on every
+# commit (its signoff skill).
+signoff=$(jq -r 'if .signoff then "yes" else "no" end' <<<"$plan")
 
 # A stack merges whole or not at all.
 stacked=$(gh api --paginate "repos/$repo/stacks?per_page=100" |
@@ -76,7 +80,7 @@ query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:
     reviewThreads(first:100){totalCount nodes{isResolved}}
     timelineItems(last:1,itemTypes:[READY_FOR_REVIEW_EVENT]){nodes{... on ReadyForReviewEvent{createdAt}}}
     commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){totalCount nodes{
-      ... on CheckRun{status conclusion} ... on StatusContext{state}}}}}}}}}}'
+      ... on CheckRun{status conclusion} ... on StatusContext{state context}}}}}}}}}}'
 
 base=
 for arg in "$@"; do
@@ -89,7 +93,7 @@ for arg in "$@"; do
   done
   default=$(jq -r .defaultBranchRef.name <<<"$data")
   method=$(jq -r '.viewerDefaultMergeMethod | ascii_downcase' <<<"$data")
-  reason=$(jq -r --arg sha "$sha" --arg base "${base:-$default}" '
+  reason=$(jq -r --arg sha "$sha" --arg base "${base:-$default}" --arg signoff "$signoff" '
     .mergeQueue as $queue | .pullRequest as $p
     | ($p.commits.nodes[0].commit) as $c | ($c.statusCheckRollup.contexts) as $checks
     | if $queue != null then "the branch has a merge queue"
@@ -106,6 +110,7 @@ for arg in "$@"; do
       elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["SUCCESS","SKIPPED","NEUTRAL","PENDING","EXPECTED"] | index($r) | not) then "a check failed"
       elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["PENDING","EXPECTED"] | index($r)) then "WAIT checks are still running"
       elif all($checks.nodes[]; (.conclusion // .state) != "SUCCESS") then "no check ran"
+      elif $signoff == "yes" and all($checks.nodes[]; (.context // "" | ascii_downcase) != "signoff" or .state != "SUCCESS") then "the reviewer has not signed it off"
       elif $p.mergeStateStatus == "UNKNOWN" then "WAIT GitHub has not worked out its merge state"
       elif $p.mergeStateStatus == "BEHIND" then "UPDATE its branch is behind \($p.baseRefName)"
       elif $p.mergeStateStatus != "CLEAN" then "GitHub calls its merge state \($p.mergeStateStatus)"
@@ -116,6 +121,13 @@ for arg in "$@"; do
     "UPDATE "*) echo "UPDATE: #$n: ${reason#UPDATE }"; exit 5 ;;
     *) owner "#$n: ${reason:-could not check it}" ;;
   esac
+
+  # The sign-off ran on the commit alone, so it only holds while the commit
+  # contains everything on the default branch.
+  if [ "$signoff" = yes ]; then
+    behind=$(gh api "repos/$repo/compare/$default...$sha" --jq .behind_by)
+    [ "$behind" = 0 ] || { echo "UPDATE: #$n: its branch is $behind commits behind $default, so its sign-off no longer holds"; exit 5; }
+  fi
 
   # Both names of a renamed file count. GitHub lists 3000 files at most.
   files=$(gh api --paginate "repos/$repo/pulls/$n/files?per_page=100" | jq -cs 'add // []')
