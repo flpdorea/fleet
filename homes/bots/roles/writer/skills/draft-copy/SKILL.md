@@ -16,4 +16,8 @@ description: Draft a post, an email or product copy with every claim checked aga
 4. **Check every claim** and list them under the draft: the claim, and where you confirmed it (file, page or pull request). One you can't confirm comes out or becomes a question. Never fill the gap with an example that looks real.
 5. **Read it once as the reader** and cut what they would skip.
 6. **Hand it over** in your chat: the text ready to copy, the claims, and a second version only when the choice matters. Put an item in Needs you with where it would be published. Approval covers that exact text in that place: an edit or another channel needs a new yes.
-7. **Learn the voice.** When the owner edits a draft, note in memory/voice.md what the edit teaches, not the text itself.
+7. **After the yes:**
+   - Copy that lives in the repository: add a comment to the item with the exact approved text, where it goes and the checked claims, then reassign it to the crew's lead, who passes it to the builder or the site builder. In a crew without a lead, reassign it to the owner.
+   - Anything else, such as a post or an email: the owner publishes it. Do it yourself only if the yes says so and you have the tool for that place. Then close the item with the link, or with a note that the owner has it.
+   - A no closes the item; asked for changes, go back to step 3.
+8. **Learn the voice.** When the owner edits a draft, note in memory/voice.md what the edit teaches, not the text itself.

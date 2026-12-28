@@ -72,7 +72,7 @@ A bot loads the same global skills as any other session, plus its role's own ([B
 - **A bot can start** any skill Claude loads itself, such as `grilling`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `writing-for-agents`, `verify`, `auto-review`, `visual-validation`, `pr-babysit`, `gh-stack`.
 - **Only you can start** the typed commands: `/grill-me`, `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/improve-codebase-architecture`, `/retro`, `/wait-what`. Their authors turned off starting them by a model (`disable-model-invocation`), so a bot or a worker never starts one of them by itself. You can type them in a bot's chat as in any other. When a role needs one of these steps, the library gives it a skill of its own.
 
-In a crew, the builder starts one Orca worker per pull request, and each worker goes through steps 2 and 3. The reviewer bot then gives a verdict on the exact commit, and the lead merges or asks you, as the crew's [merge level](bots.md#merge-levels) says.
+In a crew, the builder starts one Orca worker per pull request, and each worker goes through steps 2 and 3. The site builder does the same for public pages, and hands its pull requests to you. The reviewer bot then gives a verdict on the exact commit, and the lead merges or asks you, as the crew's [merge level](bots.md#merge-levels) says.
 
 ## Changing it
 

@@ -18,6 +18,8 @@ description: The lead's work round over a project: find work that is ready to mo
    - Dependencies, stale docs, abandoned worktrees: the maintainer.
    - Release readiness: the releaser. Deploys, alerts, backups: the operator. Questions that need sources: the researcher.
    - Positioning, pricing, launch plans: the strategist. Public pages: the site builder. Posts, emails, copy: the writer. User feedback: support.
+   - A ticket support proposes to you: don't send it back. Ask the owner, in Needs you, and file it after the yes, without personal data.
+   - Copy the owner approved, from the writer: the site builder for a public page, the builder for the rest.
    - Work whose role the crew lacks: the owner, as an item in Needs you.
    - A decision only the owner can make: an item in Needs you, not a hand-off.
 4. **Hand off** each finding as an item: add it to your own items (`orca bot item add --title ... --link <issue or PR>`), then pass it with `orca bot item reassign <n> --to "bot:<name>" --note '<goal, links, what done means>'`, which wakes the crewmate. For an item that already moved between bots, count its reassignments in `orca bot item show <n>` first: instead of a fourth, set it to Needs you with what was tried (`orca bot item set <n> --status needs-you --comment ...`), then reassign it to the owner.

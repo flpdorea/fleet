@@ -32,10 +32,10 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request | Weekly |
 | operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Never changes production alone. | Deploys, daily backups, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
-| strategist | Positioning, pricing and launch plans, with sources and marked assumptions. Never publishes or spends. | Hand-offs, weekly launch check |
+| strategist | Positioning, pricing and launch plans, with sources and marked assumptions. Publishes and spends nothing without your yes. | Hand-offs, weekly launch check |
 | site-builder | Landing pages and search, through Orca workers and visual checks. The owner merges and publishes, at every merge level. | Hand-offs, monthly site check |
-| writer | Drafts of posts, emails and product copy, every claim checked. Never publishes or sends. | Hand-offs, weekly ideas |
-| support | Turns user feedback into anonymous issue proposals and drafts replies. Never sends them. | Hand-offs, weekly feedback |
+| writer | Drafts of posts, emails and product copy, every claim checked. Publishes and sends nothing without your yes. | Hand-offs, weekly ideas |
+| support | Turns user feedback into anonymous issue proposals and drafts replies. Sends nothing without your yes. | Hand-offs, weekly feedback |
 
 Every automation is created disabled and reports in its bot's own chat, never in the GitHub thread that started it, where it would be public; turn each one on in Orca once its bot has proven itself.
 
@@ -51,6 +51,12 @@ Every automation is created disabled and reports in its bot's own chat, never in
 For a crew, the template is filled in and committed to the project's repository as `.orca/crew.md`, next to the crew plan. Each `SOUL.md` tells its bot to read that file in the project's checkout on this machine before any work, and to do no work while it is missing; each bot passes the path on to the workers it starts *(workaround, see below)*.
 
 Bots read the file from the checkout's working tree, not from GitHub. So after the crew rules change on the default branch, pull them into that checkout (`git -C <checkout> pull --ff-only`), and keep that checkout on the default branch: a checkout left on someone's branch would give every bot that branch's rules.
+
+### Public work and users' data
+
+The strategist, the writer, the site builder and support prepare what the public sees, and you approve it. A yes covers one exact text in one place. Copy that lives in the repository goes from the writer to the lead, then to the builder or the site builder. The site builder's pull requests are always yours to merge, whatever the merge level, because merging a site usually publishes it.
+
+Support reads feedback from a channel you connect to it in Orca (its Connectors, limited to that channel) or from what you paste in its chat. It removes names, addresses and account details before anything reaches memory, items or issues; it keeps only a reference to each message, such as a conversation number, and only when that tool is private. It proposes tickets to the lead, who files them after your yes. Security problems go only to you.
 
 ### Crew plan and names
 
