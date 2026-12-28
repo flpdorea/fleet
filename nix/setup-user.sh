@@ -110,6 +110,19 @@ if [ -n "${FLEET_CLAUDE_TELEMETRY:-}" ]; then
 fi
 rm -f "$tmp"
 
+# orca-otel-exporter's defaults file, in Orca's user data folder: with
+# monitoring on, it turns on the plugin's polling of the Orca CLI, which
+# tells each bot's usage apart; with monitoring off, it comes out. Orca has
+# no way to set a plugin's settings outside the app, so the plugin reads
+# this file for settings never changed in Orca's Settings (docs/operations.md).
+orca_defaults="$HOME/.config/orca/otel-exporter.json"
+if [ -n "${FLEET_CLAUDE_TELEMETRY:-}" ] && jq -e '.enable' "$FLEET_CLAUDE_TELEMETRY" >/dev/null; then
+  mkdir -p "$(dirname "$orca_defaults")"
+  echo '{"pollCli": true}' >"$orca_defaults"
+else
+  rm -f "$orca_defaults"
+fi
+
 # Our skills (homes/skills) and Anthropic's skill-creator, replaced on
 # every run. Store copies are read-only, so make them writable again.
 echo "installing Claude Code skills"
