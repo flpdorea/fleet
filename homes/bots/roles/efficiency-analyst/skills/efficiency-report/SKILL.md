@@ -5,7 +5,7 @@ description: Report where a project's agents waste tokens, time or attention and
 
 # Efficiency report
 
-1. **Measure.** Run `bash <this skill's folder>/usage.sh <owner/repo>`, with `--days 1` for an alert, or the period a goal names (30 at most). When the project is the setup of the agents themselves, every session on the machine is its result: run it a second time with `--machine`, and keep the first run for what the project itself cost. Never write a query to the monitoring yourself: it can return the text of other contexts' conversations, while the script returns totals. The state of alerts (`gcx alert rules list`, `gcx alert state-history list`) and a command the goals page gives are fine when they return figures.
+1. **Measure.** Run `bash <this skill's folder>/usage.sh <owner/repo>`, with `--days 1` for an alert, or the period a goal names (30 at most). When the project is the setup of the agents themselves, every session on the machine is its result: run it a second time with `--machine`, and keep the first run for what the project itself cost. Never write a query to the monitoring yourself: it can return the text of other contexts' conversations, while the script returns totals. The state of alerts (`gcx alert rules list`, `gcx alert state-history list --rule <uid> --from now-7d`) and a command the goals page gives are fine when they return figures.
    - `with data` shorter than `asked` means the period is shorter than it looks. Say so, and compare rates (per pull request, per day), never totals.
    - `plan window`, `skill uses` and `installed skill` lines cover all of your user's projects.
    - Values in USD are what the tokens would cost on the API. On a subscription they measure use, not a bill.
