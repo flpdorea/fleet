@@ -76,7 +76,7 @@ fleet crew set hookhouse --add operator --tools grafana
 fleet crew check                       # problems in any crew, exit code 1 if there are some
 ```
 
-Every command takes `--json` and never asks anything, and `new` and `set` take `--dry-run`. It writes files only: bots are created, set up and deleted in Orca. A name of its own follows the role: `--bots "lead,builder=Hookhouse Web Builder"`.
+Every command takes `--json`, and none asks anything except `new` without options in a terminal, and `new` and `set` take `--dry-run`. It writes files only: bots are created, set up and deleted in Orca. A name of its own follows the role: `--bots "lead,builder=Hookhouse Web Builder"`.
 
 - The files are read-only and you decide every change to them; the `fleet-crew-guard` hook also refuses `fleet crew new` and `set` from a crew's own bots, and asks first in any other session in the crew's project, such as a worker's. That stops mistakes, not a bot set on changing them: every bot runs as your user.
 - They have no history and no backup. If they are lost, run `fleet crew new` again with the same bots; the Recruiter's `memory/crews.md` lists them.
@@ -161,8 +161,8 @@ Once per machine:
 
 For each crew:
 
-1. Ask the Recruiter for a crew for a project. It proposes roles, names, a merge level and the optional [tools](#tools) in its chat; answer with a yes or changes.
-2. It creates the crew with `fleet crew new` and shows one offer card per bot. Press **Create bot** on each, then tell the Recruiter they are created.
+1. Run `fleet crew new`, with nothing after it, in an Orca terminal. It asks for the project (one Orca already has, on GitHub, without a crew), its short name, what you are working on, the bots, the [tools](#tools) and the merge level. It shows the crew before writing it, then asks the Recruiter to go on.
+2. The Recruiter shows one offer card per bot in its chat. Press **Create bot** on each, then tell the Recruiter they are created.
 3. It writes each bot's `SOUL.md` and skills, sets its effort and look-around, creates its automations disabled, and puts one item per bot in Needs you with the steps only you can do in Orca:
    - bind the bot to the project's Orca Project;
    - switch its permissions off Full access;
@@ -170,6 +170,18 @@ For each crew:
    - connect what its role needs (GitHub for most);
    - turn its automations on when you trust it.
 4. Tell the Recruiter when those are done. It asks each bot to read its crew file and introduce itself.
+
+You can also ask the Recruiter for a crew in its chat: it proposes one, and creates it with `fleet crew new` after your yes. An agent does the same with options instead of questions, then `fleet crew offer <crew>`. That last step only works in a terminal or chat inside Orca, which refuses mail to a bot from anywhere else, such as SSH; the command then prints the message for you to send yourself.
+
+What you are working on only picks the first set of bots, from `homes/bots/wizard.json`:
+
+| Starting point | Bots |
+|---|---|
+| Idea | Lead, Product Manager, Researcher, Designer, Strategist |
+| Product | Lead, Product Manager, Designer, Builder, Reviewer, Maintainer, Operator |
+| Launch | Lead, Product Manager, Builder, Reviewer, Operator, Strategist, Site Builder, Writer, Support |
+| Website | Lead, Designer, Builder, Reviewer, Design Reviewer, Writer |
+| Library or tool | Lead, Builder, Reviewer, Maintainer, Releaser |
 
 Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory or automations you changed. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
 

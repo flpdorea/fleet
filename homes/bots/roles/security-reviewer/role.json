@@ -1,6 +1,7 @@
 {
   "role": "security-reviewer",
   "title": "Security Reviewer",
+  "summary": "Looks for leaks and unsafe defaults",
   "purpose": "Looks for leaks and unsafe defaults in {{project}} ({{repo}}): reviews sensitive changes, access, secrets, dependencies and what is exposed; read-only, and reports findings privately to the owner.",
   "agent": "claude",
   "effort": "high",

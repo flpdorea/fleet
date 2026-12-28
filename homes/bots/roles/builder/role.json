@@ -1,6 +1,7 @@
 {
   "role": "builder",
   "title": "Builder",
+  "summary": "Turns tickets into finished PRs",
   "purpose": "Builds {{project}} ({{repo}}): turns the issues the owner or the crew's lead hands over into green, reviewed pull requests, through Orca workers.",
   "agent": "claude",
   "effort": "high",

@@ -1,0 +1,22 @@
+{
+  "starters": [
+    { "name": "Idea", "about": "Is it worth building?", "roles": ["lead", "product-manager", "researcher", "designer", "strategist"] },
+    { "name": "Product", "about": "Building an app", "roles": ["lead", "product-manager", "designer", "builder", "reviewer", "maintainer", "operator"] },
+    { "name": "Launch", "about": "Getting it to users", "roles": ["lead", "product-manager", "builder", "reviewer", "operator", "strategist", "site-builder", "writer", "support"] },
+    { "name": "Website", "about": "A site or landing page", "roles": ["lead", "designer", "builder", "reviewer", "design-reviewer", "writer"] },
+    { "name": "Library or tool", "about": "Code other people use", "roles": ["lead", "builder", "reviewer", "maintainer", "releaser"] }
+  ],
+  "order": [
+    "lead",
+    "product-manager", "researcher", "analyst",
+    "designer", "design-reviewer", "brand-designer",
+    "builder", "reviewer", "architect", "security-reviewer", "maintainer",
+    "releaser", "operator",
+    "strategist", "site-builder", "writer",
+    "support"
+  ],
+  "tools": {
+    "grafana": "Grafana: metrics, logs and alerts",
+    "posthog": "PostHog: how people use the product"
+  }
+}

@@ -21,9 +21,36 @@ cat >"$work/bin/orca" <<'ORCA'
 case "$*" in
   "bot list --json") cat "$FAKE/bots" ;;
   "repo list --json") cat "$FAKE/repos" ;;
+  "orchestration send "*) [ ! -e "$FAKE/refuse" ] || { echo "error: no_active_sender_terminal" >&2; exit 1; }; printf '%s\n' "$@" >"$FAKE/sent" ;;
   *) echo "fake orca: $*" >&2; exit 1 ;;
 esac
 ORCA
+# Answers with the next line of the script: "a|b" picks options that start
+# with a and b, "" takes what is selected or typed already, "^C" cancels.
+cat >"$work/bin/gum" <<'GUM'
+#!/usr/bin/env bash
+answer=$(head -1 "$FAKE/answers")
+sed -i 1d "$FAKE/answers"
+echo "$*" >>"$FAKE/asked"
+[ "$answer" != "^C" ] || exit 130
+[ "$1" != confirm ] || { [ "$answer" = yes ]; exit; }
+value= selected= options=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --value) value=$2; shift ;;
+    --selected) selected=$2; shift ;;
+    --) shift; options=("$@"); break ;;
+  esac
+  shift
+done
+if [ ${#options[@]} = 0 ]; then echo "${answer:-$value}"; exit; fi
+if [ -z "$answer" ]; then sed 's/\\,/\x01/g; s/,/\n/g; s/\x01/,/g' <<<"$selected"; exit; fi
+IFS='|' read -ra wanted <<<"$answer"
+for one in "${wanted[@]}"; do
+  printf '%s\n' "${options[@]}" | grep -m1 "^$one" || { echo "no option $one" >&2; exit 1; }
+done
+GUM
+chmod +x "$work/bin/gum"
 chmod +x "$work/bin/orca"
 echo '{"ok":true,"result":{"bots":[{"name":"App Lead"}]}}' >"$FAKE/bots"
 jq -n --arg path "$work/app" '{ok: true, result: {repos: [{path: "/x"}, {path: $path, gitRemoteIdentity: {canonicalKey: "github.com/me/app"}}]}}' >"$FAKE/repos"
@@ -163,6 +190,77 @@ run 0 check
 check test "$(crew check --json | jq -c .)" = '[{"repo":"Me/App","problems":[]}]'
 run 0 list
 says "App  Me/App  3 bots"
+
+# offer hands the crew to the Recruiter, and says what to do when it can't.
+run 0 offer app
+says "Every bot of the App crew exists"
+echo '{"ok":true,"result":{"bots":[{"id":"r1","name":"Rec"},{"id":"a1","name":"App Lead"}]}}' >"$FAKE/bots"
+run 1 offer app
+says "there is no Recruiter"
+mkdir -p "$HOME/.orca/bots/rec" "$HOME/.orca/bots/lead"
+echo '{"id":"r1"}' >"$HOME/.orca/bots/rec/bot.json"
+echo '{"id":"a1"}' >"$HOME/.orca/bots/lead/bot.json"
+# The folder of a Recruiter that Orca no longer has.
+mkdir "$HOME/.orca/bots/old"
+echo '{"id":"gone"}' >"$HOME/.orca/bots/old/bot.json"
+sed 's/{{name}}/Old/' "$FLEET_BOTS/recruiter/SOUL.md" >"$HOME/.orca/bots/old/SOUL.md"
+echo "I ask the Recruiter, which uses the bot-team skill" >"$HOME/.orca/bots/lead/SOUL.md"
+sed 's/{{name}}/Rec/' "$FLEET_BOTS/recruiter/SOUL.md" >"$HOME/.orca/bots/rec/SOUL.md"
+run 0 offer app
+says "Asked Rec"
+check grep -qx "bot:Rec" "$FAKE/sent"
+check grep -qF "fleet crew show Me/App --json" "$FAKE/sent"
+touch "$FAKE/refuse"
+run 1 offer app
+says "no_active_sender_terminal"
+says "Send it to Rec yourself"
+rm "$FAKE/refuse" "$FAKE/sent"
+
+# The wizard, in a terminal: wizard <exit code> <answer>...
+wizard() {
+  local want=$1 code=0
+  shift
+  : >"$FAKE/answers"
+  [ $# = 0 ] || printf '%s\n' "$@" >"$FAKE/answers"
+  : >"$FAKE/asked"
+  out=$(script -qec "bash -euo pipefail '$root/nix/crew.sh' new" /dev/null </dev/null 2>&1) || code=$?
+  count=$((count + 1))
+  [ "$code" = "$want" ] && [ ! -s "$FAKE/answers" ] || { echo "wizard: expected exit $want, got $code, answers left: $(cat "$FAKE/answers")"; echo "$out"; failed=1; }
+}
+run 2 new </dev/null
+clone site me/site
+jq -n --arg app "$work/app" --arg site "$work/site" '{ok: true, result: {repos: [
+  {displayName: "App", path: $app, gitRemoteIdentity: {canonicalKey: "github.com/me/app"}},
+  {displayName: "Old", path: $app, hiddenAt: 1, gitRemoteIdentity: {canonicalKey: "github.com/me/old"}},
+  {displayName: "Local", path: $app},
+  {displayName: "Site", path: $site, gitRemoteIdentity: {canonicalKey: "github.com/me/site"}}]}}' >"$FAKE/repos"
+wizard 130 "^C"
+says "Nothing was created"
+wizard 130 Site "" Website "" low-risk Cancel
+if [ "$(id -u)" != 0 ]; then
+  chmod 555 "$crews/me"
+  wizard 1 Site "" Website "" low-risk "Create it"
+  says "could not write to"
+  says "the crew was not created"
+  chmod 755 "$crews/me"
+fi
+check test ! -e "$crews/me/site"
+# The offered roles as they are, no tools, no message.
+wizard 0 Site "" Website "" low-risk "Create it" no
+check test "$(jq -c '[.project, .repo, .merge, .tools, (.bots | map(.role))]' "$crews/me/site/crew.json")" = \
+  '["Site","me/site","low-risk",[],["lead","designer","design-reviewer","builder","reviewer","writer"]]'
+check test ! -e "$FAKE/sent"
+check test -z "$(grep -E 'me/(old|app)' "$FAKE/asked")"
+chmod -R u+w "$crews/me/site" && rm -r "$crews/me/site"
+# Another name, a name taken, a change of mind, tools and the message.
+wizard 0 Site app Product "Lead|Operator" Grafana all "Change it" "My Site" "Lead|Analyst|Operator" "Grafana|PostHog" peer-review "Change it" "" "" peer-review "Create it" yes
+says "already uses the project name"
+says "Asked Rec"
+check grep -qF "fleet crew show me/site --json" "$FAKE/sent"
+check test "$(jq -c '[.project, .merge, .tools, (.bots | map(.name))]' "$crews/me/site/crew.json")" = \
+  '["My Site","peer-review",["grafana","posthog"],["My Site Lead","My Site Analyst","My Site Operator"]]'
+wizard 1
+says "no GitHub project without a crew"
 
 [ "$failed" = 0 ] || exit 1
 echo "crew-cli: $count cases passed"

@@ -14,7 +14,7 @@ let
   # `fleet crew`: the crews of Orca bots on this machine.
   crewCli = pkgs.writeShellApplication {
     name = "fleet-crew";
-    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused jq git ]) ++ [ agents.orca ];
+    runtimeInputs = (with pkgs; [ coreutils gnugrep gnused gum jq git ]) ++ [ agents.orca ];
     text = builtins.readFile ./crew.sh;
   };
 

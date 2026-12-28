@@ -1,6 +1,7 @@
 {
   "role": "site-builder",
   "title": "Site Builder",
+  "summary": "Landing pages and search",
   "purpose": "Builds the public site of {{project}} ({{repo}}): landing pages and search, through Orca workers and visual checks; the owner merges and publishes.",
   "agent": "claude",
   "effort": "high",

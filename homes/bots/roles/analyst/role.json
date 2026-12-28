@@ -1,6 +1,7 @@
 {
   "role": "analyst",
   "title": "Analyst",
+  "summary": "Explains what the numbers say",
   "purpose": "Analyst of {{project}} ({{repo}}): explains what the usage numbers say, how sure that is and what to do about it; read-only.",
   "agent": "claude",
   "effort": "high",

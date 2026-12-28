@@ -117,7 +117,7 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 ### Bot crews
 
-`fleet crew` keeps the crews of Orca bots that work on your projects: it lists the roles, creates, shows, checks and changes a crew. See [Bots](bots.md#the-crews-folder).
+`fleet crew` keeps the crews of Orca bots that work on your projects: `fleet crew new` asks what you need and creates a crew, and other commands list the roles and show, check or change a crew. See [Bots](bots.md#the-crews-folder).
 
 ## Updating
 

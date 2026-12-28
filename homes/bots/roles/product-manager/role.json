@@ -1,6 +1,7 @@
 {
   "role": "product-manager",
   "title": "Product Manager",
+  "summary": "Turns ideas into clear, testable tickets",
   "purpose": "Product manager of {{project}} ({{repo}}): turns ideas and feedback into specs and small, testable tickets the owner approves; never decides what to build alone.",
   "agent": "claude",
   "effort": "high",

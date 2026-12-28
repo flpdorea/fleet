@@ -1,6 +1,7 @@
 {
   "role": "reviewer",
   "title": "Reviewer",
+  "summary": "Checks the proof and sorts CI failures",
   "purpose": "Guards the quality of {{project}} ({{repo}}): decides whether failed checks are flaky or real, reviews pull requests and looks for security problems; reports, never approves.",
   "agent": "claude",
   "effort": "high",

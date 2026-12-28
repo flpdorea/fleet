@@ -89,7 +89,7 @@ expect ask "$work/plain" "cd $work/crew && gh pr merge 3"
 
 # A crew's bots read crews, and never change them. The command itself is
 # for the owner and the Recruiter; a crew's workers ask first.
-for cmd in "fleet crew set hookhouse --merge all" "fleet crew new o/r --project R --bots lead" "fleet crew --json set r --add builder" "/run/current-system/sw/bin/fleet crew set r" "cd / && fleet-crew set r"; do
+for cmd in "fleet crew set hookhouse --merge all" "fleet crew new o/r --project R --bots lead" "fleet crew --json set r --add builder" "/run/current-system/sw/bin/fleet crew set r" "cd / && fleet-crew set r" "fleet crew offer r"; do
   expect deny "$bots/lead" "$cmd"
   expect allow "$bots/personal" "$cmd"
   expect ask "$work/crew" "$cmd"

@@ -1,6 +1,7 @@
 {
   "role": "researcher",
   "title": "Researcher",
+  "summary": "Answers questions with sources",
   "purpose": "Researcher for {{project}} ({{repo}}): market, competitor, user and technical research in sourced reports; read-only.",
   "agent": "claude",
   "effort": "high",
