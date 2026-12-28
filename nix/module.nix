@@ -39,7 +39,7 @@ let
   # crew (homes/claude-settings.json runs it by name).
   crewGuard = pkgs.writeShellApplication {
     name = "fleet-crew-guard";
-    runtimeInputs = with pkgs; [ coreutils jq git ];
+    runtimeInputs = with pkgs; [ coreutils gnugrep gnused jq git ];
     text = builtins.readFile ./crew-guard.sh;
   };
 

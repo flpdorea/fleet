@@ -22,11 +22,11 @@ case "$*" in
   *contents/.orca/crew.json) cat "$FAKE/plan" ;;
   "extension list") echo "gh signoff	basecamp/gh-signoff	v0" ;;
   *stacks*) echo '[]' ;;
-  *compare/*) cat "$FAKE/behind" ;;
-  *graphql*) cat "$FAKE/pr" ;;
+  *compare/main...*) cat "$FAKE/behind" ;;
+  *graphql*StatusContext{state\ context}*) cat "$FAKE/pr" ;;
   *pulls/*/files*) echo '[{"filename":"a.txt"}]' ;;
   "repo clone "*) git clone -q "$FAKE/repo" "$4" ;;
-  "signoff "*) echo "$*" >>"$FAKE/signed" ;;
+  "signoff "*) [ ! -e "$FAKE/refuse" ] && [ "$GH_REPO" = o/r ] && echo "$*" >>"$FAKE/signed" ;;
   "pr merge "*) touch "$FAKE/merged" ;;
   "pr view "*) echo "MERGED $(cat "$FAKE/sha")" ;;
   "api repos/o/r --jq .default_branch") echo main ;;
@@ -73,6 +73,31 @@ check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')
 echo 2 >"$FAKE/behind"
 expect 4 UPDATE bash "$signoff" o/r "$sha"
 echo 0 >"$FAKE/behind"
+# The commit asked for, not the branch's tip.
+old=$sha
+commit 'exit 9'
+expect 0 SIGNED bash "$signoff" o/r "$old"
+check grep -qx "signoff create --commit $old" "$FAKE/signed"
+rm -f "$FAKE/signed"
+touch "$FAKE/refuse"
+expect 5 ERROR bash "$signoff" o/r "$old"
+rm "$FAKE/refuse"
+commit 'exit 137'
+expect 1 "FAILED: o/r@$sha, .orca/signoff: exit code 137" bash "$signoff" o/r "$sha"
+
+# Runs wait for each other, and one that is stopped takes its checks along.
+commit "echo \$\$ >'$FAKE/pid'; sleep 30"
+bash "$signoff" o/r "$sha" >/dev/null 2>&1 &
+run=$!
+for _ in $(seq 100); do [ ! -s "$FAKE/pid" ] || break; sleep 0.1; done
+check test -s "$FAKE/pid"
+expect 124 waiting timeout 1 bash "$signoff" o/r "$sha"
+kill "$run"
+wait "$run" || true
+check test ! -e "/proc/$(cat "$FAKE/pid")"
+check test ! -e "$FAKE/signed"
+check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')"
+
 commit 'echo broken; exit 3'
 expect 1 FAILED bash "$signoff" o/r "$sha"
 check grep -q "signoff fail --commit $sha" "$FAKE/signed"
@@ -100,6 +125,8 @@ expect 0 OK bash "$gate" o/r "3:$sha"
 echo '{"merge":"all","signoff":".orca/signoff"}' >"$FAKE/plan"
 expect 1 "OWNER: #3: the reviewer has not signed" bash "$gate" --merge o/r "3:$sha"
 check test ! -e "$FAKE/merged"
+jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup = null' "$FAKE/pr" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/pr"
+expect 1 "OWNER: #3: the reviewer has not signed" bash "$gate" --merge o/r "3:$sha"
 pr signoff FAILURE
 expect 1 "OWNER: #3: a check failed" bash "$gate" o/r "3:$sha"
 pr signoff SUCCESS

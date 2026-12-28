@@ -45,7 +45,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 ```
 
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
-- `signoff`, optional, names a script under `.orca/` that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. See [Sign-off script](#sign-off-script).
+- `signoff`, optional, names a script under `.orca/` that runs the project's checks, for a project whose checks don't run on GitHub. With it, nothing merges until the reviewer has run it on the exact commit and signed it off. Leave it out, as most projects should, to rely on GitHub's checks. The sign-off adds to those, it doesn't replace them: a failed GitHub check still blocks a merge, so first stop the workflows that can't run from starting on pull requests. See [Sign-off script](#sign-off-script).
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
 
 ## Sign-off script

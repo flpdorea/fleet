@@ -61,7 +61,7 @@ case $level in
 esac
 # A plan that names a sign-off script wants the reviewer's sign-off on every
 # commit (its signoff skill).
-signoff=$(jq -r 'if .signoff then "yes" else "no" end' <<<"$plan")
+signoff=$(jq -r 'if (.signoff // "") != "" then "yes" else "no" end' <<<"$plan")
 
 # A stack merges whole or not at all.
 stacked=$(gh api --paginate "repos/$repo/stacks?per_page=100" |
@@ -106,6 +106,7 @@ for arg in "$@"; do
       elif ($p.reviewDecision // "APPROVED") != "APPROVED" then "its review decision is \($p.reviewDecision)"
       elif $p.reviewThreads.totalCount > 100 or any($p.reviewThreads.nodes[]; .isResolved | not) then "it has open review threads"
       elif any($p.timelineItems.nodes[]; (.createdAt | fromdate) > now - 180) then "WAIT it was marked ready under three minutes ago, so checks may still start"
+      elif $signoff == "yes" and $checks == null then "the reviewer has not signed it off"
       elif $checks == null or $checks.totalCount > 100 then "its checks are missing or too many to read"
       elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["SUCCESS","SKIPPED","NEUTRAL","PENDING","EXPECTED"] | index($r) | not) then "a check failed"
       elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["PENDING","EXPECTED"] | index($r)) then "WAIT checks are still running"

@@ -68,13 +68,13 @@ Whatever the level, the lead merges only what a builder handed back to it, after
 
 ### Sign-off
 
-Off unless a crew plan asks for it, and meant for a project whose checks can't run on GitHub Actions. `signoff` in `.orca/crew.json` names the project's check script ([format](../homes/bots/README.md#sign-off-script)). Then:
+Off unless a crew plan asks for it, and meant for a project whose checks can't run on GitHub Actions. `signoff` in `.orca/crew.json` names the project's check script ([format](../homes/bots/README.md#sign-off-script)). It adds to GitHub's checks and doesn't replace them: a check that fails, even because the account can't run it, still blocks the merge, so first stop such workflows from starting on pull requests. Then:
 
 1. The builder hands back a pull request, and the lead asks the reviewer for a verdict.
 2. The reviewer reviews the commit. If it passes, its `signoff` skill runs the script on a clean copy of that commit on this machine and posts a `signoff` status on GitHub with [gh-signoff](https://github.com/basecamp/gh-signoff), green or red.
 3. The lead's merge script refuses a commit without a green one, and one that no longer contains the latest default branch, since the checks ran on the commit alone.
 
-A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in crews, with or without sign-off:
+A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in crews, with or without sign-off. It knows a crew's bot by the crew file its `SOUL.md` names:
 
 | Session | Signs off | Merges |
 |---|---|---|
@@ -82,7 +82,7 @@ A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in c
 | The lead | Blocked | With its `merge-check` skill only |
 | Any other bot | Blocked | Blocked |
 | Any other session in a project with `.orca/crew.json`: workers, or you | Blocked | Asks you first, even with permissions bypassed |
-| Everywhere else | Not touched | Not touched |
+| Everywhere else, bots of no crew included | Not touched | Not touched |
 
 fleet installs the hook through `homes/claude-settings.json` and the extension through `fleet-setup-<ctx>`. Installing them changes nothing for a project without a crew.
 

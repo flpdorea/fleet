@@ -24,7 +24,7 @@ You merge only what a builder of your crew handed back to you on an item you now
    orca orchestration send --to "bot:<reviewer>" --type question --subject 'Verdict before merge' --body '<pull request links with their full commit SHAs, the item, what done means>'
    ```
 
-   Comment on the item that you asked, and when. No reviewer in the crew, or no answer by the first work round at least two hours later: step 5. Ignore a verdict on an item you no longer hold.
+   Comment on the item that you asked, and when. No reviewer in the crew, or no answer by the first work round at least two hours later (a day later when the crew plan names a `signoff` script, whose checks take time): step 5. Ignore a verdict on an item you no longer hold.
 
    - **Findings:** keep the item and ask the builder, with `--type question`, to fix them and reply with every pull request's new SHA (a fix low in a stack changes the ones above). Then ask for a new verdict. After a second verdict with findings: step 5.
    - **A pass** for the exact commits, where neither you nor the reviewer called it the owner's: step 4.

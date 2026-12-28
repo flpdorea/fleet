@@ -45,6 +45,8 @@ behind=$(gh api "repos/$repo/compare/$default...$sha" --jq .behind_by) || error 
 exec 9>"$cache/lock"
 echo "waiting for any other sign-off to finish"
 flock 9
+# Nothing else runs now, so copies left here belong to runs that were killed.
+rm -rf "$cache"/run.* 2>/dev/null || true
 
 free=$(df --output=avail -BM "$cache" | tail -1 | tr -dc 0-9)
 [ "$free" -ge "${SIGNOFF_MIN_FREE_MB:-3000}" ] || error "only $free MB free on the disk"
@@ -54,7 +56,16 @@ cleanup() {
   rm -rf "$work" 2>/dev/null || { chmod -R u+w "$work"; rm -rf "$work"; } 2>/dev/null || echo "could not remove $work" >&2
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+checks=
+stop() {
+  if [ -n "$checks" ]; then
+    kill "$checks" 2>/dev/null || true
+    wait "$checks" 2>/dev/null || true
+  fi
+  echo "ERROR: stopped before the checks ended"
+  exit 5
+}
+trap stop INT TERM HUP
 
 # The checks get a copy of their own, so nothing they do to it can change
 # which commit or repository is signed.
@@ -73,22 +84,30 @@ done
 mkdir "$work/tmp"
 log=$cache/logs/${repo//\//-}-${sha:0:12}-$(date +%Y%m%dT%H%M%S).log
 echo "running $script on $repo@${sha:0:12}, log in $log"
-started=$SECONDS status=0
+limit=${SIGNOFF_TIMEOUT:-5400} started=$SECONDS status=0
+# timeout keeps the lock open, and the checks don't: if this script is
+# killed, the next run still waits for the checks to end, but not for a
+# process they left behind.
 (
   cd "$work/copy"
-  exec 9>&-
-  exec timeout --kill-after=60 "${SIGNOFF_TIMEOUT:-90m}" \
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  exec timeout --kill-after=60 "$limit" bash -c 'exec 9>&-; exec "$@"' - \
     env -i "${keep[@]}" CI=true TMPDIR="$work/tmp" MISE_TRUSTED_CONFIG_PATHS="$work/copy" "./$script"
-) >"$log" 2>&1 </dev/null || status=$?
+) >"$log" 2>&1 </dev/null &
+checks=$!
+wait "$checks" || status=$?
+checks=
 took=$(((SECONDS - started + 59) / 60))
 
+# In a fork, gh would otherwise pick the parent repository.
 cd "$work/source"
+export GH_REPO=$repo
 if [ "$status" = 0 ]; then
   gh signoff create --commit "$sha" || error "the checks passed, but the sign-off could not be posted"
   echo "SIGNED: $repo@$sha, $script passed in $took min"
 else
   why="exit code $status"
-  [ "$status" != 124 ] && [ "$status" != 137 ] || why="stopped after ${SIGNOFF_TIMEOUT:-90m}"
+  [ $((SECONDS - started)) -lt "$limit" ] || why="stopped after $((limit / 60)) min"
   tail -n 40 "$log"
   gh signoff fail --commit "$sha" --description "$script failed: $why" || error "the checks failed ($why), but that could not be posted"
   echo "FAILED: $repo@$sha, $script: $why, log in $log"
