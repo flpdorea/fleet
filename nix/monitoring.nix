@@ -604,6 +604,23 @@ in
       '';
     };
 
+    # gcx's system-wide configuration: a "fleet" context for this Grafana, with
+    # no credentials, so agents read as the anonymous Viewer below and cannot
+    # change anything. gcx cannot write here, so a user adds other Grafanas to
+    # their own file, with the command in docs/operations.md.
+    environment.etc."xdg/gcx/config.yaml".text = builtins.toJSON {
+      version = 1;
+      stacks.fleet.grafana = {
+        server = "http://${local cfg.grafanaPort}";
+        org-id = 1;
+      };
+      contexts.fleet.stack = "fleet";
+      current-context = "fleet";
+      # The package sets this too, but the commands gcx suggests in its hints
+      # skip the wrapper.
+      diagnostics.telemetry = "disabled";
+    };
+
     services.grafana = {
       enable = true;
       settings = {

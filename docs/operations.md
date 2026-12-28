@@ -60,6 +60,25 @@ Alerts go to Discord, one channel per kind (critical, warnings, cost, quality), 
 
 Grafana's Explore view, once signed in as `admin`, queries everything directly: Prometheus for metrics, Loki for logs (`{service_name="fleet-orca-personal"}`, `{service_name="sshd.service"}`) and Tempo for traces.
 
+Agents, and you in a shell, read the same data with [gcx](https://github.com/grafana/gcx), Grafana's CLI, already pointed at this Grafana as its `fleet` context:
+
+```sh
+gcx alert rules list
+gcx metrics query 'up'
+gcx logs query -d loki '{service_name="sshd.service"}' --since 1h
+```
+
+It has no credentials there, so it reads as a Viewer and cannot change anything. For another Grafana, such as a project's own, create a service account token there with the Viewer role, then:
+
+```sh
+mkdir -p ~/.config/gcx
+gcx login <name> --server <url> --config ~/.config/gcx/config.yaml   # asks for the token
+gcx config set current-context fleet --config ~/.config/gcx/config.yaml
+gcx --context <name> alert rules list
+```
+
+`--config` is needed because gcx otherwise tries to write the system-wide file, which is read-only. The third command keeps `fleet` the default, which a login changes. gcx's usage reports to Grafana Labs are turned off.
+
 ### Orca plugin (orca-otel-exporter)
 
 [orca-otel-exporter](https://github.com/flpdorea/orca-otel-exporter) is fleet's Orca plugin: it sends each context's workspace and agent lifecycle to the collector on the VPS (agent states, tasks, waits, workspaces), which the Orca dashboard shows. It sends metadata only: names, states and durations, never prompts or output. Orca knows it as OTel Exporter (`local.otel-exporter`), because it reserves plugin ids that start with `orca-` for its official catalog.
@@ -106,9 +125,9 @@ Within a minute, `fleet-agent-comments-<ctx>` starts the context's agent in a ne
 
 `fleet rebuild` updates the machine's `fleet` input and switches to it: to the latest release, or to the latest commit when the machine follows a branch (see [Releases](#releases)). `fleet-setup-<ctx>` reruns when the repo or Orca changed, so Claude Code gets fresh Orca skills. When it ends, it prints the release or branch and commit now live and the commit it replaced, or that the update failed.
 
-### Versions (NixOS, Orca, Claude Code, agent-browser, orca-otel-exporter)
+### Versions (NixOS, Orca, Claude Code, agent-browser, gcx, orca-otel-exporter)
 
-Orca, Claude Code, agent-browser and the orca-otel-exporter plugin are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
+Orca, Claude Code, agent-browser, gcx and the orca-otel-exporter plugin are not flake inputs: `pkgs/<package>/source.json` holds each one's version and the hashes of what it downloads. Once a day the `packages` workflow looks for new releases and, for each package with one, updates its `source.json`, builds it (which runs its version check) and opens a pull request, `chore(nix): update <package> to <version>`, closing any older update pull request of the same package. Merge it and run `fleet rebuild`. To check now, run it manually (**Actions → packages → Run workflow**), or update one locally:
 
 ```bash
 .github/scripts/update-package.sh orca   # prints the new version, or nothing
