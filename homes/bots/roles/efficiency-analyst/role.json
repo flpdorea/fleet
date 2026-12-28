@@ -12,7 +12,7 @@
   "mcp": [],
   "ownerSteps": [
     "Connect GitHub in the bot's Connectors, so it can read pull requests, checks and issues.",
-    "Leave the lead's Learn pass automation off: looking for repeated mistakes is this bot's job.",
+    "If the crew has a lead, leave the lead's Learn pass automation off: looking for repeated mistakes is this bot's job.",
     "If alerts about usage or cost should wake it, add a webhook automation for it in Orca and point the alerting tool's contact point at that webhook URL."
   ]
 }

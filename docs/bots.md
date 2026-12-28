@@ -57,7 +57,7 @@ In a crew with both a reviewer and a security reviewer:
 In a crew with an efficiency analyst:
 
 - Leave the lead's `Learn pass` automation off. The efficiency analyst looks for repeated mistakes; you say yes or no; the lead hands what you accept to the builder.
-- Its figures come from fleet's own [monitoring](operations.md#dashboards), through a script that returns totals only (`roles/efficiency-analyst/skills/efficiency-report/usage.sh`). It reads this context's sessions in the project's repository. For a project that is the agents' setup itself, such as fleet, it reads the totals of every context.
+- Its figures come from fleet's own [monitoring](operations.md#dashboards), through a script that returns totals only (`roles/efficiency-analyst/skills/efficiency-report/usage.sh`). It reads this context's sessions in the project's repository and those of the crew's bots, for 30 days at most, as long as Loki keeps logs. For a project that is the agents' setup itself, such as fleet, it also reads the totals of every context.
 - It reads the text of conversations only from its own context. That is a rule, not a lock: Loki holds the conversations of every context, and any user of the machine can query it.
 - It measures against the project's goals page, `docs/goals.md`. Without one, it proposes one.
 - Two months without a proposal you accepted, and it suggests its own retirement.

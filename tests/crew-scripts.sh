@@ -175,8 +175,8 @@ mkdir -p "$HOME/.claude/skills/used" "$HOME/.claude/skills/idle"
 touch "$HOME/.claude/skills/used/SKILL.md" "$HOME/.claude/skills/idle/SKILL.md"
 echo '{"bots":[{"role":"lead","name":"R Lead"}]}' >"$crew/crew.json"
 fake
-expect 0 "installed skill not used" bash "$usage" o/r
-check test "$(bash "$usage" o/r | grep -c 'installed skill not used')" = 1
+expect 0 "installed skill with no recorded use" bash "$usage" o/r
+check test "$(bash "$usage" o/r | grep -c 'installed skill with')" = 1
 check grep -q 'R Lead' <(bash "$usage" O/R)
 # Without --machine, no query reaches beyond this user, and none asks for log lines.
 me=$(id -un)
@@ -192,12 +192,21 @@ fake nothing api_error
 check grep -qP 'failed model requests\t-\tnone' <(bash "$usage" o/r)
 fake min_over_time
 expect 3 "NO DATA" bash "$usage" o/r
+# Only the crew's bots are counted, and a name is no pattern.
+fake; echo '{"bots":[{"role":"lead","name":"R Lead"},{"role":"builder","name":"R (x)"}]}' >"$crew/crew.json"
+bash "$usage" o/r >/dev/null
+check grep -qF 'orca_bot=~"R Lead|R .x."' "$FAKE/queries"
+fake; echo '{"bots":' >"$crew/crew.json"
+expect 1 "FAILED: the crew plan" bash "$usage" o/r
+check test "$(grep -c orca_agent_session_info "$FAKE/queries")" = 0
+rm "$crew/crew.json"
+check grep -q 'no crew plan for o/r' <(bash "$usage" o/r)
 fake nothing min_over_time
 expect 3 "NO DATA" bash "$usage" o/r
 fake
 expect 2 usage bash "$usage"
 expect 2 usage bash "$usage" --days 0 o/r
-expect 2 usage bash "$usage" --days 91 o/r
+expect 2 usage bash "$usage" --days 31 o/r
 expect 2 usage bash "$usage" 'o/r"} or up'
 check test ! -s "$FAKE/queries"
 
