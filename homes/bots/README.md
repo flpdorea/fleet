@@ -19,7 +19,7 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 
 ## Placeholders
 
-`SOUL.md`, `CREW.md.tmpl` and the automation prompts in `role.json` use these, filled in by the Recruiter:
+`SOUL.md`, `CREW.md.tmpl`, and the purpose and automation prompts in `role.json` use these, filled in by the Recruiter:
 
 | Placeholder | Value |
 |---|---|
@@ -37,13 +37,16 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
   "project": "Hookhouse",
   "repo": "flpdorea/hookhouse",
   "merge": "low-risk",
+  "tools": ["grafana"],
   "bots": [
     { "role": "lead", "name": "Hookhouse Lead" },
-    { "role": "builder", "name": "Hookhouse Builder" }
+    { "role": "builder", "name": "Hookhouse Builder" },
+    { "role": "operator", "name": "Hookhouse Operator" }
   ]
 }
 ```
 
+- `tools`, optional, lists the outside services the crew uses, by the names in [Optional tools](#optional-tools). Missing means none.
 - `merge` is `peer-review`, `low-risk` (what the Recruiter proposes) or `all`; missing means `peer-review`. `CREW.md.tmpl` defines what each allows.
 - `role` is a folder of `roles/`. `name` is the project followed by the role's `title`, so names say what a bot does and stay unique on the machine. Two bots of one role add a word: `Hookhouse Web Builder`.
 
@@ -62,7 +65,10 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
     { "name": "CI failed", "on": "github.ci_failed", "prompt": "..." }
   ],
   "mcp": [],
-  "ownerSteps": ["Connect GitHub in the bot's Connectors."]
+  "ownerSteps": ["Connect GitHub in the bot's Connectors."],
+  "tools": {
+    "grafana": { "ownerSteps": ["Create a read-only key for this project."], "mcp": [] }
+  }
 }
 ```
 
@@ -71,6 +77,22 @@ Some of this works around what Orca does not offer yet; [docs/bots.md](../../doc
 - Automations are created disabled, and their results go to the bot's own chat (`--results-to chat`), never to the GitHub thread that started them: an event automation would otherwise post there publicly. The owner turns each one on once the bot has proven itself.
 - `mcp` lists MCP servers (`{ "name": ..., "source": <url or command> }`) added to this bot only, with `orca bot tools add`. Leave it empty unless the role cannot work without one.
 - `ownerSteps` are steps only the owner can do in Orca, added to the ones every bot gets (see the `bot-team` skill).
+
+- `tools`, optional, holds what the role needs only when the crew plan lists that tool.
+
+## Optional tools
+
+Some roles work better with an outside service that not every project has. The crew plan names the ones a project uses in `tools`, and a role says in its own `tools` what each takes:
+
+| Tool | Role | What it reads |
+|---|---|---|
+| `grafana` | operator | The project's metrics, logs, traces and alerts, through `gcx` |
+
+For each tool in the plan, a bot whose role has an entry for it gets that entry's `ownerSteps` and `mcp`, added to the role's own; both are lists, and either may be empty. A tool the plan doesn't list is skipped, and so is one no role in the crew has an entry for.
+
+Give a bot the least it needs: a key that only reads, limited to that one project. The owner creates the key and stores it where the tool keeps its login, never in a chat, the crew plan or a bot's memory. Bots of one user can use each other's stored logins, so the limit has to be on the key itself.
+
+A new tool is a new key under `tools` in the roles that use it, a row above, and a line in the skill that uses it saying what to do without it.
 
 ## Adding or changing a role
 
