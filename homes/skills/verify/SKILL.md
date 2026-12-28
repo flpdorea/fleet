@@ -21,7 +21,7 @@ Match the effort to what a mistake would cost:
 
 1. **Say what would prove it.** From the ticket's acceptance criteria, or the request, list what someone would see if it works. For each item, name the command or action that shows it, before running anything. An item you cannot observe is a gap: say so, don't replace it with an easier one.
 2. **Find how to run it.** In order: a project skill named `verify` or `run`-something, the README and scripts, the CI workflow. Start it on seed or fake data, on its own port and data folder, never against production.
-3. **For a bug, see it fail first.** Run the reproduction on the code without the fix (a scratch worktree at the base commit), then the same reproduction with the fix. The same command must go from failing to passing. If it never failed, it proves nothing about the fix.
+3. **For a bug, see it fail first.** Run the reproduction on the code without the fix (a scratch worktree at the base commit), then the same reproduction with the fix. The same command must go from failing to passing. When the reproduction is a new test, copy it into that worktree, and check that it fails because of the bug, not because something is missing there. If it never failed, it proves nothing about the fix.
 4. **Drive the real path.** What a user, caller or operator touches:
    - web UI: `agent-browser`. How it looks belongs to `visual-validation`; here, check that it works.
    - CLI or script: run it, and check its output, exit code and the files it wrote.

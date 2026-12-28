@@ -26,7 +26,9 @@ flowchart LR
 
 Use what the size calls for. A small fix needs no spec: say what you want, or file one issue. A change of a few hours needs a short interview and a ticket. The full path is for features with several parts.
 
-A ticket is ready when it says **what done means** (acceptance criteria someone could check) and **where it is tested** (the public interface the tests go through). It then gets the `ready-for-agent` label. Claude shows you the issues before filing them.
+A ticket is ready when it says **what done means** (acceptance criteria someone could check) and **where it is tested** (the public interface the tests go through). It then gets the `ready-for-agent` label; a spec that was split loses it, so nobody builds the whole and its slices. Claude shows you the issues before filing them.
+
+The glossary and decision records are ordinary files in the checkout. Claude merges them through a pull request before work on the tickets starts, because agents in new worktrees see only what is merged.
 
 These commands normally ask for `/setup-matt-pocock-skills` in each project, to learn where its issues live. fleet doesn't install that skill: `homes/CLAUDE.md` answers the question once for every project (GitHub issues, through `gh`). A project that tracks work elsewhere says so in its own `CLAUDE.md`.
 
@@ -67,8 +69,8 @@ Changes to the global setup go through `self-improve`, as a pull request to this
 
 A bot loads the same global skills as any other session, plus its role's own ([Bots](bots.md#how-a-bot-is-stored)). What differs is who starts them:
 
-- **A bot can start** the skills Claude loads itself: `grilling`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `writing-for-agents`, `verify`, `auto-review`, `visual-validation`, `pr-babysit`, `gh-stack`.
-- **Only you can start** the typed commands: `/grill-me`, `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/improve-codebase-architecture`, `/retro`, `/wait-what`. Their authors turned off starting them by a model (`disable-model-invocation`), so a bot or a worker never opens an interview by itself. You can type them in a bot's chat as in any other. When a role needs one of these steps, the library gives it a skill of its own.
+- **A bot can start** any skill Claude loads itself, such as `grilling`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `writing-for-agents`, `verify`, `auto-review`, `visual-validation`, `pr-babysit`, `gh-stack`.
+- **Only you can start** the typed commands: `/grill-me`, `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/improve-codebase-architecture`, `/retro`, `/wait-what`. Their authors turned off starting them by a model (`disable-model-invocation`), so a bot or a worker never starts one of them by itself. You can type them in a bot's chat as in any other. When a role needs one of these steps, the library gives it a skill of its own.
 
 In a crew, the builder starts one Orca worker per pull request, and each worker goes through steps 2 and 3. The reviewer bot then gives a verdict on the exact commit, and the lead merges or asks you, as the crew's [merge level](bots.md#merge-levels) says.
 

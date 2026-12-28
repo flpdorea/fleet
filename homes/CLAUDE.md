@@ -38,7 +38,8 @@
 ## Building
 
 - Ask everything before the ticket is ready; after that, just work. A ticket is ready when it says what done means and where it is tested. Once it is, stop only for what these rules leave to me.
-- `/to-spec` and `/to-tickets` need no setup skill. Unless the project names another tracker, theirs is the repository's GitHub issues, through `gh`: tickets are sub-issues of the spec (`--parent`), blocked with `--blocked-by`, and labelled `ready-for-agent` (create the label if it is missing). Show me the issues before filing them, as above.
+- `/to-spec` and `/to-tickets` need no setup skill. Unless the project names another tracker, theirs is the repository's GitHub issues, through `gh`: tickets are sub-issues of the spec (`--parent`), blocked with `--blocked-by`, and labelled `ready-for-agent` (create the label if it is missing). Each ticket also says where it is tested, copied from the spec. A spec split into tickets loses the label: only its tickets are work to pick up. Show me the issues before filing them, as above.
+- Commit what an interview wrote (`GLOSSARY.md`, `docs/adr/`) through a PR before work on its tickets starts: agents in new worktrees see only what is merged.
 - Logic worth testing is written test-first (`tdd`). Test at the seams the ticket names; without any, and with me away, use the highest existing one and say so in the PR.
 - Something is broken and the cause isn't obvious: `diagnosing-bugs`, before changing code. After two failed fixes, stop fixing: test the assumption both shared.
 - When a mistake could come back, prefer a check that catches it (test, lint, type, hook) over a written rule.
