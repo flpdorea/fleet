@@ -142,7 +142,7 @@ find_open() {
     if [ ! -O "$p" ]; then
       # One in a container of the user's, under another user id: its open files
       # and environment stay hidden, but not the rest. Not so for other users'.
-      [ ! -e "$p/cwd" ] || visible+=("$p")
+      [ -e "$p/cwd" ] || visible+=("$p")
       continue
     fi
     pids+=("$p/cmdline")
