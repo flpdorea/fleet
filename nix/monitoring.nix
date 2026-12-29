@@ -130,7 +130,7 @@ let
     text = builtins.readFile ./github-stats.sh;
   };
 
-  alerts = import ./monitoring/alerts.nix { inherit lib; inherit (dashboards) panel; };
+  alerts = import ./monitoring/alerts.nix { inherit lib contexts; inherit (dashboards) panel; };
   # Each Discord channel's webhook URL, one file each, written by
   # `fleet alerts`: kept out of the store and out of fleet.nix.
   discordDir = "/var/lib/fleet/discord";
