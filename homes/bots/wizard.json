@@ -8,7 +8,7 @@
   ],
   "order": [
     "lead",
-    "product-manager", "researcher", "analyst",
+    "product-manager", "researcher", "analyst", "efficiency-analyst",
     "designer", "design-reviewer", "brand-designer",
     "builder", "reviewer", "architect", "security-reviewer", "maintainer",
     "releaser", "operator",

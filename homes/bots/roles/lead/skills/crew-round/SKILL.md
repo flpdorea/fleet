@@ -18,9 +18,10 @@ description: The lead's work round over a project. Finds work that is ready to m
    - Dependencies, stale docs, abandoned worktrees: the maintainer.
    - Code that has become hard to change: the architect, which proposes and never refactors.
    - Release readiness: the releaser. Deploys, alerts, backups: the operator. Questions that need sources: the researcher.
-   - Ideas or issues too vague to build: the product manager. Usage questions: the analyst. An interface still open: the designer. A look at a screen that already shipped: the design reviewer; before a merge, the reviewer asks it. Logo, colors and visuals: the brand designer.
+   - Ideas or issues too vague to build: the product manager. Usage questions: the analyst. Token use, slow steps, skills nobody uses: the efficiency analyst. An interface still open: the designer. A look at a screen that already shipped: the design reviewer; before a merge, the reviewer asks it. Logo, colors and visuals: the brand designer.
    - Positioning, pricing, launch plans: the strategist. Public pages: the site builder. Posts, emails, copy: the writer. User feedback: support.
    - A ticket support proposes to you: don't send it back. Ask the owner, in Needs you, and file it after the yes, without personal data.
+   - An improvement the efficiency analyst hands you, with the owner's yes: the builder, through the `ready-check` skill as any other work. Don't ask for the yes again, unless the crew rules want it from the owner directly, as for CI, and the item has no comment of theirs.
    - Copy the owner approved, from the writer: the site builder for a public page, the builder for the rest.
    - Work whose role the crew lacks: the owner, as an item in Needs you.
    - A decision only the owner can make: an item in Needs you, not a hand-off.

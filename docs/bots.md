@@ -34,6 +34,7 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
 | product-manager | Turns ideas into specs and testable tickets by interviewing you. Files nothing before you approve its text. | Hand-offs only |
 | analyst | Explains what the usage numbers say and what cannot be measured. Reads PostHog when the crew plan's `tools` has it. Read-only. | Weekly numbers |
+| efficiency-analyst | Finds wasted tokens, bottlenecks, skills that are unused or misfire, and drift from the project's goals. Three proposals a week at most, each report opening with the crew's own cost. Changes nothing. | Weekly report |
 | designer | Shows options for a screen or flow before it is built, and writes down the one you pick | Hand-offs only |
 | design-reviewer | Checks finished interface changes against the design, in every state and size, and for accessibility. Never approves. Runs other people's code only after your yes. | The reviewer's question before a merge, hand-offs, and other people's pull requests that are not drafts |
 | brand-designer | Keeps logo, colors, type and tone consistent, in a brand page in the project | Monthly check |
@@ -52,6 +53,14 @@ In a crew with both a reviewer and a security reviewer:
 - The security reviewer does the weekly review. Turn on its `Weekly security review` first, then turn off the reviewer's `Weekly security`. Until the first is on, the reviewer keeps doing its own.
 - Asked about a commit before a merge, the security reviewer answers `pass` or `not yet, the owner has the details`, and nothing more. The details are in its chat with you, because the rest of the crew can read its items.
 - A fix you approve goes through the lead to the builder, worded so that it doesn't announce the problem, and the security reviewer checks its exact commits before the merge.
+
+In a crew with an efficiency analyst:
+
+- Leave the lead's `Learn pass` automation off. The efficiency analyst looks for repeated mistakes; you say yes or no; the lead hands what you accept to the builder.
+- Its figures come from fleet's own [monitoring](operations.md#dashboards), through a script that returns totals only (`roles/efficiency-analyst/skills/efficiency-report/usage.sh`). It reads this context's sessions in the project's repository and those of the crew's bots, for 30 days at most, as long as Loki keeps logs. For a project that is the agents' setup itself, such as fleet, it also reads the totals of every context.
+- It reads the text of conversations only from its own context. That is a rule, not a lock: Loki holds the conversations of every context, and any user of the machine can query it.
+- It measures against the project's goals page, `docs/goals.md`. Without one, it proposes one.
+- Two months without a proposal you accepted, and it suggests its own retirement.
 
 ### Crew rules
 

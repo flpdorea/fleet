@@ -509,6 +509,9 @@ setup() {
   if [[ $role == reviewer || $role == security-reviewer ]] && jq -e '[.bots[].role] | index("reviewer") and index("security-reviewer")' <<<"$plan" >/dev/null; then
     steps+=("Only one weekly security run is needed: turn on the security reviewer's 'Weekly security review' first, then turn off the reviewer's 'Weekly security'. Never leave both off.")
   fi
+  if [ "$role" = lead ] && jq -e 'any(.bots[]; .role == "efficiency-analyst")' <<<"$plan" >/dev/null; then
+    steps+=("Leave its 'Learn pass' automation off: the efficiency analyst looks for repeated mistakes.")
+  fi
   [ "$(jq '.automations | length' <<<"$def")" = 0 ] || steps+=("Turn its automations on, one by one, once it has proven itself.")
 
   lines() { [ $# = 0 ] || printf '%s\n' "$@"; }

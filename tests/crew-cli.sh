@@ -324,6 +324,11 @@ says 'connect posthog --bot "My Site Analyst"'
 echo '{"ok":true,"result":{"own":[{"name":"posthog"}]}}' >"$FAKE/tools"
 run 0 set "my site" --tools grafana
 check test "$(crew setup "My Site Analyst" --json | jq -r '.notes | map(select(contains("tools rm posthog"))) | length')" = 1
+# With an efficiency analyst, the lead's learn pass stays off.
+learn() { crew setup "App Lead" --dry-run --json | jq '.ownerSteps | map(select(contains("Learn pass"))) | length'; }
+check test "$(learn)" = 0
+run 0 set app --add efficiency-analyst
+check test "$(learn)" = 1
 touch "$FAKE/refuse"
 run 1 setup "My Site Analyst"
 says "Weekly numbers', off: error: not connected"
