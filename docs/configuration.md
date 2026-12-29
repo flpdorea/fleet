@@ -243,7 +243,7 @@ Grafana evaluates the rules in `nix/monitoring/alerts.nix` every minute and post
 | Channel | Gets |
 |---|---|
 | `critical` | `/` over 90% full, memory over 95%, the tailnet down, a failed unit, an `orca-serve-<ctx>` not running |
-| `warnings` | `/` full within a week at the last day's pace, OOM kills, sustained load, an unsynchronised clock, a unit restarting, a Prometheus target down, plan usage not updating, a status page unreachable, a major GitHub incident |
+| `warnings` | `/` full within a week at the last day's pace, OOM kills, a context short of memory (its tasks waiting for it over 30% of the time), sustained load, an unsynchronised clock, a unit restarting, a Prometheus target down, plan usage not updating, a status page unreachable, a major GitHub incident |
 | `cost` | A plan window 80% used, the week or the 5-hour window on pace to pass its limit |
 | `quality` | Over 10% of Claude's API requests failing in 15 minutes (and at least 3 failures), requests given up after every retry, an incident on Claude's status page |
 | `summary` | The daily summary, posted by `fleet-daily-summary` at `fleet.monitoring.summaryAt`: the plan, what the agents did and where the value went, errors, the machine, the status pages' incidents and hints drawn from the figures |
