@@ -78,7 +78,7 @@ short() {
 # reason in `blocked`, when it cannot see everything the user has open.
 declare -A open=()
 find_open() {
-  local p state cgroup names name pids=() readable=()
+  local p state cgroup parent tasks names name pids=() readable=()
   open=() blocked=""
   # Listed before this function starts any process, so $$ is all there is of
   # this job. One that ends meanwhile has nothing open any more.
@@ -88,7 +88,9 @@ find_open() {
     # Following the link takes the same permission as reading the rest.
     if [ -e "$p/cwd" ]; then readable+=("$p"); continue; fi
     state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "$p/status" 2>/dev/null) || continue
-    [ "$state" != Z ] && [ "$state" != X ] || continue
+    # An ended process has nothing open, unless only its main thread ended.
+    tasks=("$p"/task/*)
+    case "$state" in Z | X) [ ${#tasks[@]} -gt 1 ] || continue ;; esac
     # The kernel hides these from their own user for as long as they live:
     # the user's systemd manager with its (sd-pam) helper, and the keyring
     # daemon. They run no agent and work in no session folder. What the
@@ -97,6 +99,11 @@ find_open() {
     case "$cgroup" in
       */user@"$me".service/init.scope | */fleet-keyring-*.service) continue ;;
     esac
+    # So is the process that serves an SSH login. The user can't fake one: its
+    # parent is sshd's own, run by root.
+    parent=/proc/$(sed -n 's/^PPid:[[:space:]]*//p' "$p/status" 2>/dev/null) || continue
+    if [ "$(cat "$p/comm" "$parent/comm" 2>/dev/null)" = $'sshd-session\nsshd-session' ] \
+      && [ "$(stat -c %u "$parent" 2>/dev/null)" = 0 ]; then continue; fi
     # Any other could have any folder open.
     blocked="cannot read what process ${p#/proc/} ($(cat "$p/comm" 2>/dev/null || true)) has open"
     return 1
@@ -104,13 +111,13 @@ find_open() {
 
   # Session ids and short names, wherever they appear: that covers a folder's
   # path, a relative one, and a process that only knows its session. The mounts
-  # are everyone's, for containers that mount a folder. Claude Code's
-  # own list of running sessions has the id after /clear or /resume changed it.
+  # are everyone's, for containers that mount a folder. A socket's path is in
+  # its network's list, not with the open files. Claude Code's own list of running sessions has the id after /clear or /resume changed it.
   names=$({
     { find "${readable[@]/%//cwd}" "${readable[@]/%//root}" "${readable[@]/%//exe}" "${readable[@]/%//fd}" \
         -maxdepth 1 -printf '%l\n' 2>"$errors" || [ $? = 1 ]; } \
       && { cat "${readable[@]/%//maps}" "${readable[@]/%//environ}" "${pids[@]}" 2>>"$errors" || [ $? = 1 ]; } \
-      && { cat /proc/[0-9]*/mountinfo "$HOME"/.claude/sessions/*.json 2>/dev/null || [ $? = 1 ]; }
+      && { cat /proc/[0-9]*/mountinfo "${readable[@]/%//net/unix}" "$HOME"/.claude/sessions/*.json 2>/dev/null || [ $? = 1 ]; }
   } | tr '\0' '\n' | { grep -aoE "$uuid|\b[0-9]{12}\b" || [ $? = 1 ]; } | sort -u) \
     || { blocked="could not list what is open"; return 1; }
   if grep -qvE 'No such (file or directory|process)$' "$errors"; then
@@ -133,13 +140,12 @@ look() {
   done
 }
 
-folders=$(find "$root" -xdev -mindepth 2 -maxdepth 2 -type d -regextype posix-extended \
-  \( -regex ".*/$uuid" -o -regex '.*/s/[0-9]{12}' \)) \
-  || { echo "failed to list the session folders" >&2; exit 1; }
+# Separated by NUL: a line break in a name must not make two paths of one.
+mapfile -d '' folders < <(find "$root" -xdev -mindepth 2 -maxdepth 2 -type d -regextype posix-extended \
+  \( -regex ".*/$uuid" -o -regex '.*/s/[0-9]{12}' \) -print0)
 
 removed=0 freed=0 recent=0 in_use=0 foreign=0 unsure=0 failed=0 blocked="" scanned=false
-while IFS= read -r folder; do
-  [ -n "$folder" ] || continue
+for folder in "${folders[@]}"; do
   read -r state bytes < <(usage "$folder")
   if [ "$state" = idle ]; then
     # Looked up again for each folder about to go; once is enough for a dry
@@ -171,7 +177,7 @@ while IFS= read -r folder; do
     fi
   fi
   removed=$((removed + 1)) freed=$((freed + bytes))
-done <<<"$folders"
+done
 
 $dry_run && verb="would remove" || verb=removed
 [ -z "$blocked" ] || echo "kept the unused folders: $blocked"
