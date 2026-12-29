@@ -207,7 +207,7 @@ Every role's `SOUL.md` has a line, the first under "Never", that keeps a new bot
 - **The line is gone:** the bot counts as confirmed. It gets every other change of its role without the line, and the output says that it is still confirmed.
 - **In doubt**, the line comes back, and a note says why: the `SOUL.md` is empty, cut short or no longer names the crew's rules, has no rules under "Never", or has a line that may be this one in other words. If you had confirmed that bot, tell it again in its chat.
 
-Setup sees only that the line is gone, not who took it out. If it says that a bot you never confirmed is still confirmed, put the line back in the bot's `SOUL.md`, or take the file away and run setup again.
+Setup sees only that the line is gone, not who took it out. If it says that a bot you never confirmed is still confirmed, copy the line back into the bot's `SOUL.md` from its role.
 
 ### On the headless VPS
 
