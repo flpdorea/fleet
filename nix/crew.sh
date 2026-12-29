@@ -28,7 +28,8 @@ Usage: fleet crew <command> [--json]
                     settings, automations (all off) and MCP servers, and list
                     what only you can do. Run it again when the role changed:
                     it never touches memory, settings or existing automations
-                    then [--dry-run]: show the differences and change nothing
+                    then, and a bot you confirmed stays confirmed
+                    [--dry-run]: show the differences and change nothing
   set <crew>        change a crew
                     [--add <role>[=<name>],...] [--remove <role or name>,...]
                     [--rename <name>=<new name>] [--merge <level>]
@@ -376,12 +377,49 @@ rendered() {
     | gsub("\\{\\{checkout\\}\\}"; $plan.checkout) | gsub("\\{\\{crew\\}\\}"; $crew) | rtrimstr("\n")' "$1"
 }
 
+# The rule every role has under "## Never" that keeps a bot read-only until its
+# owner confirms it, and that a bot may take out after that. TRIAL is how it
+# starts; a role may add to it. tests/bot-library.sh reads it, and fails when a
+# role's rule drifts from it.
+TRIAL='- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner confirms my setup in this chat. Until then I only read and report.'
+
+# confirmation <the bot's SOUL.md> <its role's, filled in> <what setup last wrote>:
+# says whether the owner confirmed a bot that was set up before. "kept": the
+# rule is there. "confirmed": it is what is missing, and nothing else: the other
+# rules under "## Never" are the same, and the rest has as many lines. Anything
+# else is what makes that doubtful. The role itself counts too: a bot set up
+# before setup kept the last file has none, and a stopped setup leaves an old one.
+confirmation() {
+  local soul reference said why=""
+  # Blank lines and spaces at the end of a line say nothing.
+  tidy() { sed 's/[[:space:]]*$//; /^$/d' "$1"; }
+  never() { sed '1,/^## Never/d; /^## /,$d' <<<"$1"; }
+  soul=$(tidy "$1" | tr -d '\0')
+  for reference in "$3" "$2"; do
+    [ -r "$reference" ] || continue
+    reference=$(tidy "$reference")
+    if grep -qxFf <(grep -F -- "$TRIAL" <<<"$reference") <<<"$soul"; then echo kept; return; fi
+    if grep -qF -- "$TRIAL" <<<"$soul"; then said="has that rule with something added or changed"
+    else
+      reference=$(grep -vF -- "$TRIAL" <<<"$reference")
+      said=$(grep -avxFf <(echo "$reference") <<<"$soul" | grep -a -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
+      if ! grep -q '^## Never' <<<"$soul"; then said="has no '## Never' section"
+      elif [ "$(never "$soul")" != "$(never "$reference")" ]; then said="has other rules under '## Never' than setup wrote there"
+      elif [ "$(wc -l <<<"$soul")" != "$(wc -l <<<"$reference")" ]; then said="has more or fewer lines than setup wrote"
+      elif [ -n "$said" ]; then said="has a line that may be that rule in other words: $said"
+      else echo confirmed; return; fi
+    fi
+    why=${why:-$said}
+  done
+  echo "$why"
+}
+
 # setup <bot>: gives a bot that exists in Orca what its role says: persona,
 # skills, settings, automations (off) and MCP servers. Run again after the
 # library changed, it brings the bot up to date and leaves alone what its owner
 # may have changed since: settings, existing automations and memory.
 setup() {
-  local name="" dry=false plan role def bots id agent home="" file crew new diff first=true list own one label args backup
+  local name="" dry=false plan role def bots id agent home="" file crew new diff first=true trial="" list own one label args backup last
   local did=() failed=() notes=() steps=()
   while [ $# -gt 0 ]; do
     case $1 in
@@ -448,6 +486,24 @@ setup() {
   [ ! -d "$LIB/roles/$role/skills" ] || cp -r "$LIB/roles/$role/skills/." "$new/skills/"
   chmod -R u+w "$new"
   ! grep -rqE '\{\{(name|project|repo|checkout|crew)\}\}' "$new/SOUL.md" || fail "could not fill in $role's SOUL.md"
+  # A bot its owner confirmed stays confirmed. In doubt it does not.
+  last=${XDG_STATE_HOME:-$HOME/.local/state}/fleet/crew-setup/last/$(basename "$home").$role.md
+  cp "$new/SOUL.md" "$new/last"
+  [ ! -e "$home/SOUL.md" ] || [ -r "$home/SOUL.md" ] || fail "can't read $home/SOUL.md"
+  if [ ! -e "$home/SOUL.md" ]; then trial="is missing"
+  elif ! grep -q '[^[:space:]]' "$home/SOUL.md"; then trial="is empty"
+  elif ! $first; then trial=$(confirmation "$home/SOUL.md" "$new/SOUL.md" "$last")
+  elif [ -f "$last" ] || [ -n "$(comm -12 <(ls "$home/skills" 2>/dev/null) <(ls "$new/skills"))" ]; then
+    trial="does not name this crew's rules, though the bot was set up before"
+  fi
+  case $trial in
+    "" | kept) ;;
+    confirmed)
+      grep -vF -- "$TRIAL" "$new/SOUL.md" >"$new/confirmed"
+      mv "$new/confirmed" "$new/SOUL.md"
+      notes+=("it is still confirmed: its SOUL.md no longer has the rule that keeps it read-only until you confirm it, so setup leaves that rule out") ;;
+    *) notes+=("its SOUL.md $trial. So setup can't tell whether you confirmed it, and its SOUL.md gets the rule that keeps it read-only until you do. If you had confirmed it, tell it so in its chat, to record it again") ;;
+  esac
   diff=$(
     for file in SOUL.md skills; do
       if [ -e "$home/$file" ]; then diff -ruN "$home/$file" "$new/$file" || true
@@ -471,6 +527,10 @@ setup() {
       cp -r "$new/skills" "$home/skills"
       cp "$new/SOUL.md" "$home/SOUL.md"
     fi
+  fi
+  if ! $dry && cmp -s "$new/SOUL.md" "$home/SOUL.md"; then
+    { mkdir -p "$(dirname "$last")" && cp "$new/last" "$last.new" && mv -f "$last.new" "$last"; } 2>/dev/null ||
+      failed+=("could not keep a copy of its SOUL.md in $last, which tells next time whether you confirmed it")
   fi
 
   # The automations it lacks, off, with results in its own chat: an event's
