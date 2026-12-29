@@ -179,7 +179,7 @@ For each repository with a [crew](bots.md#the-crews-folder), `fleet-github-stats
 | `fleet_github_pulls_fixes_ratio` | Share of those whose title says fix or revert |
 | `fleet_github_pulls_ready_age_seconds` | How long the oldest pull request ready for review has waited |
 | `fleet_github_pulls_draft_idle_seconds` | How long the most neglected draft has been untouched |
-| `fleet_github_workflow_passed_ratio`, `fleet_github_workflow_last` | Per workflow, on the default branch: the share of its runs that passed in the last 100, and whether the last one did |
+| `fleet_github_workflow_passed_ratio`, `fleet_github_workflow_last` | Per workflow, on the default branch: the share of its last 100 runs that passed, and whether the last one did |
 | `fleet_crew_bot` | 1 for each bot of the crew plan, with its `role` |
 | `fleet_github_alerts_open` | Open Dependabot and secret scanning alerts. Missing when they are off, or the login may not read them |
 

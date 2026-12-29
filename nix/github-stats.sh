@@ -15,8 +15,8 @@
 #                                  ready for review has been (seconds)
 #   fleet.github.pulls.draft_idle  how long the most neglected draft has been
 #                                  untouched (seconds)
-#   fleet.github.workflow.passed   share of a workflow's runs that passed, in
-#                                  the last 100 runs on the default branch
+#   fleet.github.workflow.passed   share of each workflow's last 100 runs on the
+#                                  default branch that passed
 #   fleet.github.workflow.last     1 when its last run there passed
 #   fleet.github.alerts.open       open alerts, by kind; missing when they are
 #                                  off or this login may not read them
@@ -38,7 +38,9 @@ for plan in "$HOME"/.config/fleet/crews/*/*/crew.json; do
   repo=$(jq -er '.repo | strings' "$plan" 2>/dev/null) || continue
   [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || continue
   repos+=("$repo")
-  bots=$(jq -c --argjson bots "$bots" --arg repo "$repo" '$bots + [(.bots // [])[] | {repo: $repo, name, role}]' "$plan")
+  # A plan edited by hand into something else loses its bots, not the rest.
+  bots=$(jq -c --argjson bots "$bots" --arg repo "$repo" \
+    '$bots + [(.bots | arrays)[] | objects | select((.name | strings) and (.role | strings)) | {repo: $repo, name, role}]' "$plan")
 done
 [ ${#repos[@]} -gt 0 ] || exit 0
 
@@ -59,13 +61,17 @@ query='query($owner: String!, $name: String!) {
 
 # One repository's figures, as a list of {name, unit, value, labels}.
 read_repo() { # <owner/name>
-  local repo=$1 pulls branch runs alerts='[]' kind count
+  local repo=$1 pulls branch workflows id runs='[]' one alerts='[]' kind count
   pulls=$(gh api graphql -f query="$query" -f owner="${repo%%/*}" -f name="${repo#*/}" --jq '.data.repository') || return 1
   branch=$(jq -er '.defaultBranchRef.name | @uri' <<<"$pulls") || return 1
-  # "dynamic" runs are GitHub's own, such as Dependabot's: each has a name of
-  # its own, which would make a series apiece.
-  runs=$(gh api "repos/$repo/actions/runs?branch=$branch&status=completed&per_page=100" \
-    --jq '[.workflow_runs[] | select(.event != "dynamic" and .event != "pull_request" and (.conclusion | IN("success", "failure", "timed_out", "startup_failure"))) | {name, at: .created_at, ok: (.conclusion == "success")}]') || return 1
+  # GitHub's own workflows, such as Dependabot's, have a path under dynamic/.
+  workflows=$(gh api "repos/$repo/actions/workflows?per_page=100" \
+    --jq '.workflows[] | select(.state == "active" and (.path | startswith("dynamic/") | not)) | .id') || return 1
+  for id in $workflows; do
+    one=$(gh api "repos/$repo/actions/workflows/$id/runs?branch=$branch&status=completed&per_page=100" \
+      --jq '[.workflow_runs[] | select(.event != "pull_request" and (.conclusion | IN("success", "failure", "timed_out", "startup_failure"))) | {name, at: .created_at, ok: (.conclusion == "success")}]') || return 1
+    runs=$(jq -c --argjson one "$one" '. + $one' <<<"$runs")
+  done
   for kind in dependabot secret-scanning; do
     count=$(gh api --paginate "repos/$repo/$kind/alerts?state=open&per_page=100" --jq length 2>/dev/null | jq -s 'add // 0') || continue
     alerts=$(jq -c --arg kind "$kind" --argjson n "$count" '. + [{kind: $kind, n: $n}]' <<<"$alerts")

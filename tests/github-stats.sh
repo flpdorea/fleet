@@ -19,7 +19,9 @@ for ((i = 1; i <= $#; i++)); do [ "${!i}" != --jq ] || { j=$((i + 1)); filter=${
 case "$*" in
   *name=broken*) exit 1 ;;
   *graphql*) jq -c "$filter" "$FAKE/pulls" ;;
-  *actions/runs*) jq -c "$filter" "$FAKE/runs" ;;
+  *actions/workflows/1/runs*) jq -c "$filter" "$FAKE/runs" ;;
+  *actions/workflows/*/runs*) exit 1 ;;
+  *actions/workflows*) jq -r "$filter" "$FAKE/workflows" ;;
   *dependabot/alerts*) echo '{"message":"Forbidden"}'; exit 1 ;;
   *secret-scanning/alerts*) echo 1; echo 2 ;;
   *) exit 1 ;;
@@ -68,10 +70,12 @@ jq -n '{workflow_runs: [
   {name: "ci", event: "push", conclusion: "success", created_at: "2026-01-01T00:00:00Z"},
   {name: "ci", event: "push", conclusion: "cancelled", created_at: "2026-01-03T00:00:00Z"},
   {name: "ci", event: "pull_request", conclusion: "failure", created_at: "2026-01-04T00:00:00Z"},
-  {name: "Update #1", event: "dynamic", conclusion: "success", created_at: "2026-01-02T00:00:00Z"}]}' >"$FAKE/runs"
+  {name: "ci", event: "push", conclusion: "skipped", created_at: "2026-01-05T00:00:00Z"}]}' >"$FAKE/runs"
+echo '{"workflows":[{"id":1,"state":"active","path":".github/workflows/ci.yml"},{"id":2,"state":"active","path":"dynamic/dependabot/updates"},{"id":3,"state":"disabled_manually","path":".github/workflows/old.yml"}]}' >"$FAKE/workflows"
 crew o/app '{"repo":"o/app"}'
 crew o/broken '{"repo":"o/broken","bots":[{"role":"lead","name":"Broken Lead"}]}'
 crew o/bad '{"repo":'
+crew o/odd '{"repo":"o/odd","bots":"x"}'
 crew o/evil '{"repo":"o/app/../../user"}'
 out=$(run --dry-run 2>"$work/err")
 is github.up "app o" 1
@@ -89,7 +93,8 @@ check test "$(hours pulls.ready_age)" = 5
 check test "$(hours pulls.draft_idle)" = 4
 check grep -q "could not read o/broken" "$work/err"
 check test "$(grep -c 'o/evil\|\.\./' "$FAKE/calls")" = 0
-check test "$(grep -c 'Update #1' <<<"$out")" = 0
+check test "$(grep -c 'workflows/[23]/runs' "$FAKE/calls")" = 0
+is github.up "o odd" 1
 check test ! -e "$FAKE/sent"
 # It only reads: no call names a method or sends a field besides the query's.
 check test "$(grep -cE -- '-X|--method|mutation' "$FAKE/calls")" = 0
