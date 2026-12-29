@@ -377,29 +377,29 @@ rendered() {
     | gsub("\\{\\{checkout\\}\\}"; $plan.checkout) | gsub("\\{\\{crew\\}\\}"; $crew) | rtrimstr("\n")' "$1"
 }
 
-# The line every role has first under "## Never": it keeps a bot read-only until
-# its owner confirms it, and a bot takes it out after that. TRIAL is how the line
-# starts (a role may add to it), and TRIAL_WORDS finds it in other words.
-# tests/bot-library.sh reads both, and fails when a role's line drifts from TRIAL
-# or when TRIAL_WORDS finds anything else in a role.
+# The rule every role has under "## Never" that keeps a bot read-only until its
+# owner confirms it, and that a bot may take out after that. TRIAL is how it
+# starts; a role may add to it. tests/bot-library.sh reads it, and fails when a
+# role's rule drifts from it.
 TRIAL='- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner confirms my setup in this chat. Until then I only read and report.'
-TRIAL_WORDS='my owner|my setup|confirm|until|trial|only read|read(ing)? and report|^[^a-z]*change (anything|nothing)'
 
-# confirmation <the bot's SOUL.md> <its role's, filled in>: says whether the
-# owner confirmed a bot that was set up before. "kept": the line is there.
-# "confirmed": it is gone from a file that is otherwise whole. Anything else is
-# what makes that doubtful. As the line comes first under "## Never", a file cut
-# short can't have lost it and still hold a rule there.
+# confirmation <the bot's SOUL.md> <its role's, filled in> <what setup last wrote>:
+# says whether the owner confirmed a bot that was set up before. "kept": the
+# rule is there. "confirmed": it is what is missing, and nothing else: the other
+# rules under "## Never" are the same, and the rest has as many lines. Anything
+# else is what makes that doubtful. Without the last file, a bot set up before
+# setup kept one, or with another role, is compared with its role.
 confirmation() {
-  local soul=$1 role=$2 never like
-  if grep -qxFf <(grep -F -- "$TRIAL" "$role") "$soul"; then echo kept; return; fi
-  never=$(grep -c '^## Never' "$soul" || true)
-  like=$(grep -vxFf "$role" "$soul" | grep -m1 -iE -- "$TRIAL_WORDS" || true)
-  if [[ $(head -n 1 "$soul") != "# "* ]]; then echo "does not start with its title"
-  elif [ -n "$(tail -c 1 "$soul")" ]; then echo "ends in the middle of a line"
-  elif [ "$never" != 1 ]; then echo "has $never '## Never' sections"
-  elif ! sed '1,/^## Never/d; /^## /,$d' "$soul" | grep '^- ' >/dev/null; then echo "has no rule under '## Never'"
-  elif [ -n "$like" ]; then echo "has a line that may be that line in other words: $like"
+  local soul=$1 role=$2 last=$3 like
+  [ -f "$last" ] || last=$role
+  others() { grep -avF -- "$TRIAL" "$1" || true; }
+  never() { others "$1" | sed '1,/^## Never/d; /^## /,$d'; }
+  if grep -aqxFf <(grep -hF -- "$TRIAL" "$role" "$last") "$soul"; then echo kept; return; fi
+  like=$(others "$soul" | grep -avxFf "$last" | grep -a -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
+  if ! grep -aq '^## Never' "$soul"; then echo "has no '## Never' section"
+  elif [ "$(never "$soul")" != "$(never "$last")" ]; then echo "has other rules under '## Never' than setup wrote there"
+  elif [ "$(others "$soul" | wc -l)" != "$(others "$last" | wc -l)" ]; then echo "has more or fewer lines than setup wrote"
+  elif [ -n "$like" ]; then echo "has a line that may be that rule in other words: $like"
   else echo confirmed; fi
 }
 
@@ -408,7 +408,7 @@ confirmation() {
 # library changed, it brings the bot up to date and leaves alone what its owner
 # may have changed since: settings, existing automations and memory.
 setup() {
-  local name="" dry=false plan role def bots id agent home="" file crew new diff first=true trial="" list own one label args backup
+  local name="" dry=false plan role def bots id agent home="" file crew new diff first=true trial="" list own one label args backup last
   local did=() failed=() notes=() steps=()
   while [ $# -gt 0 ]; do
     case $1 in
@@ -476,20 +476,22 @@ setup() {
   chmod -R u+w "$new"
   ! grep -rqE '\{\{(name|project|repo|checkout|crew)\}\}' "$new/SOUL.md" || fail "could not fill in $role's SOUL.md"
   # A bot its owner confirmed stays confirmed. In doubt it does not.
-  if ! grep -qs '[^[:space:]]' "$home/SOUL.md"; then
-    if [ -e "$home/SOUL.md" ]; then trial="is empty"; else trial="is missing"; fi
-  elif ! $first; then trial=$(confirmation "$home/SOUL.md" "$new/SOUL.md")
-  elif jq -e --argjson have "$list" 'any(.automations[]; .name | IN($have[]))' <<<"$def" >/dev/null ||
-    [ -n "$(comm -12 <(ls "$home/skills" 2>/dev/null) <(ls "$new/skills"))" ]; then
-    trial="does not name this crew's rules, though it has skills or automations of its role"
+  last=${XDG_STATE_HOME:-$HOME/.local/state}/fleet/crew-setup/last/$(basename "$home").$role.md
+  cp "$new/SOUL.md" "$new/last"
+  [ ! -e "$home/SOUL.md" ] || [ -r "$home/SOUL.md" ] || fail "can't read $home/SOUL.md"
+  if [ ! -e "$home/SOUL.md" ]; then trial="is missing"
+  elif ! grep -q '[^[:space:]]' "$home/SOUL.md"; then trial="is empty"
+  elif ! $first; then trial=$(confirmation "$home/SOUL.md" "$new/SOUL.md" "$last")
+  elif [ -f "$last" ] || [ -n "$(comm -12 <(ls "$home/skills" 2>/dev/null) <(ls "$new/skills"))" ]; then
+    trial="does not name this crew's rules, though the bot was set up before"
   fi
   case $trial in
     "" | kept) ;;
     confirmed)
       grep -vF -- "$TRIAL" "$new/SOUL.md" >"$new/confirmed"
       mv "$new/confirmed" "$new/SOUL.md"
-      notes+=("it is still confirmed: its SOUL.md no longer has the line that keeps it read-only until you confirm it, so setup leaves that line out") ;;
-    *) notes+=("its SOUL.md $trial. So setup can't tell whether you confirmed it, and its SOUL.md gets the line that keeps it read-only until you do. If you had confirmed it, tell it so in its chat, to record it again") ;;
+      notes+=("it is still confirmed: its SOUL.md no longer has the rule that keeps it read-only until you confirm it, so setup leaves that rule out") ;;
+    *) notes+=("its SOUL.md $trial. So setup can't tell whether you confirmed it, and its SOUL.md gets the rule that keeps it read-only until you do. If you had confirmed it, tell it so in its chat, to record it again") ;;
   esac
   diff=$(
     for file in SOUL.md skills; do
@@ -514,6 +516,10 @@ setup() {
       cp -r "$new/skills" "$home/skills"
       cp "$new/SOUL.md" "$home/SOUL.md"
     fi
+  fi
+  if ! $dry && cmp -s "$new/SOUL.md" "$home/SOUL.md"; then
+    mkdir -p "$(dirname "$last")"
+    cp "$new/last" "$last"
   fi
 
   # The automations it lacks, off, with results in its own chat: an event's

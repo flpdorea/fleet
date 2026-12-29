@@ -397,21 +397,49 @@ run 0 setup "App Lead"
 silent "record it again"
 cp "$work/confirmed" "$soul"
 edit '4,$d'; doubt "does not name this crew's rules"
-edit '/^## Never/,$d'; doubt "has 0 '## Never' sections"
-edit '/^## Never/q'; doubt "has no rule under '## Never'"
-edit '$a## Never'; doubt "has 2 '## Never' sections"
-edit 1,2d; doubt "does not start with its title"
-printf %s "$(head -c -9 "$soul")" >"$work/soul"; cp "$work/soul" "$soul"; doubt "ends in the middle of a line"
-printf '%s\n- Change anything (comm' "$(sed '/^## Never/q' "$soul")" >"$work/soul"; cp "$work/soul" "$soul"; doubt "ends in the middle of a line"
+edit '/^## Never/,$d'; doubt "has no '## Never' section"
+edit '/^## Never/q'; doubt "other rules under '## Never'"
+edit '$s/.........$//'; doubt "other rules under '## Never'"
+edit 1,2d; doubt "more or fewer lines"
+edit '/^- Rounds/,/^- Weekly/d'; doubt "more or fewer lines"
+# In other words, whatever they are, or in a file someone rewrote.
 for reworded in "- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner says I can. I start by reading and reporting only." \
   "- Change anything (comments, labels, pull requests, posts anywhere but here) $trial Confirmed by my owner." \
-  "- Post or edit, before I am CONFIRMED." "- Touch nothing: I only read."; do
-  edit "s/^## Never/&\n\n$reworded/"; doubt "may be that line in other words: $reworded"
+  "- Alterar qualquer coisa antes do aval."; do
+  edit "s/^## Never/&\n\n$reworded/"; doubt "other rules under '## Never'"
 done
-edit "s/^## How I work/I change nothing until told to.\n\n&/"; doubt "may be that line in other words: I change nothing until told to."
+edit "s/^## How I work/Trainee mode: propose, never act.\n\n&/"; doubt "more or fewer lines"
+edit "s/^- Weekly briefing.*/- I change nothing until told to./"; doubt "in other words: - I change nothing until told to."
+printf '# App Lead\n\nI follow %s/crew.md.\n\n## Never\n\n- Merge.\n' "$crews/me/app" >"$soul"; doubt "other rules under '## Never'"
+# Another line changed on purpose is not a doubt, and setup replaces it.
+edit "s/^- Weekly briefing.*/- Weekly briefing: none for now./"
+run 0 setup "App Lead"
+says "still confirmed"
+check cmp "$soul" "$work/confirmed"
+# A bot set up before setup kept what it wrote is compared with its role.
+kept=$HOME/.local/state/fleet/crew-setup/last/lead.lead.md
+check grep -qF "$trial" "$kept"
+rm "$kept"
+run 0 setup "App Lead" --dry-run
+says "still confirmed"
+check test ! -e "$kept"
+FLEET_BOTS=$work/library run 0 setup "App Lead" --dry-run
+says "other rules under '## Never'"
+run 0 setup "App Lead"
+says "nothing to change"
+check test -e "$kept"
+# The same name with another role is another bot to confirm.
+cp "$crews/me/app/crew.json" "$work/plan"
+chmod u+w "$crews/me/app/crew.json"
+jq '(.bots[] | select(.name == "App Lead")).role = "builder"' "$work/plan" >"$crews/me/app/crew.json"
+run 0 setup "App Lead" --dry-run
+says "record it again"
+says "+$(grep -F "$trial" "$FLEET_BOTS/roles/builder/SOUL.md")"
+cp "$work/plan" "$crews/me/app/crew.json"
+chmod a-w "$crews/me/app/crew.json"
 # A bot that was never set up gets the line without a word about it.
 echo "- Change anything until my owner says I can." >"$soul"
-rm -r "$lead/skills"
+rm -r "$lead/skills" "$kept"
 cp "$FAKE/automations" "$work/automations"
 echo '{"ok":true,"result":{"automations":[]}}' >"$FAKE/automations"
 run 0 setup "App Lead"

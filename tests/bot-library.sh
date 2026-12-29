@@ -14,16 +14,12 @@ team=$(grep -m1 '^description:' homes/skills/bot-team/SKILL.md)
 staff=$(grep -m1 'Propose the crew in your chat' homes/skills/bot-team/SKILL.md)
 round=homes/bots/roles/lead/skills/crew-round/SKILL.md
 # How fleet crew setup knows a bot its owner confirmed.
-eval "$(grep -E "^TRIAL(_WORDS)?='.*'$" nix/crew.sh)"
-[ -n "${TRIAL:-}" ] && [ -n "${TRIAL_WORDS:-}" ] || { echo "nix/crew.sh has no TRIAL or TRIAL_WORDS on a line of its own"; exit 1; }
+TRIAL=$(sed -n "s/^TRIAL='\\(.*\\)'$/\\1/p" nix/crew.sh)
+[ -n "$TRIAL" ] || { echo "nix/crew.sh has no TRIAL on a line of its own"; exit 1; }
 for dir in homes/bots/roles/*/; do
   role=$(basename "$dir")
-  never=$(sed '1,/^## Never/d; /^## /,$d' "$dir/SOUL.md" | grep '^- ' || true)
-  [[ $never == "$TRIAL"* && $(grep -cF -- "$TRIAL" "$dir/SOUL.md") = 1 ]] || bad "$dir/SOUL.md: its first rule under '## Never' is not the line fleet crew setup looks for (TRIAL in nix/crew.sh), so a bot would lose its owner's confirmation"
-  [ "$(wc -l <<<"$never")" -gt 1 ] && [ "$(grep -c '^## Never' "$dir/SOUL.md")" = 1 ] && [[ $(head -n 1 "$dir/SOUL.md") == "# "* ]] && [ -z "$(tail -c 1 "$dir/SOUL.md")" ] ||
-    bad "$dir/SOUL.md: fleet crew setup needs a title, one '## Never' with another rule after the first, and a line end at the end"
-  like=$(grep -vF -- "$TRIAL" "$dir/SOUL.md" | grep -iE -- "$TRIAL_WORDS" || true)
-  [ -z "$like" ] || bad "$dir/SOUL.md: fleet crew setup would take this for the line that waits for the owner's confirmation; say it without the words in TRIAL_WORDS (nix/crew.sh): $like"
+  [ "$(sed '1,/^## Never/d; /^## /,$d' "$dir/SOUL.md" | awk -v rule="$TRIAL" 'index($0, rule) == 1' | wc -l)" = 1 ] ||
+    bad "$dir/SOUL.md: '## Never' lacks the rule fleet crew setup looks for (TRIAL in nix/crew.sh), so a bot would lose its owner's confirmation"
   jq -e --arg role "$role" '.role == $role and (.title | length > 0) and (.summary | length > 0 and length <= 45) and .agent != null and (.lookAround | type == "boolean")
     and all(.automations[]; .prompt and .name and (.trigger or .on)) and all(.mcp[]; .name and .source) and (.ownerSteps | type == "array")
     and all((.tools // {})[]; (.ownerSteps | type == "array") and (.mcp | type == "array"))' "$dir/role.json" >/dev/null ||
