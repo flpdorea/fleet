@@ -121,6 +121,11 @@ run 1 new me/other --project Other --bots lead --checkout "$work"
 says "is not a git checkout"
 run 1 new me/other --project Other --bots lead --checkout "$work/app"
 says "is a checkout of another repository"
+# The matching remote comes first, and the rest is far more than a pipe holds.
+git init -q "$work/remotes"
+awk 'BEGIN { print "[remote \"origin\"]\n\turl = git@github.com:me/other.git"
+  for (i = 0; i < 20000; i++) printf "[remote \"r%d\"]\n\turl = https://github.com/someone/fork-%d\n", i, i }' >>"$work/remotes/.git/config"
+run 0 new me/other --project Other --bots lead --checkout "$work/remotes" --dry-run
 run 2 new me/other --bots lead
 run 2 new ../x --project X --bots lead
 run 2 new me/other --project

@@ -35,7 +35,10 @@ script=$(jq -r '.signoff // empty' <<<"$plan")
 [[ $script =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]] || error "the sign-off script must be a file next to the crew plan, not '$script'"
 [ -f "$crew/$script" ] && [ -x "$crew/$script" ] || error "$crew/$script is missing or not executable"
 
-gh extension list | grep -q 'gh signoff' || error "the gh-signoff extension is not installed"
+# Read first, then searched: grep -q stops at the first match, and a gh that is
+# still writing then dies, which pipefail turns into a failure.
+extensions=$(gh extension list) || error "gh could not list its extensions"
+grep -q 'gh signoff' <<<"$extensions" || error "the gh-signoff extension is not installed"
 default=$(gh api "repos/$repo" --jq .default_branch)
 
 # GitHub's own checks run on the branch merged with its base. These run on

@@ -50,7 +50,8 @@ stdenv.mkDerivation {
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];
   postInstallCheck = ''
-    $out/bin/agent-browser skills get core | grep -q '^name: core'
+    core=$($out/bin/agent-browser skills get core)
+    grep -q '^name: core' <<<"$core"
   '';
 
   meta = {

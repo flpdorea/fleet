@@ -22,7 +22,7 @@ git config --global init.defaultBranch main
 cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$*" in
-  "extension list") echo "gh signoff	basecamp/gh-signoff	v0" ;;
+  "extension list") cat "$FAKE/extensions" && [ ! -e "$FAKE/no-list" ] ;;
   *stacks*) echo '[]' ;;
   *compare/main...*) cat "$FAKE/behind" ;;
   *graphql*StatusContext{state\ context}*) cat "$FAKE/pr" ;;
@@ -64,6 +64,8 @@ checks() {
 }
 git init -q "$FAKE/repo"
 echo 0 >"$FAKE/behind"
+signoff_extension='gh signoff	basecamp/gh-signoff	v0'
+echo "$signoff_extension" >"$FAKE/extensions"
 echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
 
 # run-signoff.sh
@@ -72,6 +74,20 @@ expect 0 SIGNED bash "$signoff" o/r "$sha"
 check test -f "$FAKE/ran"
 check grep -qx "signoff create --commit $sha" "$FAKE/signed"
 check test -z "$(find "$XDG_CACHE_HOME/fleet-signoff" -maxdepth 1 -name 'run.*')"
+# gh is still writing when the extension is found: the rest of the list is far
+# more than a pipe holds.
+{ echo "$signoff_extension"; seq 200000; } >"$FAKE/extensions"
+rm -f "$FAKE/signed"
+expect 0 SIGNED bash "$signoff" o/r "$sha"
+check grep -qx "signoff create --commit $sha" "$FAKE/signed"
+rm -f "$FAKE/signed"
+echo 'gh stack	github/gh-stack	v0' >"$FAKE/extensions"
+expect 5 "ERROR: the gh-signoff extension is not installed" bash "$signoff" o/r "$sha"
+echo "$signoff_extension" >"$FAKE/extensions"
+touch "$FAKE/no-list"
+expect 5 "ERROR: gh could not list its extensions" bash "$signoff" o/r "$sha"
+rm "$FAKE/no-list"
+check test ! -e "$FAKE/signed"
 echo 2 >"$FAKE/behind"
 expect 4 UPDATE bash "$signoff" o/r "$sha"
 echo 0 >"$FAKE/behind"
