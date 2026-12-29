@@ -124,6 +124,12 @@ let
     text = builtins.readFile ./plan-usage.sh;
   };
 
+  githubStats = pkgs.writeShellApplication {
+    name = "fleet-github-stats";
+    runtimeInputs = with pkgs; [ coreutils jq curl gh ];
+    text = builtins.readFile ./github-stats.sh;
+  };
+
   alerts = import ./monitoring/alerts.nix { inherit lib; inherit (dashboards) panel; };
   # Each Discord channel's webhook URL, one file each, written by
   # `fleet alerts`: kept out of the store and out of fleet.nix.
@@ -740,6 +746,36 @@ in
       timerConfig = {
         OnBootSec = "2min";
         OnUnitActiveSec = "1min";
+      };
+    }) contexts;
+  })
+
+  # How the repositories with a crew do on GitHub (nix/github-stats.sh). It
+  # exits at once in a context without crews.
+  (lib.mkIf (config.fleet.enable && cfg.enable) {
+    systemd.services = lib.mapAttrs' (ctx: c: lib.nameValuePair "fleet-github-stats-${ctx}" {
+      description = "fleet: send ${ctx}'s crews' GitHub figures to the collector";
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" "fleet-keyring-${ctx}.service" "opentelemetry-collector.service" ];
+      environment = {
+        # gh finds its token in the keyring as well as in hosts.yml.
+        DBUS_SESSION_BUS_ADDRESS = "unix:path=/run/user/${toString c.uid}/bus";
+        FLEET_CONTEXT = ctx;
+        FLEET_OTLP_ENDPOINT = otlpEndpoint;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        User = ctx;
+        Slice = "user-${toString c.uid}.slice";
+        TimeoutStartSec = "5min";
+        ExecStart = lib.getExe githubStats;
+      };
+    }) contexts;
+    systemd.timers = lib.mapAttrs' (ctx: _: lib.nameValuePair "fleet-github-stats-${ctx}" {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "3min";
+        OnUnitActiveSec = "15min";
       };
     }) contexts;
   })

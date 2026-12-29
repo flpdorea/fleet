@@ -16,6 +16,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | Alert rules and the Discord message | `nix/monitoring/alerts.nix` |
 | The daily summary | `nix/daily-summary.sh` |
 | How the plan's usage is read | `nix/plan-usage.sh` |
+| What is read from GitHub for the crews' repositories | `nix/github-stats.sh` |
 | Pinned versions | `flake.lock` (`nix flake update`, or let CI do it) |
 | Which contexts this machine runs, SSH keys, polled services turned off, the `fleet.monitoring.*` options | `/etc/nixos/fleet.nix` on the VPS |
 
@@ -167,6 +168,22 @@ Its timer is then not installed: `fleet services` shows it `off`, and `fleet run
 Internal ports, also on `127.0.0.1`: `8888` (the collector's own metrics), `9095` (Loki gRPC), `9097` (Tempo gRPC) and `4417` (Tempo's OTLP intake, fed by the collector). They are set in `ports` at the top of `nix/monitoring.nix`.
 
 Claude Code reports no metric for the subscription's limits. Orca reads them for its usage bars, so `fleet-plan-usage-<ctx>` asks it every minute (`orca account list --json`) and sends them to the collector as `fleet_plan_used_ratio` (share of each window used: `session`, `weekly`, `fable_weekly`...), `fleet_plan_resets_at_seconds`, `fleet_plan_window_minutes`, `fleet_plan_reset_credits` and `fleet_plan_up`, labelled with the provider, plan and context.
+
+For each repository with a [crew](bots.md#the-crews-folder), `fleet-github-stats-<ctx>` asks GitHub every 15 minutes, with the context's own `gh` login, so there is no token to create. It only reads, and sends to the collector:
+
+| Metric | What it is |
+|---|---|
+| `fleet_github_up` | 1 when the repository could be read |
+| `fleet_github_pulls_merged` | Pull requests merged so far |
+| `fleet_github_pulls_merge_time_seconds` | Median time from opened to merged, of the last 100 merged within 30 days |
+| `fleet_github_pulls_fixes_ratio` | Share of those whose title says fix or revert |
+| `fleet_github_pulls_ready_age_seconds` | How long the oldest pull request ready for review has waited |
+| `fleet_github_pulls_draft_idle_seconds` | How long the most neglected draft has been untouched |
+| `fleet_github_workflow_passed_ratio`, `fleet_github_workflow_last` | Per workflow, on the default branch: the share of its last 100 runs that passed, and whether the last one did |
+| `fleet_crew_bot` | 1 for each bot of the crew plan, with its `role` |
+| `fleet_github_alerts_open` | Open Dependabot and secret scanning alerts. Missing when they are off, or the login may not read them |
+
+They carry `vcs_owner_name` and `vcs_repository_name`, as Claude Code's metrics do. Fifteen minutes is longer than Prometheus looks back, so query them as `last_over_time(<metric>[1h])`. Like the rest of the monitoring, any user of the machine and any device on the tailnet can read them, a private repository's name and counts included.
 
 The status pages become `statuspage_status_info`, `statuspage_component_info`, `statuspage_incident_info` and `statuspage_maintenance_info`, worth 1 and carrying each state as a label (the page, the component, its status). Recording rules turn them into numbers: `statuspage:status:severity` (0 operational to 3 critical), `statuspage:component:severity` (0 operational, 1 maintenance, 2 degraded, 3 partial outage, 4 major outage) and `statuspage:incident:impact` (0 none to 3 critical).
 
