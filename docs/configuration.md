@@ -73,7 +73,11 @@ How it works: the login shells of the context set `NODE_OPTIONS="--require /var/
 
 **Never delete `/var/lib/fleet/vitest-queue`**, even with the queue off: Node does not start when a file named in `NODE_OPTIONS` is missing, and sessions keep the variable they started with. That is why the files are copied there and not read from the Nix store: they survive rebuilds, rollbacks and garbage collection. To undo the variable in one shell, `unset NODE_OPTIONS`.
 
-Programs run with Node 20's experimental permission model (`--experimental-permission`) need `--allow-fs-read=/var/lib/fleet/vitest-queue/*` as well, or `NODE_OPTIONS` unset; with `--experimental-policy`, unset it. Later versions need neither. In the coverage table of `node --test`, `preload.js` is listed as an extra file, fully covered.
+Programs run with Node 20's experimental permission model (`--experimental-permission`) need `--allow-fs-read=/var/lib/fleet/vitest-queue/*` as well, or `NODE_OPTIONS` unset; with `--experimental-policy`, unset it. With `--permission` in Node 22, 24, 25 and 26, a script file starts without either, but code given with `-e` or `-p`, such as `node --permission -p 1`, needs one of the two.
+
+Node 24 and 26 don't start in a working folder that their user may not enter; without the variable they do. Start them from another folder, or `unset NODE_OPTIONS`. Node 20, 22 and 25 do start there.
+
+In the coverage table of `node --test`, `preload.js` is listed as an extra file, fully covered.
 
 ## Orca skills
 
