@@ -4,7 +4,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 
 | I want to change | File |
 |---|---|
-| A context's Orca port | `homes/contexts.nix` |
+| A context's Orca port, its own environment variables | `homes/contexts.nix` |
 | Which Orca skills are installed | `nix/setup-user.sh` |
 | Claude Code settings (`work`) | `homes/claude-settings.json` |
 | Claude Code global instructions (`work`) | `homes/CLAUDE.md` |
@@ -27,7 +27,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 ```nix
 {
   personal = { orcaPort = 6768; uid = 1000; };
-  work     = { orcaPort = 6769; uid = 1001; };
+  work     = { orcaPort = 6769; uid = 1001; env.VITEST_MAX_WORKERS = "2"; };
 }
 ```
 
@@ -36,6 +36,14 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | attribute name | The context name. Also the Linux user name. |
 | `orcaPort` | The port that context's Orca server listens on. Must be unique. |
 | `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
+| `env` | Optional. Environment variables for this context only. They reach its login shells and the agents and terminals its Orca server starts, not its containers or the other services. Not for secrets: the values are readable by every user of the machine. |
+
+`work` sets `VITEST_MAX_WORKERS = "2"`, because the overlapping vitest runs of several agents filled the machine's CPU. From Vitest 4 on, every run there then uses 2 workers, whatever `maxWorkers`, `fileParallelism` or `--maxWorkers` says. Vitest 3 and older ignore the variable. Two cases need a different value:
+
+- A project whose test files must run one at a time (`maxWorkers: 1` or `fileParallelism: false`) gets 2 workers too. Put `VITEST_MAX_WORKERS=1` in its test script.
+- To run one with more, set the variable for that command: `VITEST_MAX_WORKERS=6 npx vitest run`.
+
+After `fleet rebuild`, new login shells and new terminals have a changed `env`, and so do agents started from then on; the first one started may still get the old values, because Orca refreshes its copy of the login environment in the background. What is already running keeps the old values. After removing a variable, also run `fleet restart orca` at a quiet moment (it kills the running agents): the server keeps the variable it started with and passes it on.
 
 ## Orca skills
 
