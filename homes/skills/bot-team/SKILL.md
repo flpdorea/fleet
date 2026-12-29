@@ -55,7 +55,7 @@ fleet crew setup "<name>"
 It fills in the role's `SOUL.md`, copies the role's skills *(workaround)*, sets effort and look around, creates the role's automations turned off with their results in the bot's own chat, and adds the MCP servers of the role and of the plan's tools. Do none of that by hand, and give a bot nothing else, even when a bot asks. Then read what it printed:
 
 - `Failed:` run it again once its cause is gone: it only adds what is missing. Automations that start on GitHub events need the bot's GitHub connector, so put "tell me when GitHub is connected" in the owner's steps and run it again then.
-- `Note:` pass it on to the owner.
+- `Note:` pass it on to the owner. One that says the bot is still confirmed, about a bot the owner never confirmed, is a problem: say so. One that says setup can't tell means the bot is read-only again until the owner confirms it in its chat.
 - `For you to do in Orca:` the [owner's steps](#owners-steps).
 
 Mark the bot set up in `memory/crews.md`, with the tools it was set up for.
@@ -87,7 +87,7 @@ orca orchestration send --to "bot:<lead>" --type question --subject 'Briefing in
 When the owner asks to refresh a crew, or a role changed in the library:
 
 1. For each bot of the crew, run `fleet crew setup "<name>" --dry-run`: it prints the differences in its `SOUL.md` and skills, and the automations and MCP servers it lacks. Compare the plan's `tools` with those recorded in `memory/crews.md`: for a new one, the owner has new steps, and for a dropped one, an MCP server to remove (`orca bot tools rm`, which the command notes) and a key to revoke.
-2. Show the owner the differences and wait for a yes, per bot or for all. The bot or its owner may have changed `SOUL.md` or a skill on purpose, and setup replaces both: point such a change out.
+2. Show the owner the differences and wait for a yes, per bot or for all. The bot or its owner may have changed `SOUL.md` or a skill on purpose, and setup replaces both: point such a change out. The one exception is the line that waits for the owner's confirmation: setup leaves it out for a bot that no longer has it, and a note says so.
 3. Run `fleet crew setup "<name>"` for what was approved. It keeps a copy of what it replaces and says where. It never touches `MEMORY.md`, `memory/`, settings or existing automations: report an automation whose prompt or schedule changed in the library, and don't change it. An automation the owner deleted or renamed comes back, turned off: tell the owner when the differences list one.
 4. When it notes that a bot runs on another agent than its role is written for, say so on its own line. Propose a switch only when the role's `agent` changed in the library since setup, because otherwise the owner chose it. After a yes: `orca bot set --bot "<name>" --agent <agent> --effort <effort>`, which clears the bot's model and options.
 

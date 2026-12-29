@@ -193,11 +193,21 @@ What you are working on only picks the first set of bots, from `homes/bots/wizar
 | Website | Lead, Designer, Builder, Reviewer, Design Reviewer, Writer |
 | Library or tool | Lead, Builder, Reviewer, Maintainer, Releaser |
 
-Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory, settings or automations the bot already has. What it replaces is kept in `~/.local/state/fleet/crew-setup/`. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
+Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory, settings or automations the bot already has. What it replaces is kept in `~/.local/state/fleet/crew-setup/`. A bot you confirmed [stays confirmed](#your-confirmation). Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
 
 If you create a group room with a crew, the Recruiter can ask the lead to post its weekly briefing there: only a room seat's own bot or you can point an automation at a room.
 
 The crews it staffed are listed in its `memory/crews.md`.
+
+### Your confirmation
+
+Every role's `SOUL.md` has a line, the first under "Never", that keeps a new bot to reading and reporting until you confirm its setup in its chat. After your yes, a bot may take the line out, or keep it and note your yes in its memory. `fleet crew setup` respects both when you run it again:
+
+- **The line is still there:** it stays, and the bot's memory is not touched.
+- **The line is gone:** the bot counts as confirmed. It gets every other change of its role without the line, and the output says that it is still confirmed.
+- **In doubt**, the line comes back, and a note says why: the `SOUL.md` is empty, cut short or no longer names the crew's rules, has no rules under "Never", or has a line that may be this one in other words. If you had confirmed that bot, tell it again in its chat.
+
+Setup sees only that the line is gone, not who took it out. If it says that a bot you never confirmed is still confirmed, put the line back in the bot's `SOUL.md`, or take the file away and run setup again.
 
 ### On the headless VPS
 
