@@ -402,7 +402,7 @@ confirmation() {
     if grep -qF -- "$TRIAL" <<<"$soul"; then said="has that rule with something added or changed"
     else
       reference=$(grep -vF -- "$TRIAL" <<<"$reference")
-      said=$(grep -vxFf <(echo "$reference") <<<"$soul" | grep -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
+      said=$(grep -avxFf <(echo "$reference") <<<"$soul" | grep -a -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
       if ! grep -q '^## Never' <<<"$soul"; then said="has no '## Never' section"
       elif [ "$(never "$soul")" != "$(never "$reference")" ]; then said="has other rules under '## Never' than setup wrote there"
       elif [ "$(wc -l <<<"$soul")" != "$(wc -l <<<"$reference")" ]; then said="has more or fewer lines than setup wrote"

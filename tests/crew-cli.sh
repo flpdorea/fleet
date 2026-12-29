@@ -424,6 +424,7 @@ says "still confirmed"
 check cmp "$soul" "$work/confirmed"
 edit "s/^## How I work/Trainee mode: propose, never act.\n\n&/"; doubt "more or fewer lines"
 edit "s/^- Weekly briefing.*/- I change nothing until told to./"; doubt "in other words: - I change nothing until told to."
+edit "s/^- Weekly briefing.*/- \\xff I change nothing until told to./"; doubt "in other words: "
 printf '# App Lead\n\nI follow %s/crew.md.\n\n## Never\n\n- Merge.\n' "$crews/me/app" >"$soul"; doubt "other rules under '## Never'"
 # Another line changed on purpose is not a doubt, and setup replaces it.
 edit "s/^- Weekly briefing.*/- Weekly briefing: none for now./"
