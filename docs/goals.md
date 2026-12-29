@@ -48,7 +48,8 @@ The [Goals dashboard](operations.md#dashboards) shows the goals that can be meas
 | No critical alert lasts more than an hour | `gcx alert state-history list --rule <uid> --from now-7d`, for each rule whose channel is `critical` in `gcx alert rules list` | None fired since monitoring started |
 | The disk has room: `/` stays under 85% | The Machine dashboard, or `df /` | 84 to 85%: **on the line** |
 | Memory holds: no process is killed for lack of it | The alert "Out of memory kill" | None |
-| A lost machine loses at most a day of work: each context's home is backed up daily, and a restore was tried in the last three months | The operator's daily check | No backup exists ([Back up each context's home directory](https://github.com/flpdorea/fleet/issues/44)): **missed** |
+
+Backups are not a goal for now, by the owner's decision: work that is not pushed is lost with the machine. [Back up each context's home directory](https://github.com/flpdorea/fleet/issues/44) stays open for later.
 
 ## Setup freshness
 
