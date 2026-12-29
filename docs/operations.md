@@ -196,7 +196,7 @@ Rebuilds don't restart the contexts' Docker daemons either, because that stops t
 ```bash
 docker ps                          # what the restart stops
 systemctl --user restart docker
-docker buildx inspect | grep 'Max Used Space'   # 18.63GiB, the 20 GB build cache limit
+docker buildx inspect | grep 'Max Used Space'   # 20GiB, the build cache limit
 ```
 
 It also ends any build in progress. Containers with a restart policy (`always`, `unless-stopped`) start again by themselves; start the others with `docker start <name>`. Images, volumes and stopped containers stay.

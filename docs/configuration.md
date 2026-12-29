@@ -128,7 +128,7 @@ Every key is documented in the [settings reference](https://code.claude.com/docs
 
 ## Docker build cache
 
-Each context's Docker daemon keeps at most about 20 GB of build cache. `dockerBuildCache` in `nix/module.nix` sets it, for every context alike, as Docker's own [garbage collection](https://docs.docker.com/build/cache/garbage-collection/) limit (`builder.gc` in the daemon's settings). Without it, Docker lets the cache grow to 80% of the disk, or until less than 20% of the disk is free.
+Each context's Docker daemon keeps at most about 20 GB of build cache. (Docker reads `20GB` as 20 GiB, 21.5 GB.) `dockerBuildCache` in `nix/module.nix` sets it, for every context alike, as Docker's own [garbage collection](https://docs.docker.com/build/cache/garbage-collection/) limit (`builder.gc` in the daemon's settings). Without it, Docker lets the cache grow to 80% of the disk, or until less than 20% of the disk is free.
 
 - Docker cleans up by itself, about a minute after a build and after the daemon starts, so a large build can pass the limit for a while.
 - Only build cache goes, starting with what was used longest ago and least often; never images, containers or volumes. Cache a running build uses stays.
