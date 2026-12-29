@@ -54,6 +54,10 @@ jobs:
       - name: Test the contexts' variables
         run: tests/context-env.sh
 
+      # Ubuntu's AppArmor stops user namespaces, which the next tests need.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Test the session cleanup
         run: tests/session-cleanup.sh
 
