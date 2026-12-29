@@ -189,6 +189,18 @@ fleet restart orca
 
 Paired clients should reconnect by themselves. If one stays disconnected, pair it again with the link from `fleet pair` (`fleet pair --mobile` for a phone).
 
+### Restarting Docker after an update
+
+Rebuilds don't restart the contexts' Docker daemons either, because that stops their running containers. After a rebuild that brings a new Docker or changes its settings, the old daemon keeps running until you restart it or the machine reboots. At a quiet moment, as each context user:
+
+```bash
+docker ps                          # what the restart stops
+systemctl --user restart docker
+docker buildx inspect | grep 'Max Used Space'   # 20GiB, the build cache limit
+```
+
+It also ends any build in progress. Containers with a restart policy (`always`, `unless-stopped`) start again by themselves; start the others with `docker start <name>`. Images, volumes and stopped containers stay.
+
 ### Rolling back
 
 Every rebuild is a NixOS generation:
