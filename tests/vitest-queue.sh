@@ -183,8 +183,12 @@ free "vitest list" node "$vitest" list
 free "vitest --config x list" node "$vitest" --config x list
 free "vitest --version" node "$vitest" --version
 free "vitest run --help" node "$vitest" run --help
+free "vitest -t run in a terminal" script -qec "node '$vitest' -t run 2>'$tmp/f.err'" /dev/null
 free "vitest in a terminal" script -qec "node '$vitest' 2>'$tmp/f.err'" /dev/null
-free "vitest --mode dev" node "$vitest" --mode dev
+free "vitest watch -t run" node "$vitest" watch -t run
+free "vitest --mode run dev" node "$vitest" --mode run dev
+free "vitest list --project run" node "$vitest" list --project run
+free "vitest --run list" node "$vitest" --run list
 for option in --standalone --clearCache --listTags --mergeReports; do free "vitest run $option" node "$vitest" run "$option"; done
 version 2.1.9
 free "vitest 2 without a terminal, which watches" node "$vitest"
@@ -211,9 +215,11 @@ held "held: vitest --watch=false" node "$vitest" --watch=false
 held "held: vitest --no-watch" node "$vitest" --no-watch
 held "held: vitest --config x run" node "$vitest" --config x run
 held "held: vitest --mode dev run" node "$vitest" --mode dev run
+held "held: vitest --mode dev" node "$vitest" --mode dev
+held "held: vitest --coverage.provider v8 --coverage.enabled run" node "$vitest" --coverage.provider v8 --coverage.enabled run
 held "held: vitest --project list --run" node "$vitest" --project list --run
 held "held: vitest --run --watch, which runs once" node "$vitest" --run --watch
-held "held: vitest --silent run dev" node "$vitest" --silent run dev
+held "held: vitest --coverage run dev" node "$vitest" --coverage run dev
 version 2.1.9
 held "held: vitest 2 in CI" env CI=true node "$vitest"
 version 3.1.2

@@ -53,21 +53,23 @@ function watchesByDefault() {
   return !(version >= 4001000 && (env.AI_AGENT || env.CLAUDECODE || env.CLAUDE_CODE));
 }
 
+// vitest's options that are followed by a value, the ones likely before a
+// command: --mode dev run. All with a dot, but --coverage.enabled and the like.
+var TAKES_VALUE = /^(t|testnamepattern|c|config|r|root|dir|mode|project|reporter|outputfile|environment|pool|maxworkers|minworkers|testtimeout|hooktimeout|teardowntimeout|retry|bail|shard|changed|exclude|tagsfilter|configloader|.*\.(?!enabled$).*)$/;
+
 // Whether this command runs tests once and ends, as vitest 0.34 to 5 decide
 // it. In doubt it does not: a watcher would keep its slot until it is closed.
 function runsOnce(args) {
   var end = args.indexOf('--');
   if (end !== -1) args = args.slice(0, end);
-  var known = /^(run|related|bench|typecheck|watch|dev|list|init|doctor|complete)$/;
   var command = '';
-  var maybe = ''; // a command, or the value of the option before it
   var run = false;
   var watch = null;
   for (var i = 0; i < args.length; i++) {
     var arg = args[i];
     if (arg[0] !== '-') {
-      if (i > 0 && args[i - 1][0] === '-') maybe = maybe || (known.test(arg) ? arg : '');
-      else command = command || (known.test(arg) ? arg : 'filter');
+      // The first word is the command, or a filter.
+      command = command || arg || 'filter';
       continue;
     }
     var name = arg.replace(/=.*/, '').replace(/-/g, '').toLowerCase();
@@ -76,14 +78,13 @@ function runsOnce(args) {
     if (name === 'w' || name === 'watch') watch = on;
     if (name === 'nowatch') watch = false;
     if (name === 'run') run = on;
+    // The next word is this option's value, not the command.
+    if (TAKES_VALUE.test(name) && arg.indexOf('=') === -1) i++;
   }
-  // `--silent run dev` runs the filter dev; `--mode dev run` runs all.
-  if (maybe === 'run') command = maybe;
   if (/^(list|init|doctor|complete)$/.test(command)) return false;
   // --run wins over all that asks to watch, except in `vitest run --watch`.
   if (run && command !== 'run') return true;
-  if (!command || command === 'filter') command = maybe;
-  if (/^(watch|dev|list|init|doctor|complete)$/.test(command)) return false;
+  if (/^(watch|dev)$/.test(command)) return false;
   if (watch !== null) return !watch;
   return command === 'run' || !watchesByDefault();
 }
