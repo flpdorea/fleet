@@ -64,7 +64,7 @@ masking='
   # Whole, and each word of three letters or more; a quota window has a name too.
   def names: [.result? | .. | objects | select(has("usedPercent") | not) | to_entries[]
       | select(.key | test("email|label|name|login|accountid|^id$"; "i")).value
-      | strings | gsub("\\s+"; " ") | ., (split("@")[0] | ., scan("\\w{3,}")) | select(test("\\w"))]
+      | strings | gsub("\\s+"; " ") | select(. != "") | ., (split("@")[0] | ., scan("\\w{3,}")) | select(test("\\w"))]
     | unique | sort_by(-length);
   def masked($names):
     # A crash can print a whole bundled file on one line.

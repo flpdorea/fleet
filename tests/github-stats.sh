@@ -202,6 +202,10 @@ plan_run 0 "$(plan_text $'Account JANE  DOE of Acme (EU),\nslot b7e1c2d4, was re
 plan_hides "account names in the provider's error" "Orca could not read the claude usage (error, missing-credentials): Account [account] of [account], slot [account], was refused"
 plan_run 0 "$(plan_text "Hello Jane, Acme refused jane.doe%40example.org")"
 plan_hides "part of an account name" "Orca could not read the claude usage (error, missing-credentials): Hello [account], [account] refused [email]"
+# An account can have an empty name: it hides nothing, and the others still count.
+plan_unnamed() { jq -c '.result.claude.accounts += [{id: "", email: "", displayName: " ", organizationName: "@"}] | .result.claude.systemDefaultEmail = ""' <<<"$1"; }
+plan_run 0 "$(plan_unnamed "$(plan_text "Hello Jane, Acme refused slot b7e1c2d4 twice")")"
+plan_hides "empty account name" "Orca could not read the claude usage (error, missing-credentials): Hello [account], [account] refused slot [account] twice"
 plan_run 1 "$(plan_error "Authorization: token Zx81 then password Zx81, refresh token is Zx81, SKANTABCDEFGHIJKLMNOP")"
 plan_hides "secrets without a sign before them" "$plan_cli: runtime_error: Authorization=[token] then password=[token] refresh token=[token] [token]"
 plan_run 1 '{"ok":false,"error":{"code":"runtime_timeout"}}'
@@ -237,6 +241,8 @@ plan_run 0 "$(plan_answer "$plan_ok")"
 plan_logs "recovery" "Orca reports the plan usage again"
 plan_run 0 "$(plan_answer "$plan_ok")"
 plan_logs "healthy, with a provider this context does not use" ""
+plan_run 0 "$(plan_unnamed "$(plan_answer "$plan_ok")")"
+plan_logs "healthy, with an empty account name" ""
 
 plan_forget
 plan_run 0 "$(plan_answer null '{"status":"unavailable","error":"Codex not signed in"}')"
