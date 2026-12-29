@@ -193,11 +193,23 @@ What you are working on only picks the first set of bots, from `homes/bots/wizar
 | Website | Lead, Designer, Builder, Reviewer, Design Reviewer, Writer |
 | Library or tool | Lead, Builder, Reviewer, Maintainer, Releaser |
 
-Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory, settings or automations the bot already has. What it replaces is kept in `~/.local/state/fleet/crew-setup/`. Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
+Later, ask it to refresh a crew after a role changed in the library: it shows the diff of each bot's `SOUL.md`, skills and agent before writing, and never touches memory, settings or automations the bot already has. What it replaces is kept in `~/.local/state/fleet/crew-setup/`. A bot you confirmed [stays confirmed](#your-confirmation). Its monthly review, once you turn it on, proposes retiring bots idle for 30 days and closing chats idle as long; closed chats keep their history and can be reopened.
 
 If you create a group room with a crew, the Recruiter can ask the lead to post its weekly briefing there: only a room seat's own bot or you can point an automation at a room.
 
 The crews it staffed are listed in its `memory/crews.md`.
+
+### Your confirmation
+
+Every role's `SOUL.md` has a rule under "Never" that keeps a new bot to reading and reporting until you confirm its setup in its chat. After your yes, a bot may take the rule out, or keep it and note your yes in its memory. `fleet crew setup` respects both when you run it again. It compares the bot's `SOUL.md` with the one it last wrote, kept in `~/.local/state/fleet/crew-setup/last/`:
+
+- **The rule is still there:** it stays, and the bot's memory is not touched.
+- **Only the rule is gone:** the bot counts as confirmed. It gets every other change of its role without the rule, and the output says that it is still confirmed. A line reworded outside "Never" doesn't matter, unless it reads like the rule.
+- **In doubt**, the rule comes back, and a note says why: the `SOUL.md` is empty or cut short, no longer names the crew's rules, gained or lost other lines, or has other rules under "Never"; or the bot now has another role. If you had confirmed that bot, tell it again in its chat.
+
+A bot set up before fleet kept that last file is compared with its role as it is now, the first time. If the role gained or lost a line, or changed a rule under "Never", in between, that is a doubt too.
+
+Setup sees only that the rule is gone, not who took it out. If it says that a bot you never confirmed is still confirmed, copy the rule back into the bot's `SOUL.md` from its role.
 
 ### On the headless VPS
 

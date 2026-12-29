@@ -13,8 +13,13 @@ bad() { echo "$*"; failed=1; }
 team=$(grep -m1 '^description:' homes/skills/bot-team/SKILL.md)
 staff=$(grep -m1 'Propose the crew in your chat' homes/skills/bot-team/SKILL.md)
 round=homes/bots/roles/lead/skills/crew-round/SKILL.md
+# How fleet crew setup knows a bot its owner confirmed.
+TRIAL=$(sed -n "s/^TRIAL='\\(.*\\)'$/\\1/p" nix/crew.sh)
+[ -n "$TRIAL" ] || { echo "nix/crew.sh has no TRIAL on a line of its own"; exit 1; }
 for dir in homes/bots/roles/*/; do
   role=$(basename "$dir")
+  [ "$(sed '1,/^## Never/d; /^## /,$d' "$dir/SOUL.md" | awk -v rule="$TRIAL" 'index($0, rule) == 1' | wc -l)" = 1 ] ||
+    bad "$dir/SOUL.md: '## Never' lacks the rule fleet crew setup looks for (TRIAL in nix/crew.sh), so a bot would lose its owner's confirmation"
   jq -e --arg role "$role" '.role == $role and (.title | length > 0) and (.summary | length > 0 and length <= 45) and .agent != null and (.lookAround | type == "boolean")
     and all(.automations[]; .prompt and .name and (.trigger or .on)) and all(.mcp[]; .name and .source) and (.ownerSteps | type == "array")
     and all((.tools // {})[]; (.ownerSteps | type == "array") and (.mcp | type == "array"))' "$dir/role.json" >/dev/null ||

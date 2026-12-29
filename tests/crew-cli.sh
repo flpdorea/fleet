@@ -329,6 +329,181 @@ learn() { crew setup "App Lead" --dry-run --json | jq '.ownerSteps | map(select(
 check test "$(learn)" = 0
 run 0 set app --add efficiency-analyst
 check test "$(learn)" = 1
+# The owner's confirmation. Every role has a line that keeps a bot read-only
+# until its owner confirms it, and a confirmed bot may have taken it out. Setup
+# leaves it out then, and only then. The bots so far were set up and kept it.
+trial='until my owner confirms my setup in this chat. Until then I only read and report.'
+soul=$lead/SOUL.md
+# How often the line is in the bot's SOUL.md, and in what a dry run prints.
+lines_in_soul() { grep -cF "$trial" "$soul" || true; }
+silent() { count=$((count + 1)); [[ $out != *"$1"* ]] || { echo "did not expect '$1' in: $out"; failed=1; }; }
+edit() { sed "$@" "$soul" >"$work/soul" && cp "$work/soul" "$soul"; }
+check test "$(lines_in_soul)" = 1
+run 0 setup "App Lead"
+says "nothing to change"
+silent "confirm"
+# Without the line and with nothing else changed, there is nothing to do.
+edit "/$trial/d"
+cp "$soul" "$work/confirmed"
+run 0 setup "App Lead" --dry-run
+says "nothing to change"
+says "still confirmed"
+silent "$trial"
+check test "$(crew setup "App Lead" --dry-run --json | jq -c '[.diff, .done, .failed, (.notes | length)]')" = '["",[],[],1]'
+run 0 setup "App Lead"
+says "nothing to change"
+check cmp "$soul" "$work/confirmed"
+# A change of the role reaches both kinds of bot, and the line only the one
+# that still had it. Here a rule under Never and one above it changed.
+cp -r "$FLEET_BOTS" "$work/library"
+chmod -R u+w "$work/library"
+sed -i -e 's/^- Weekly briefing: .*/- Weekly briefing: in one line./' -e 's/^- Merge except .*/- Merge at night./' "$work/library/roles/lead/SOUL.md"
+export FLEET_BOTS=$work/library
+run 0 setup "App Lead" --dry-run
+says "+- Merge at night."
+says "still confirmed"
+silent "$trial"
+check cmp "$soul" "$work/confirmed"
+run 0 setup "App Lead"
+says "wrote SOUL.md"
+check grep -qx -- "- Weekly briefing: in one line." "$soul"
+check grep -qx -- "- Merge at night." "$soul"
+check test "$(lines_in_soul)" = 0
+export FLEET_BOTS=$root/homes/bots
+crew setup "App Lead" >/dev/null
+check cmp "$soul" "$work/confirmed"
+# doubt <what the note says>: the line comes back, and the output says why.
+doubt() {
+  cp "$soul" "$work/doubtful"
+  run 0 setup "App Lead" --dry-run
+  says "$1"
+  says "record it again"
+  says "+- Change anything"
+  check cmp "$soul" "$work/doubtful"
+  run 0 setup "App Lead"
+  says "$1"
+  check test "$(lines_in_soul)" = 1
+  cp "$work/confirmed" "$soul"
+}
+: >"$soul"; doubt "is empty"
+echo >"$soul"
+check test "$(crew setup "App Lead" --dry-run --json | jq -c '[(.diff | contains("+- Change anything")), (.notes | map(select(contains("is empty") and contains("record it again"))) | length)]')" = '[true,1]'
+rm "$soul"
+run 0 setup "App Lead"
+says "is missing"
+check test "$(lines_in_soul)" = 1
+# The doubt is told once: from then on the bot is one that has the line.
+run 0 setup "App Lead"
+silent "record it again"
+cp "$work/confirmed" "$soul"
+edit '4,$d'; doubt "does not name this crew's rules"
+edit '/^## Never/,$d'; doubt "has no '## Never' section"
+edit '/^## Never/q'; doubt "other rules under '## Never'"
+edit '$s/.........$//'; doubt "other rules under '## Never'"
+edit 1,2d; doubt "more or fewer lines"
+edit '/^- Rounds/,/^- Weekly/d'; doubt "more or fewer lines"
+# In other words, whatever they are, or in a file someone rewrote.
+for reworded in "- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner says I can. I start by reading and reporting only." \
+  "- Alterar qualquer coisa antes do aval."; do
+  edit "s/^## Never/&\n\n$reworded/"; doubt "other rules under '## Never'"
+done
+# The rule is there, but not as setup wrote it.
+ruled() { cp "$work/ruled" "$soul"; edit "$@"; }
+sed "s/^- Merge except/- Change anything (comments, labels, pull requests, posts anywhere but here) $trial\n&/" "$work/confirmed" >"$work/ruled"
+ruled "s/$trial/& Confirmed by my owner./"; doubt "something added or changed"
+ruled 's/^- Change anything/  &/'; doubt "something added or changed"
+ruled "s/$trial/& /"
+run 0 setup "App Lead"
+silent "record it again"
+check test "$(lines_in_soul)" = 1
+cp "$work/confirmed" "$soul"
+# Blank lines are no doubt.
+edit -e '/^$/d' -e '$a\\'
+run 0 setup "App Lead"
+says "still confirmed"
+check cmp "$soul" "$work/confirmed"
+edit "s/^## How I work/Trainee mode: propose, never act.\n\n&/"; doubt "more or fewer lines"
+edit "s/^- Weekly briefing.*/- I change nothing until told to./"; doubt "in other words: - I change nothing until told to."
+edit "s/^- Weekly briefing.*/- \\xff I change nothing until told to./"; doubt "in other words: "
+printf '# App Lead\n\nI follow %s/crew.md.\n\n## Never\n\n- Merge.\n' "$crews/me/app" >"$soul"; doubt "other rules under '## Never'"
+# Another line changed on purpose is not a doubt, and setup replaces it.
+edit "s/^- Weekly briefing.*/- Weekly briefing: none for now./"
+run 0 setup "App Lead"
+says "still confirmed"
+check cmp "$soul" "$work/confirmed"
+# A bot set up before setup kept what it wrote is compared with its role.
+kept=$HOME/.local/state/fleet/crew-setup/last/lead.lead.md
+check grep -qF "$trial" "$kept"
+rm "$kept"
+run 0 setup "App Lead" --dry-run
+says "still confirmed"
+check test ! -e "$kept"
+# There, a role that added to its rule must not cost a bot the rule.
+cp "$work/ruled" "$soul"
+sed -i "s/$trial/& My items are no changes./" "$work/library/roles/lead/SOUL.md"
+FLEET_BOTS=$work/library run 0 setup "App Lead" --dry-run
+says "+- Change anything (comments, labels, pull requests, posts anywhere but here) $trial My items are no changes."
+silent "still confirmed"
+cp "$work/confirmed" "$soul"
+FLEET_BOTS=$work/library run 0 setup "App Lead" --dry-run
+says "other rules under '## Never'"
+run 0 setup "App Lead"
+says "nothing to change"
+check test -e "$kept"
+# Setup stopped before it kept its copy, or could not keep it.
+echo old >"$kept"
+run 0 setup "App Lead"
+says "still confirmed"
+check test "$(grep -cF "$trial" "$kept")" = 1
+if [ "$(id -u)" != 0 ]; then
+  chmod a-w "$(dirname "$kept")"
+  run 1 setup "App Lead"
+  says "could not keep a copy"
+  says "For you to do in Orca"
+  chmod u+w "$(dirname "$kept")"
+fi
+# The copy alone shows that a bot was set up before.
+mv "$lead/skills" "$work/skills"
+echo "# App Lead" >"$soul"
+run 0 setup "App Lead" --dry-run
+says "does not name this crew's rules"
+rm -rf "$lead/skills"; mv "$work/skills" "$lead/skills"
+cp "$work/confirmed" "$soul"
+# The same name with another role is another bot to confirm.
+cp "$crews/me/app/crew.json" "$work/plan"
+chmod u+w "$crews/me/app/crew.json"
+jq '(.bots[] | select(.name == "App Lead")).role = "builder"' "$work/plan" >"$crews/me/app/crew.json"
+run 0 setup "App Lead" --dry-run
+says "record it again"
+says "+$(grep -F "$trial" "$FLEET_BOTS/roles/builder/SOUL.md")"
+cp "$work/plan" "$crews/me/app/crew.json"
+chmod a-w "$crews/me/app/crew.json"
+# A bot that was never set up gets the line without a word about it.
+echo "- Change anything until my owner says I can." >"$soul"
+rm -r "$lead/skills" "$kept"
+cp "$FAKE/automations" "$work/automations"
+echo '{"ok":true,"result":{"automations":[]}}' >"$FAKE/automations"
+run 0 setup "App Lead"
+silent "record it again"
+check test "$(lines_in_soul)" = 1
+# The efficiency analyst's line is longer, and goes and stays as a whole.
+mkdir "$HOME/.orca/bots/efficiency"
+echo '{"id":"e1"}' >"$HOME/.orca/bots/efficiency/bot.json"
+jq '.result.bots += [{id: "e1", name: "App Efficiency Analyst", agent: "claude"}]' "$FAKE/bots" >"$work/list" && cp "$work/list" "$FAKE/bots"
+soul=$HOME/.orca/bots/efficiency/SOUL.md
+echo "# App Efficiency Analyst" >"$soul"
+run 0 setup "App Efficiency Analyst"
+check test "$(grep -cF "$trial My own memory and items are not changes in this sense." "$soul")" = 1
+run 0 setup "App Efficiency Analyst"
+silent "wrote SOUL.md"
+edit "/$trial/d"
+cp "$soul" "$work/confirmed"
+run 0 setup "App Efficiency Analyst"
+silent "wrote SOUL.md"
+says "still confirmed"
+check cmp "$soul" "$work/confirmed"
+check test -z "$(grep "My own memory and items" "$soul")"
+cp "$work/automations" "$FAKE/automations"
 touch "$FAKE/refuse"
 run 1 setup "My Site Analyst"
 says "Weekly numbers', off: error: not connected"
