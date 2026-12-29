@@ -80,7 +80,11 @@ want=$(jq -r '.settings.builder.gc.defaultMaxUsedSpace | rtrimstr("GB")' "$tmp/c
 docker buildx inspect >"$tmp/policy"
 check "Docker reads the module's limit as $want" grep -q "Max Used Space: *$want\$" "$tmp/policy"
 
-docker pull -q busybox >/dev/null
+docker pull -q busybox >/dev/null || {
+  # Docker Hub is down or limits this machine: take Google's copy of it.
+  docker pull -q mirror.gcr.io/library/busybox >/dev/null &&
+    docker tag mirror.gcr.io/library/busybox busybox
+} || { echo "could not pull busybox from Docker Hub or mirror.gcr.io" >&2; exit 1; }
 docker volume create kept-volume >/dev/null
 docker run -d --restart always --name running -v kept-volume:/v busybox \
   sh -c 'echo data >/v/file; mkdir -p /www; exec httpd -f -h /www' >/dev/null
@@ -93,8 +97,17 @@ RUN echo $1; dd if=/dev/urandom of=/blob bs=1000000 count=40 2>/dev/null
 RUN echo $1; [ $1 != held ] || until wget -q -O /dev/null http://$server/go; do sleep 1; done
 DOCKER
 }
-has() { docker buildx du --verbose | grep -q "echo $1; dd"; }
-gone() { ! has "$1"; }
+has() { # returns 0 if <name>'s cache is there, 1 if not, 2 if Docker can't say
+  local cache
+  # No pipe to grep -q: it stops reading early, and Docker then fails.
+  cache=$(docker buildx du --verbose) || { echo "could not list the build cache" >&2; return 2; }
+  [[ $cache == *"echo $1; dd"* ]]
+}
+gone() {
+  local found=0
+  has "$1" || found=$?
+  [ "$found" = 1 ]
+}
 size() { # bytes of cache; what an image also uses doesn't count to the limit
   docker buildx du --verbose | awk '/^Private:/ { sub(/B$/, "", $2); print toupper($2) }' | numfmt --from=si
 }
@@ -133,7 +146,7 @@ check "the newest cache stays" has cache7
 server=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' running)
 build held --output type=cacheonly &
 held=$!
-until has held; do kill -0 "$held"; sleep 0.5; done
+until has held; do [ $? = 1 ]; kill -0 "$held"; sleep 0.5; done
 for i in 8 9 10 11 12; do build "cache$i" --output type=cacheonly; done
 shrinks cache8
 check "the newest cache stays" has cache12
