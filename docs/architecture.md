@@ -31,7 +31,7 @@ SSH is only for setup and maintenance: `fleet login`, `fleet pair`, `fleet statu
 
 ## Why one Linux user per context
 
-Orca's documentation is explicit: remote sessions use the **server's** `PATH`, home directory and credentials. Workers inherit the Orca server's environment, not the environment of the shell that asked for them.
+Orca's documentation is explicit: remote sessions use the **server's** `PATH`, home directory and credentials. Workers get the environment of their server's user (the server's own, with what a login shell of that user adds), not the environment of the shell that asked for them.
 
 So per-context separation through environment variables (a different `GH_CONFIG_DIR`, `CLAUDE_CONFIG_DIR` or git identity per shell) would never reach the agents. Instead, each context is a separate Linux user running its own Orca server:
 

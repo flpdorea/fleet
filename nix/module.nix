@@ -253,7 +253,14 @@ in
       environment.extraInit = ''
         export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"
         export NPM_CONFIG_PREFIX="$HOME/.npm-global"
-      '';
+      ''
+      # Each context's own variables (env in homes/contexts.nix). Orca reads
+      # a login shell's environment for the agents and terminals it starts,
+      # so new ones follow a rebuild without restarting it.
+      + lib.concatStrings (lib.concatLists (lib.mapAttrsToList (ctx: c:
+        lib.mapAttrsToList (name: value: ''
+          if [ "$USER" = ${lib.escapeShellArg ctx} ]; then export ${name}=${lib.escapeShellArg value}; fi
+        '') (c.env or { })) contexts));
 
       # Language runtimes: mise, configured system-wide (homes/mise.toml) and
       # installed per user by fleet-setup-<ctx>. gcc and make are for native
@@ -449,7 +456,9 @@ in
             # is missing or locked. orca serve rejects Chromium switches, so
             # the switch cannot be named on its command line instead.
             DBUS_SESSION_BUS_ADDRESS = userBus c;
-          };
+          }
+          # Also here, for when Orca cannot read the login shell's.
+          // (c.env or { });
           path = [ agents.orca pkgs.tailscale pkgs.coreutils pkgs.xvfb ];
           script = ''
             ip=""

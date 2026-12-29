@@ -10,7 +10,7 @@
 #
 # A rule fires while its query returns a series: each query filters
 # itself down to what is wrong, and returns a positive number then.
-{ lib, panel }:
+{ lib, contexts, panel }:
 
 let
   # `link`: the panel that explains the alert (`panel <dashboard uid>
@@ -51,6 +51,12 @@ let
   root = ''mountpoint="/"'';
   cores = ''scalar(count(node_cpu_seconds_total{mode="idle"}))'';
   claudeEvents = name: ''{service_name="claude-code"} | event_name="${name}"'';
+
+  # The share of time each context's tasks waited for memory, one series per
+  # context, named by `fleet_context`: the slice only carries the user's uid.
+  memoryPressure = window: lib.concatStringsSep " or " (lib.mapAttrsToList (ctx: c:
+    ''label_replace(rate(container_pressure_memory_waiting_seconds_total{id="/user.slice/user-${toString c.uid}.slice"}[${window}]), "fleet_context", "${ctx}", "", "")''
+  ) contexts);
 
   # The share of a plan window gone, and where its use ends at this pace.
   win = m: w: ''max by (fleet_context) (${m}{provider="claude", window="${w}"})'';
@@ -146,6 +152,21 @@ let
         expr = ''1 - systemd_unit_state{name=~"orca-serve-.*", state="active"} > 0'';
         summary = "{{ $labels.name }} is not running: the context's agents are unreachable";
         description = "`fleet logs orca` as the context's user, then `fleet restart orca`.";
+      })
+      (rule {
+        uid = "fleet-context-memory";
+        title = "Context short of memory";
+        link = panel "fleet-services" "Memory pressure per context";
+        channel = "warnings";
+        # Pressure, not use: page cache alone can hold a context near its
+        # limit for hours while nothing waits. Ordinary bursts reach 30%
+        # for a moment; a context that is running out stays above it, and
+        # minutes later hardly runs, so neither the window nor `for` can be
+        # much longer.
+        expr = "100 * (${memoryPressure "2m"}) > 30";
+        for = "1m";
+        summary = "{{ $labels.fleet_context }} is short of memory: its tasks spend ${value}% of the time waiting for it";
+        description = "It can stop responding within minutes. To find what to stop, as root: `systemd-cgtop -m {{ $labels.id }}` (services and containers) and `ps -u {{ $labels.fleet_context }} -o pid,rss,comm --sort=-rss | head` (processes).";
       })
       (rule {
         uid = "fleet-unit-restarts";
