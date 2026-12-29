@@ -71,6 +71,7 @@ fleet/
 │   ├── monitoring/dashboards/ Grafana dashboards, written in Nix
 │   ├── monitoring/alerts.nix Grafana's alert rules and their Discord channels
 │   ├── daily-summary.sh      posts the last day's summary to Discord
+│   ├── vitest-queue/         limits how many vitest runs of a context go at once, loaded into Node
 │   ├── session-cleanup.sh    removes the folders old agent sessions left in /tmp
 │   ├── fleet.sh              the fleet command (packaged by Nix)
 │   ├── crew.sh               fleet crew: the crews of Orca bots on this machine
@@ -84,7 +85,7 @@ fleet/
 │   ├── skills/               installed in ~/.claude/skills, with skill-creator and some of Matt Pocock's
 │   └── bots/                 generic Orca bot roles for project crews, installed at ~/.config/fleet/bots
 ├── tailscale/policy.hujson   tailnet access policy, applied by CI
-├── tests/                    tests of the bot library, its scripts, the crew hook and fleet crew, run by CI; the contexts' variables and the session cleanup, run by hand
+├── tests/                    tests of the bot library, its scripts, the crew hook and fleet crew, run by CI; the contexts' variables, the vitest queue and the session cleanup, run by hand
 ├── scripts/
 │   ├── github-settings.sh      one-time: squash-only merges, the main ruleset, environments
 │   ├── tailscale-bootstrap.sh  one-time: policy, OAuth clients, secrets
