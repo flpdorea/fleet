@@ -60,9 +60,10 @@ down() {
 # are only known from the answer: names finds them there.
 # shellcheck disable=SC2016 # $names is jq's
 masking='
-  def names: [.result? | .. | objects | to_entries[]
+  # Whole, and each word of three letters or more; a quota window has a name too.
+  def names: [.result? | .. | objects | select(has("usedPercent") | not) | to_entries[]
       | select(.key | test("email|label|name|login|accountid|^id$"; "i")).value
-      | strings | gsub("\\s+"; " ") | ., split("@")[0] | select(test("\\w"))]
+      | strings | gsub("\\s+"; " ") | ., (split("@")[0] | ., scan("\\w{3,}")) | select(test("\\w"))]
     | unique | sort_by(-length);
   def masked($names):
     # A crash can print a whole bundled file on one line.
@@ -70,14 +71,14 @@ masking='
     | reduce $names[] as $name (gsub("[\\s\\p{Cc}]+"; " ");
       gsub("(?<!\\w)" + ($name | gsub("(?<c>[^\\w\\s])"; "\\\(.c)")) + "(?!\\w)"; "[account]"; "i"))
     | gsub("[a-z][a-z0-9+.-]*://\\S+"; "[url]"; "i")
-    | gsub("[^\\s\"<>(),;:=@]+@[\\w-]+(\\.[\\w-]+)*"; "[email]")
+    | gsub("[^\\s\"<>(),;:=@]+(@|%40)[\\w-]+(\\.[\\w-]+)*"; "[email]")
     | gsub("@[\\w-]+"; "[account]")
     | gsub("\\b(?<k>bearer|basic) \\S+"; "\(.k) [token]"; "i")
-    | gsub("(?<k>[\\w-]*(token|key|secret|password|cookie|authorization|credentials?))\"?\\s*[=:]\\s*\\S+"; "\(.k)=[token]"; "i")
+    | gsub("(?<k>[\\w-]*(token|key|secret|password|cookie|authorization|credentials?))(\"?\\s*[=:]\\s*(token\\s+(?=\\S*[0-9]))?|\\s+(is\\s+)?(?=\\S*[0-9]))\\S+"; "\(.k)=[token]"; "i")
     | gsub("\\b(sk|gh[a-z]|github_pat|xox[a-z]|eyJ)[_-]?[\\w-]{6,}[\\w.-]*"; "[token]")
     | gsub("\"[^\"]*(\"|$)|“[^”]*(”|$)|(?<!\\w)\u0027.*?\u0027(?!\\w)"; "[quoted]")
     | gsub("(?<![\\w/.])[~.]*/[^\\s,;)]+"; "[path]")
-    | gsub("(?=[\\w+/=.~-]*[0-9])[\\w+/=.~-]{20,}|[\\w+/=.~-]{40,}"; "[token]")
+    | gsub("(?=[\\w+/=.~-]*[0-9])[\\w+/=.~-]{20,}|[\\w+/=.~-]{40,}|\\b[A-Z0-9]{16,}\\b"; "[token]")
     | if length > 300 then .[:300] + "..." else . end;
   # A value of a fixed set, such as an error code.
   def tag: if type == "string" and test("^[A-Za-z][A-Za-z_-]{0,40}$") then . else "unknown" end;
@@ -86,7 +87,7 @@ masking='
 # The error in Orca's answer, or else in what it wrote to stderr.
 reason() {
   jq -er "$masking"' names as $names | .error | if type == "string" then masked($names)
-    else "\(.code | tag): \(.message | strings | masked($names))" end' <<<"$out" 2>/dev/null \
+    else (.code | strings | tag) + ": " + (.message | if type == "string" then masked($names) else "no message" end) end' <<<"$out" 2>/dev/null \
     || jq -Rser "$masking"' split("\n") | map(select(test("\\S")))
       | (map(select(test("^\\w*error\\b"; "i")))[0] // .[0] // empty) | masked([])' "$err" 2>/dev/null \
     || echo "no readable error"
@@ -150,7 +151,7 @@ problems=$(jq -r --argjson payload "$payload" "$masking"'
   | names as $names
   | (select($payload.resourceMetrics[].scopeMetrics[].metrics == [])
       | "Orca has no plan usage reading for this context"),
-    (.result.rateLimits | to_entries[] | select(.key | IN($down[])) | .key as $provider | .value as $p
+    (.result.rateLimits // {} | to_entries[] | select(.key | IN($down[])) | .key as $provider | .value as $p
       | ($p.usageMetadata // {}) as $meta
       | [($p.status | tag), ($meta.failureKind // empty | tag),
          ($meta.retryAtMs | numbers | "next try after \(. / 1000 | floor | todate)")]

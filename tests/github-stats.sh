@@ -200,6 +200,19 @@ plan_run 0 "$(plan_text "System default credentials match jane.doe@example.org. 
 plan_hides "email in the provider's error" "Orca could not read the claude usage (error, missing-credentials): System default credentials match [account]. Sign in to System default again."
 plan_run 0 "$(plan_text $'Account JANE  DOE of Acme (EU),\nslot b7e1c2d4, was refused')"
 plan_hides "account names in the provider's error" "Orca could not read the claude usage (error, missing-credentials): Account [account] of [account], slot [account], was refused"
+plan_run 0 "$(plan_text "Hello Jane, Acme refused jane.doe%40example.org")"
+plan_hides "part of an account name" "Orca could not read the claude usage (error, missing-credentials): Hello [account], [account] refused [email]"
+plan_run 1 "$(plan_error "Authorization: token Zx81 then password Zx81, refresh token is Zx81, SKANTABCDEFGHIJKLMNOP")"
+plan_hides "secrets without a sign before them" "$plan_cli: runtime_error: Authorization=[token] then password=[token] refresh token=[token] [token]"
+plan_run 1 '{"ok":false,"error":{"code":"runtime_timeout"}}'
+plan_logs "error without a message" "$plan_cli: runtime_timeout: no message"
+plan_run 1 "$(plan_error "$(printf 'ab %.0s' {1..200})")"
+plan_logs "long message" "$plan_cli: runtime_error: $(printf 'ab %.0s' {1..100})..."
+plan_run 0 "$(plan_accounts "$(plan_answer '{"status":"error","error":"Claude usage is unavailable.","buckets":[{"name":"Claude","usedPercent":1}]}' '{"status":"error","error":"no network","planType":"plus"}')")"
+plan_logs "two providers, and a quota named like one" "Orca could not read the claude usage (error): Claude usage is unavailable.
+Orca could not read the codex usage (error): no network"
+plan_run 0 '{"ok":true,"result":{}}'
+plan_logs "no rate limits" "Orca has no plan usage reading for this context"
 plan_run 0 "$(plan_answer '{"provider":"jane.doe@example.org","session":null,"weekly":null,"status":"Jane Doe","error":{"email":"jane.doe@example.org"},"usageMetadata":{"failureKind":"sk-ant-oat01-Zx81"}}')"
 plan_hides "private values in fixed fields" "Orca could not read the claude usage (unknown, unknown): no error text"
 
@@ -223,6 +236,7 @@ plan_logs "recovery" "Orca reports the plan usage again"
 plan_run 0 "$(plan_answer "$plan_ok")"
 plan_logs "healthy, with a provider this context does not use" ""
 
+plan_forget
 plan_run 0 "$(plan_answer null '{"status":"unavailable","error":"Codex not signed in"}')"
 plan_logs "no reading at all" "Orca has no plan usage reading for this context"
 
