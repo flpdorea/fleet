@@ -170,7 +170,7 @@ function wait() {
     var t = process.hrtime(began);
     waited = t[0] * 1000 + t[1] / 1e6;
     if (waited >= limitMs) {
-      say('no slot after ' + seconds(waited) + ', starting now');
+      say('no slot after ' + seconds(waited) + ', starting anyway');
       return;
     }
     if (said < 0) {
