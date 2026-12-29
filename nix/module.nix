@@ -202,6 +202,12 @@ in
           assertion = miseConfig.tools ? ruby -> (miseConfig.settings.ruby.compile or null) == false;
           message = "homes/mise.toml must set ruby.compile = false: all_compile = false does not make mise use the prebuilt Ruby.";
         }
+        # Docker refuses to start with a size it can't read, which would only
+        # show at its next restart.
+        {
+          assertion = builtins.match "[1-9][0-9]*GB" dockerBuildCache != null;
+          message = "dockerBuildCache in nix/module.nix must be a whole number of GB, such as \"20GB\".";
+        }
       ];
       # "pr-ready" is still accepted so that machines which turned it off keep
       # evaluating after the service was removed.
@@ -246,11 +252,11 @@ in
       virtualisation.docker.rootless = {
         enable = true;
         setSocketVariable = true;
-        # Docker removes build cache by itself, a minute after a build or a
-        # start, but by default only above 80% of the disk or with less than
-        # 20% of it free. The maximum is the limit. The reserved space also
-        # sets what cache mounts unused for 2 days may keep, 13.8% of it;
-        # without it, that is 512 MB.
+        # Docker removes build cache by itself, after a build or a start, but
+        # by default only above 80% of the disk or with less than 20% of it
+        # free. The maximum is the limit. The reserved space also sets when
+        # cache mounts unused for 2 days go: once the whole cache is above
+        # 13.8% of it, or above 512 MB without it.
         daemon.settings.builder.gc = {
           defaultReservedSpace = dockerBuildCache;
           defaultMaxUsedSpace = dockerBuildCache;

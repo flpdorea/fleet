@@ -130,10 +130,10 @@ Every key is documented in the [settings reference](https://code.claude.com/docs
 
 Each context's Docker daemon keeps at most about 20 GB of build cache. (Docker reads `20GB` as 20 GiB, 21.5 GB.) `dockerBuildCache` in `nix/module.nix` sets it, for every context alike, as Docker's own [garbage collection](https://docs.docker.com/build/cache/garbage-collection/) limit (`builder.gc` in the daemon's settings). Without it, Docker lets the cache grow to 80% of the disk, or until less than 20% of the disk is free.
 
-- Docker cleans up by itself, about a minute after a build and after the daemon starts, so a large build can pass the limit for a while.
+- Docker cleans up by itself after a build and when the daemon starts, at most about once a minute, so a large build can pass the limit for a while.
 - Only build cache goes, starting with what was used longest ago and least often; never images, containers or volumes. Cache a running build uses stays.
-- Layers that an image also uses don't count towards the limit: they take that space as long as the image exists.
-- As Docker does by default, `RUN --mount=type=cache` folders, build contexts and Git checkouts go sooner: once unused for 2 days, when they pass about 2.8 GB together (13.8% of the limit).
+- Layers that an image also uses don't count towards the limit until the image is removed. Removing images can therefore leave the cache above the limit until the next build, however small, or restart of the daemon.
+- As Docker does by default, `RUN --mount=type=cache` folders, build contexts and Git checkouts go sooner: once unused for 2 days, whenever the whole cache is above 2.8 GiB (13.8% of the limit).
 - Builders made with `docker buildx create --driver docker-container` keep a cache of their own, which this doesn't limit.
 
 A changed limit applies once the context's daemon restarts, which a rebuild doesn't do: see [Restarting Docker after an update](operations.md#restarting-docker-after-an-update). `tests/docker-build-cache.sh` checks the limit on a throwaway daemon.
