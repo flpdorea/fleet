@@ -188,6 +188,7 @@ free "vitest in a terminal" script -qec "node '$vitest' 2>'$tmp/f.err'" /dev/nul
 free "vitest watch -t run" node "$vitest" watch -t run
 free "vitest --mode run dev" node "$vitest" --mode run dev
 free "vitest list --project run" node "$vitest" list --project run
+free "vitest --changed --watch" node "$vitest" --changed --watch
 free "vitest --run list" node "$vitest" --run list
 for option in --standalone --clearCache --listTags --mergeReports; do free "vitest run $option" node "$vitest" run "$option"; done
 version 2.1.9
@@ -230,7 +231,7 @@ version 9.9.9
 held "held: a filter named like a command" node "$vitest" run watch
 held "held: a leaked marker of a run that is gone" env FLEET_VITEST_RUN=999999999:1 node "$vitest" run
 held "held: a leaked marker with a reused process id" env FLEET_VITEST_RUN=$$:1 node "$vitest" run
-for how in "node '$vitest' run" "CI=true node '$vitest'" "CLAUDECODE=1 node '$vitest'"; do
+for how in "node '$vitest' run" "node '$vitest' --changed --run" "CI=true node '$vitest'" "CLAUDECODE=1 node '$vitest'"; do
   bg h script -qec "$how 2>'$tmp/h.err'" /dev/null
   waits "held in a terminal: ${how//"$tmp/p/node_modules/vitest/"/}" h
   kill "$pid"; wait "$pid" 2>/dev/null || true

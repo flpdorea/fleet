@@ -65,6 +65,7 @@ What it does not catch:
 - Containers. Don't pass the context's `NODE_OPTIONS` into one either: the file it names is not there, and Node would not start.
 - Sessions opened before the rebuild that turned it on.
 - Tests started by a program that uses vitest as a library.
+- Some commands with an unusual option before the command, such as `vitest --browser chrome run`. Put the command first.
 
 A project whose configuration turns watch mode on, or off, is seen as if it did not: with `watch: true` and no terminal, the run keeps its slot until it is closed.
 

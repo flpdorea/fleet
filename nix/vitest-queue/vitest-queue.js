@@ -79,7 +79,7 @@ function runsOnce(args) {
     if (name === 'nowatch') watch = false;
     if (name === 'run') run = on;
     // The next word is this option's value, not the command.
-    if (TAKES_VALUE.test(name) && arg.indexOf('=') === -1) i++;
+    if (TAKES_VALUE.test(name) && arg.indexOf('=') === -1 && !/^-/.test(args[i + 1])) i++;
   }
   if (/^(list|init|doctor|complete)$/.test(command)) return false;
   // --run wins over all that asks to watch, except in `vitest run --watch`.
