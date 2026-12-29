@@ -142,6 +142,8 @@ let
     exit 1
   '';
 
+  miseConfig = lib.importTOML ../homes/mise.toml;
+
   # mise shims come first so project and default runtimes win over nodejs_22.
   userPath = ctx: "/home/${ctx}/.local/share/mise/shims:/home/${ctx}/.local/bin:/home/${ctx}/.npm-global/bin:/run/wrappers/bin:/run/current-system/sw/bin";
 in
@@ -186,10 +188,18 @@ in
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      assertions = [{
-        assertion = lib.all (ctx: lib.elem ctx cfg.contexts) (builtins.attrNames cfg.disabledServices);
-        message = "fleet.disabledServices names a context missing from fleet.contexts.";
-      }];
+      assertions = [
+        {
+          assertion = lib.all (ctx: lib.elem ctx cfg.contexts) (builtins.attrNames cfg.disabledServices);
+          message = "fleet.disabledServices names a context missing from fleet.contexts.";
+        }
+        # Without it, mise compiles Ruby in every context that lacks one, and
+        # the build fails here.
+        {
+          assertion = miseConfig.tools ? ruby -> (miseConfig.settings.ruby.compile or null) == false;
+          message = "homes/mise.toml must set ruby.compile = false: all_compile = false does not make mise use the prebuilt Ruby.";
+        }
+      ];
       # "pr-ready" is still accepted so that machines which turned it off keep
       # evaluating after the service was removed.
       warnings = lib.optional (lib.any (lib.elem "pr-ready") (builtins.attrValues cfg.disabledServices))

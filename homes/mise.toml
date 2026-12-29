@@ -6,6 +6,10 @@
 # nixpkgs builds mise to compile every runtime from source, which fails on
 # NixOS. nix-ld (nix/module.nix) runs the upstream prebuilt binaries instead.
 all_compile = false
+# Ruby needs its own switch: until mise 2026.8.0, leaving it unset compiles.
+# With this set, mise 2026.5.12 still compiles when it can't find a prebuilt
+# one, for example when the GitHub API refuses the lookup.
+ruby.compile = false
 # Agents work in fresh Orca worktrees; trust their mise.toml without a prompt.
 trusted_config_paths = ["~/orca/workspaces"]
 
