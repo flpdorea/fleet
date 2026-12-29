@@ -387,20 +387,31 @@ TRIAL='- Change anything (comments, labels, pull requests, posts anywhere but he
 # says whether the owner confirmed a bot that was set up before. "kept": the
 # rule is there. "confirmed": it is what is missing, and nothing else: the other
 # rules under "## Never" are the same, and the rest has as many lines. Anything
-# else is what makes that doubtful. Without the last file, a bot set up before
-# setup kept one, or with another role, is compared with its role.
+# else is what makes that doubtful. The role itself counts too: a bot set up
+# before setup kept the last file has none, and a stopped setup leaves an old one.
 confirmation() {
-  local soul=$1 role=$2 last=$3 like
-  [ -f "$last" ] || last=$role
-  others() { grep -avF -- "$TRIAL" "$1" || true; }
-  never() { others "$1" | sed '1,/^## Never/d; /^## /,$d'; }
-  if grep -aqxFf <(grep -hF -- "$TRIAL" "$role" "$last") "$soul"; then echo kept; return; fi
-  like=$(others "$soul" | grep -avxFf "$last" | grep -a -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
-  if ! grep -aq '^## Never' "$soul"; then echo "has no '## Never' section"
-  elif [ "$(never "$soul")" != "$(never "$last")" ]; then echo "has other rules under '## Never' than setup wrote there"
-  elif [ "$(others "$soul" | wc -l)" != "$(others "$last" | wc -l)" ]; then echo "has more or fewer lines than setup wrote"
-  elif [ -n "$like" ]; then echo "has a line that may be that rule in other words: $like"
-  else echo confirmed; fi
+  local soul reference said why=""
+  # Blank lines and spaces at the end of a line say nothing.
+  tidy() { sed 's/[[:space:]]*$//; /^$/d' "$1"; }
+  never() { sed '1,/^## Never/d; /^## /,$d' <<<"$1"; }
+  soul=$(tidy "$1" | tr -d '\0')
+  for reference in "$3" "$2"; do
+    [ -r "$reference" ] || continue
+    reference=$(tidy "$reference")
+    if grep -qxFf <(grep -F -- "$TRIAL" <<<"$reference") <<<"$soul"; then echo kept; return; fi
+    if grep -qF -- "$TRIAL" <<<"$soul"; then said="has that rule with something added or changed"
+    else
+      reference=$(grep -vF -- "$TRIAL" <<<"$reference")
+      said=$(grep -vxFf <(echo "$reference") <<<"$soul" | grep -m1 -iE 'my owner|my setup|confirm|until|trial|only read' || true)
+      if ! grep -q '^## Never' <<<"$soul"; then said="has no '## Never' section"
+      elif [ "$(never "$soul")" != "$(never "$reference")" ]; then said="has other rules under '## Never' than setup wrote there"
+      elif [ "$(wc -l <<<"$soul")" != "$(wc -l <<<"$reference")" ]; then said="has more or fewer lines than setup wrote"
+      elif [ -n "$said" ]; then said="has a line that may be that rule in other words: $said"
+      else echo confirmed; return; fi
+    fi
+    why=${why:-$said}
+  done
+  echo "$why"
 }
 
 # setup <bot>: gives a bot that exists in Orca what its role says: persona,
@@ -518,8 +529,8 @@ setup() {
     fi
   fi
   if ! $dry && cmp -s "$new/SOUL.md" "$home/SOUL.md"; then
-    mkdir -p "$(dirname "$last")"
-    cp "$new/last" "$last"
+    { mkdir -p "$(dirname "$last")" && cp "$new/last" "$last.new" && mv -f "$last.new" "$last"; } 2>/dev/null ||
+      failed+=("could not keep a copy of its SOUL.md in $last, which tells next time whether you confirmed it")
   fi
 
   # The automations it lacks, off, with results in its own chat: an event's

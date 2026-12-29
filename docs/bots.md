@@ -207,7 +207,7 @@ Every role's `SOUL.md` has a rule under "Never" that keeps a new bot to reading 
 - **Only the rule is gone:** the bot counts as confirmed. It gets every other change of its role without the rule, and the output says that it is still confirmed. A line reworded outside "Never" doesn't matter, unless it reads like the rule.
 - **In doubt**, the rule comes back, and a note says why: the `SOUL.md` is empty or cut short, no longer names the crew's rules, gained or lost other lines, or has other rules under "Never"; or the bot now has another role. If you had confirmed that bot, tell it again in its chat.
 
-A bot set up before fleet kept that last file is compared with its role as it is now, the first time. If the role's rules under "Never" changed in between, that is a doubt too.
+A bot set up before fleet kept that last file is compared with its role as it is now, the first time. If the role gained or lost a line, or changed a rule under "Never", in between, that is a doubt too.
 
 Setup sees only that the rule is gone, not who took it out. If it says that a bot you never confirmed is still confirmed, copy the rule back into the bot's `SOUL.md` from its role.
 

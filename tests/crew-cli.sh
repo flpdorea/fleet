@@ -404,10 +404,24 @@ edit 1,2d; doubt "more or fewer lines"
 edit '/^- Rounds/,/^- Weekly/d'; doubt "more or fewer lines"
 # In other words, whatever they are, or in a file someone rewrote.
 for reworded in "- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner says I can. I start by reading and reporting only." \
-  "- Change anything (comments, labels, pull requests, posts anywhere but here) $trial Confirmed by my owner." \
   "- Alterar qualquer coisa antes do aval."; do
   edit "s/^## Never/&\n\n$reworded/"; doubt "other rules under '## Never'"
 done
+# The rule is there, but not as setup wrote it.
+ruled() { cp "$work/ruled" "$soul"; edit "$@"; }
+sed "s/^- Merge except/- Change anything (comments, labels, pull requests, posts anywhere but here) $trial\n&/" "$work/confirmed" >"$work/ruled"
+ruled "s/$trial/& Confirmed by my owner./"; doubt "something added or changed"
+ruled 's/^- Change anything/  &/'; doubt "something added or changed"
+ruled "s/$trial/& /"
+run 0 setup "App Lead"
+silent "record it again"
+check test "$(lines_in_soul)" = 1
+cp "$work/confirmed" "$soul"
+# Blank lines are no doubt.
+edit -e '/^$/d' -e '$a\\'
+run 0 setup "App Lead"
+says "still confirmed"
+check cmp "$soul" "$work/confirmed"
 edit "s/^## How I work/Trainee mode: propose, never act.\n\n&/"; doubt "more or fewer lines"
 edit "s/^- Weekly briefing.*/- I change nothing until told to./"; doubt "in other words: - I change nothing until told to."
 printf '# App Lead\n\nI follow %s/crew.md.\n\n## Never\n\n- Merge.\n' "$crews/me/app" >"$soul"; doubt "other rules under '## Never'"
@@ -423,11 +437,37 @@ rm "$kept"
 run 0 setup "App Lead" --dry-run
 says "still confirmed"
 check test ! -e "$kept"
+# There, a role that added to its rule must not cost a bot the rule.
+cp "$work/ruled" "$soul"
+sed -i "s/$trial/& My items are no changes./" "$work/library/roles/lead/SOUL.md"
+FLEET_BOTS=$work/library run 0 setup "App Lead" --dry-run
+says "+- Change anything (comments, labels, pull requests, posts anywhere but here) $trial My items are no changes."
+silent "still confirmed"
+cp "$work/confirmed" "$soul"
 FLEET_BOTS=$work/library run 0 setup "App Lead" --dry-run
 says "other rules under '## Never'"
 run 0 setup "App Lead"
 says "nothing to change"
 check test -e "$kept"
+# Setup stopped before it kept its copy, or could not keep it.
+echo old >"$kept"
+run 0 setup "App Lead"
+says "still confirmed"
+check test "$(grep -cF "$trial" "$kept")" = 1
+if [ "$(id -u)" != 0 ]; then
+  chmod a-w "$(dirname "$kept")"
+  run 1 setup "App Lead"
+  says "could not keep a copy"
+  says "For you to do in Orca"
+  chmod u+w "$(dirname "$kept")"
+fi
+# The copy alone shows that a bot was set up before.
+mv "$lead/skills" "$work/skills"
+echo "# App Lead" >"$soul"
+run 0 setup "App Lead" --dry-run
+says "does not name this crew's rules"
+rm -rf "$lead/skills"; mv "$work/skills" "$lead/skills"
+cp "$work/confirmed" "$soul"
 # The same name with another role is another bot to confirm.
 cp "$crews/me/app/crew.json" "$work/plan"
 chmod u+w "$crews/me/app/crew.json"
