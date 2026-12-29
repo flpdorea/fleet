@@ -54,12 +54,14 @@ git -C "$tmp/p" -c user.name=t -c user.email=t@example.com commit -q --allow-emp
 printf '#!/bin/sh\nexec npx vitest run\n' >"$tmp/p/.git/hooks/pre-push"
 chmod +x "$tmp/p/.git/hooks/pre-push"
 
+version() { echo "{\"name\":\"vitest\",\"version\":\"$1\",\"bin\":\"./vitest.mjs\"}" >"$tmp/p/node_modules/vitest/package.json"; }
+
 install_queue() { rm -rf "$tmp/q"; cp -r "$src" "$tmp/q"; }
 install_queue
 slots() { echo "{\"a\":{\"uid\":$(($(id -u) + 1)),\"vitestSlots\":9},\"b\":{\"uid\":$(id -u),\"vitestSlots\":$1}}" >"$tmp/contexts.json"; }
 slots 2
 
-unset CI VITEST FLEET_VITEST_QUEUE FLEET_VITEST_RUN
+unset CI AI_AGENT CLAUDECODE CLAUDE_CODE VITEST FLEET_VITEST_QUEUE FLEET_VITEST_RUN
 export T=$tmp HOME=$tmp/home npm_config_update_notifier=false npm_config_cache=$tmp/npm
 limit=60000 notice=60000 slot_dir=$tmp/slots flock=
 queue_env() {
@@ -182,6 +184,16 @@ free "vitest --config x list" node "$vitest" --config x list
 free "vitest --version" node "$vitest" --version
 free "vitest run --help" node "$vitest" run --help
 free "vitest in a terminal" script -qec "node '$vitest' 2>'$tmp/f.err'" /dev/null
+free "vitest --mode dev" node "$vitest" --mode dev
+for option in --standalone --clearCache --listTags --mergeReports; do free "vitest run $option" node "$vitest" run "$option"; done
+version 2.1.9
+free "vitest 2 without a terminal, which watches" node "$vitest"
+version 3.1.1
+free "vitest 3.1.1 without a terminal, which watches" node "$vitest"
+version 4.0.18
+free "vitest 4.0 in an agent's terminal" script -qec "CLAUDECODE=1 node '$vitest' 2>'$tmp/f.err'" /dev/null
+version 9.9.9
+free "node -e with vitest as an argument" node -e "require('fs').appendFileSync('$tmp/log', 'start f\n')" "$vitest" run
 free "FLEET_VITEST_QUEUE=off" env FLEET_VITEST_QUEUE=off node "$vitest" run
 
 held() { # <what> <command...>: waits with both slots taken
@@ -198,12 +210,26 @@ held "held: vitest bench" node "$vitest" bench
 held "held: vitest --watch=false" node "$vitest" --watch=false
 held "held: vitest --no-watch" node "$vitest" --no-watch
 held "held: vitest --config x run" node "$vitest" --config x run
+held "held: vitest --mode dev run" node "$vitest" --mode dev run
+held "held: vitest --project list --run" node "$vitest" --project list --run
+held "held: vitest --run --watch, which runs once" node "$vitest" --run --watch
+held "held: vitest --silent run dev" node "$vitest" --silent run dev
+version 2.1.9
+held "held: vitest 2 in CI" env CI=true node "$vitest"
+version 3.1.2
+held "held: vitest 3.1.2 without a terminal" node "$vitest"
+echo '{' >"$tmp/p/node_modules/vitest/package.json"
+held "held: a vitest of unknown version without a terminal" node "$vitest"
+version 9.9.9
 held "held: a filter named like a command" node "$vitest" run watch
 held "held: a leaked marker of a run that is gone" env FLEET_VITEST_RUN=999999999:1 node "$vitest" run
 held "held: a leaked marker with a reused process id" env FLEET_VITEST_RUN=$$:1 node "$vitest" run
-bg h script -qec "node '$vitest' run 2>'$tmp/h.err'" /dev/null
-waits "held: vitest run in a terminal" h
-kill "$pid"; wait "$pid" 2>/dev/null || true
+for how in "node '$vitest' run" "CI=true node '$vitest'" "CLAUDECODE=1 node '$vitest'"; do
+  bg h script -qec "$how 2>'$tmp/h.err'" /dev/null
+  waits "held in a terminal: ${how//"$tmp/p/node_modules/vitest/"/}" h
+  kill "$pid"; wait "$pid" 2>/dev/null || true
+  rm -f "$tmp/h.err"
+done
 reset
 
 slots 1
@@ -237,6 +263,13 @@ same "an ES module" node esm.mjs a b
 same "worker threads and forks, vitest's own included" node worker.cjs
 same "a program from stdin" node -
 same "an error and its exit code" node -e 'process.exit(3)'
+echo "require('node:test')('t', () => {})" >"$tmp/p/t.cjs"
+coverage() { # its exit code only: the times and the table differ
+  local status=0
+  node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 t.cjs >/dev/null 2>&1 || status=$?
+  echo "exit $status"
+}
+same "node --test with coverage thresholds" coverage
 same "npm" npm --version
 same "a script with vitest in its name" node -e 0 /x/vitest/other.mjs
 reset

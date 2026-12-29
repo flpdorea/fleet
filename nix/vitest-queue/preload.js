@@ -1,3 +1,4 @@
+/* node:coverage disable */ // or node --test counts these lines in a project's coverage
 'use strict';
 // Loaded into every Node process of a context with vitestSlots, through
 // NODE_OPTIONS=--require (nix/module.nix). So it must work in every Node

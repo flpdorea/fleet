@@ -52,7 +52,7 @@ Several agents run vitest at the same time, and together they fill the CPU altho
 
 While it waits, a run says so on stderr, at the start and then every minute. Each run looks for a free slot every second, so the next one to go is not always the one that waited longest. After 30 minutes it starts anyway, so that hanging runs can't block every test. A slot is free as soon as its run ends, also when it was killed.
 
-These don't wait and take no slot: watch mode (`watch`, `dev`, `--watch`, or plain `vitest` in a terminal), commands that run no tests, such as `vitest list`, and a vitest started inside a run that is already going.
+These don't wait and take no slot: watch mode (`watch`, `dev`, `--watch`, or plain `vitest` where that version watches: in a terminal, and before 3.1.2 everywhere outside CI), commands that run no tests, such as `vitest list`, and a vitest started inside a run that is already going.
 
 - **Skip it once:** `FLEET_VITEST_QUEUE=off npx vitest run`.
 - **Turn it off, or change the number:** remove `vitestSlots` or change it, then `fleet rebuild`. That works at once for open sessions and waiting runs too, because the number is read from `/etc/fleet/contexts.json` on every try.
@@ -60,6 +60,7 @@ These don't wait and take no slot: watch mode (`watch`, `dev`, `--watch`, or pla
 What it does not catch:
 
 - Projects that set their own `NODE_OPTIONS` in a script: that replaces the context's.
+- A `next dev` of Next.js 15 whose project adds its own `--require` to the context's `NODE_OPTIONS`: Next joins the two into one path and Node does not start. Set `NODE_OPTIONS` without the context's there.
 - Containers. Don't pass the context's `NODE_OPTIONS` into one either: the file it names is not there, and Node would not start.
 - Sessions opened before the rebuild that turned it on.
 - Tests started by a program that uses vitest as a library.
@@ -70,7 +71,7 @@ How it works: the login shells of the context set `NODE_OPTIONS="--require /var/
 
 **Never delete `/var/lib/fleet/vitest-queue`**, even with the queue off: Node does not start when a file named in `NODE_OPTIONS` is missing, and sessions keep the variable they started with. That is why the files are copied there and not read from the Nix store: they survive rebuilds, rollbacks and garbage collection. To undo the variable in one shell, `unset NODE_OPTIONS`.
 
-Programs run with Node 20's experimental permission model (`--experimental-permission`) need `--allow-fs-read=/var/lib/fleet/vitest-queue/*` as well, or `NODE_OPTIONS` unset. Later versions don't.
+Programs run with Node 20's experimental permission model (`--experimental-permission`) need `--allow-fs-read=/var/lib/fleet/vitest-queue/*` as well, or `NODE_OPTIONS` unset; with `--experimental-policy`, unset it. Later versions need neither. In the coverage table of `node --test`, `preload.js` is listed as an extra file, fully covered.
 
 ## Orca skills
 

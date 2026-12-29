@@ -30,33 +30,62 @@ function seconds(ms) {
   return ms < MINUTE ? Math.round(ms / 1000) + ' s' : Math.round(ms / MINUTE) + ' min';
 }
 
+// The version of the vitest being started as one number, 4.1.12 as 4001012, or
+// 0 when unknown.
+function vitestVersion() {
+  try {
+    var dir = require('path').dirname(fs.realpathSync(process.argv[1]));
+    var parts = JSON.parse(fs.readFileSync(dir + '/package.json', 'utf8')).version.split('.');
+    return parts[0] * 1e6 + parts[1] * 1e3 + parseInt(parts[2], 10) || 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+// Whether vitest watches when no option says so. Versions differ: older ones
+// watch unless in CI, from 3.1.2 only in a terminal, and from 4.1 not for agents.
+function watchesByDefault() {
+  var env = process.env;
+  if (env.CI && env.CI !== 'false' && env.CI !== '0') return false;
+  var version = vitestVersion();
+  if (version && version < 3001002) return true;
+  if (!require('tty').isatty(0)) return false;
+  return !(version >= 4001000 && (env.AI_AGENT || env.CLAUDECODE || env.CLAUDE_CODE));
+}
+
 // Whether this command runs tests once and ends, as vitest 0.34 to 5 decide
 // it. In doubt it does not: a watcher would keep its slot until it is closed.
 function runsOnce(args) {
   var end = args.indexOf('--');
   if (end !== -1) args = args.slice(0, end);
+  var known = /^(run|related|bench|typecheck|watch|dev|list|init|doctor|complete)$/;
   var command = '';
+  var maybe = ''; // a command, or the value of the option before it
+  var run = false;
   var watch = null;
   for (var i = 0; i < args.length; i++) {
     var arg = args[i];
     if (arg[0] !== '-') {
-      // The first word is the command, unless it may be an option's value.
-      if (!command && /^(run|related|bench|typecheck|watch|dev|list|init|doctor|complete)$/.test(arg)) command = arg;
-      else if (!command && (i === 0 || args[i - 1][0] !== '-')) command = 'filter';
+      if (i > 0 && args[i - 1][0] === '-') maybe = maybe || (known.test(arg) ? arg : '');
+      else command = command || (known.test(arg) ? arg : 'filter');
       continue;
     }
     var name = arg.replace(/=.*/, '').replace(/-/g, '').toLowerCase();
     var on = !/=(false|0)$/.test(arg);
     if (/^(h|help|v|version|standalone|clearcache|listtags|mergereports)$/.test(name) && on) return false;
     if (name === 'w' || name === 'watch') watch = on;
-    if (name === 'nowatch' || (name === 'run' && on && watch === null)) watch = false;
+    if (name === 'nowatch') watch = false;
+    if (name === 'run') run = on;
   }
+  // `--silent run dev` runs the filter dev; `--mode dev run` runs all.
+  if (maybe === 'run') command = maybe;
+  if (/^(list|init|doctor|complete)$/.test(command)) return false;
+  // --run wins over all that asks to watch, except in `vitest run --watch`.
+  if (run && command !== 'run') return true;
+  if (!command || command === 'filter') command = maybe;
   if (/^(watch|dev|list|init|doctor|complete)$/.test(command)) return false;
   if (watch !== null) return !watch;
-  if (command === 'run') return true;
-  // Left to itself, vitest watches in a terminal, unless in CI.
-  var ci = process.env.CI;
-  return !require('tty').isatty(0) || Boolean(ci && ci !== 'false' && ci !== '0');
+  return command === 'run' || !watchesByDefault();
 }
 
 // When a process started, in clock ticks since boot: with its id, that names
@@ -154,7 +183,15 @@ function wait() {
   }
 }
 
+// With -e, -p or --check, vitest is only an argument of another program.
+function isProgram() {
+  return !process.execArgv.some(function (arg) {
+    return /^(-e|-p|-pe|-c|--eval|--print|--check)(=|$)/.test(arg);
+  });
+}
+
 if (
+  isProgram() &&
   !/^(off|0|false|no)$/i.test(process.env.FLEET_VITEST_QUEUE || '') &&
   runsOnce(process.argv.slice(2)) &&
   !insideRun()
