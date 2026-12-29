@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs nix/github-stats.sh against a fake gh and a fake curl, without GitHub
-# or a collector.
+# Tests both scripts that send metrics to the collector: nix/github-stats.sh
+# against a fake gh, and nix/plan-usage.sh against a fake orca. curl is fake
+# too, so nothing reaches GitHub, Orca or a collector.
 #
 #   tests/github-stats.sh
 set -euo pipefail
@@ -112,3 +113,144 @@ check grep -q "could not send" <(run 2>&1)
 
 [ "$failed" = 0 ] || exit 1
 echo "github-stats: $count cases passed"
+
+# --- nix/plan-usage.sh ---
+# Self-contained: only $work is shared with the part above.
+plan=$work/plan plan_script=$(cd "$(dirname "$0")/.." && pwd)/nix/plan-usage.sh
+mkdir -p "$plan/bin" "$plan/state"
+cat >"$plan/bin/orca" <<'ORCA'
+#!/usr/bin/env bash
+[ "$*" = "account list --json" ] || { echo "unexpected: orca $*" >&2; exit 64; }
+cat "$PLAN/stdout"
+cat "$PLAN/stderr" >&2
+exit "$(cat "$PLAN/exit")"
+ORCA
+cat >"$plan/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+while [ $# -gt 0 ]; do [ "$1" != --data-binary ] || printf '%s\n' "$2" >>"$PLAN/sent"; shift; done
+CURL
+chmod +x "$plan/bin/orca" "$plan/bin/curl"
+
+plan_failed=0 plan_count=0
+# plan_run <exit> <stdout> [stderr]: one run of the timer, as systemd does it.
+# Leaves the journal in $plan/journal and the payloads in $plan/sent.
+plan_run() {
+  printf '%s' "$1" >"$plan/exit"
+  printf '%s' "$2" >"$plan/stdout"
+  printf '%s' "${3:-}" >"$plan/stderr"
+  rm -f "$plan/sent"
+  plan_status=0
+  PLAN=$plan PATH=$plan/bin:$PATH RUNTIME_DIRECTORY=$plan/state FLEET_CONTEXT=me FLEET_OTLP_ENDPOINT=http://collector \
+    bash -euo pipefail "$plan_script" >"$plan/journal" 2>&1 || plan_status=$?
+}
+plan_forget() { rm -rf "$plan/state"; mkdir "$plan/state"; }
+# plan_logs <what it shows> <expected journal>
+plan_logs() {
+  plan_count=$((plan_count + 1))
+  [ "$(cat "$plan/journal")" = "$2" ] || { echo "plan usage, $1: the journal is '$(cat "$plan/journal")', expected '$2'"; plan_failed=1; }
+}
+
+# What Orca 1.4.324 prints when its server is not running.
+plan_down='{"id":"local","ok":false,"error":{"code":"runtime_unavailable","message":"Orca closed the connection before responding.","data":{"requestSent":true}},"_meta":{"runtimeId":null}}'
+plan_run 1 "$plan_down"
+plan_logs "failed command" "orca account list failed (exit 1; is orca-serve-me up?): runtime_unavailable: Orca closed the connection before responding."
+
+# The command works, but Orca could not read a provider's usage. Codex is not
+# signed in here, which is no problem to report.
+plan_answer() { # <claude's reading> [codex's]
+  jq -nc --argjson claude "$1" --argjson codex "${2:-null}" '{id: "1", ok: true, result: {
+    claude: {accounts: [], activeAccountId: null, systemDefaultEmail: null}, rateLimits: {claude: $claude,
+      codex: ($codex // {provider: "codex", session: null, weekly: null, updatedAt: 1, error: "Codex not signed in", status: "unavailable"}),
+      claudeTarget: {runtime: "host", wslDistro: null}, cursorAuthConfigured: false}}, _meta: {runtimeId: "r"}}'
+}
+plan_window='{"usedPercent":40,"windowMinutes":300,"resetsAt":1767000000000,"resetDescription":"9:20 AM"}'
+plan_limited='{"provider":"claude","session":'$plan_window',"weekly":null,"updatedAt":1,"planType":"max_5x","status":"error","error":"Claude usage is rate limited right now.","usageMetadata":{"failureKind":"rate-limited","attemptedSources":["oauth"],"retryAtMs":1766998800000}}'
+plan_run 0 "$(plan_answer "$plan_limited")"
+plan_logs "provider error" "Orca could not read the claude usage (error, rate-limited, next try after 2025-12-29T09:00:00Z): Claude usage is rate limited right now."
+
+# Nothing private reaches the journal, wherever Orca could put it. All made up.
+plan_private='jane|Doe|Acme|example\.org|sk-ant|Zx81|eyJ|secret-project|b7e1c2d4'
+# plan_hides <where the private values are> <expected journal>
+plan_hides() {
+  plan_logs "$1" "$2"
+  plan_count=$((plan_count + 1))
+  ! grep -qiE "$plan_private" "$plan/journal" || { echo "plan usage, $1: the journal has private text: $(cat "$plan/journal")"; plan_failed=1; }
+}
+plan_error() { jq -nc --arg message "$1" '{id: "1", ok: false, error: {code: "runtime_error", message: $message, data: {email: "jane.doe@example.org"}}, _meta: {runtimeId: null}}'; }
+plan_cli="orca account list failed (exit 1; is orca-serve-me up?)"
+plan_run 1 "$(plan_error "No account for jane.doe@example.org at /home/jane/secret-project/.claude.json")"
+plan_hides "email and path in the command's error" "$plan_cli: runtime_error: No account for [email] at [path]"
+plan_run 1 "$(plan_error 'Sent Bearer Zx81 and api_key=Zx81 and sk-ant-oat01-Zx81 to https://jane:Zx81@example.org/v1?key=Zx81 as @jane')"
+plan_hides "tokens in the command's error" "$plan_cli: runtime_error: Sent Bearer [token] and api_key=[token] and [token] to [url] as [account]"
+plan_run 1 "$(plan_error 'No Claude account matches "Jane Doe", isn'"'"'t it '"'"'Acme'"'"'? id b7e1c2d4-0000-4000-8000-000000000000')"
+plan_hides "quoted names in the command's error" "$plan_cli: runtime_error: No Claude account matches [quoted], isn't it [quoted]? id [token]"
+plan_run 1 '{"accounts":[{"email":"jane.doe@example.org"' ''
+plan_hides "cut answer" "$plan_cli: no readable error"
+plan_run 1 '' $'node:internal/process:1\n  throw jane("error")'"$(printf 'x%.0s' {1..9000})"$'\n\nError: connect ENOENT /home/jane/.config/orca/o.sock\n    at f (/home/jane/a.js:1:2)\n'
+plan_hides "stderr alone" "$plan_cli: Error: connect ENOENT [path]"
+plan_run 0 '{"ok":false,"result":{"claude":{"accounts":[{"email":"jane.doe@example.org"}]}}}'
+plan_hides "ok false without an error" "orca account list answered without a reading: no readable error"
+plan_run 0 "$(plan_error "Signed out: jane.doe@example.org")"
+plan_hides "ok false" "orca account list answered without a reading: runtime_error: Signed out: [email]"
+plan_run 0 '{"ok":true,"result":{"rateLimits":"jane.doe@example.org"}}'
+plan_hides "answer of another shape" "orca account list: its answer has another shape than expected"
+plan_accounts() { jq -c '.result.claude.accounts = [{id: "b7e1c2d4", email: "jane.doe@example.org", displayName: "Jane Doe", organizationName: "Acme (EU)"}]' <<<"$1"; }
+plan_text() { plan_accounts "$(plan_answer "$(jq -c --arg e "$1" '.error = $e | .usageMetadata = {failureKind: "missing-credentials", authProvenance: "managed:jane.doe@example.org", account: {email: "jane.doe@example.org"}}' <<<"$plan_limited")")"; }
+plan_run 0 "$(plan_text "System default credentials match jane.doe@example.org. Sign in to System default again.")"
+plan_hides "email in the provider's error" "Orca could not read the claude usage (error, missing-credentials): System default credentials match [account]. Sign in to System default again."
+plan_run 0 "$(plan_text $'Account JANE  DOE of Acme (EU),\nslot b7e1c2d4, was refused')"
+plan_hides "account names in the provider's error" "Orca could not read the claude usage (error, missing-credentials): Account [account] of [account], slot [account], was refused"
+plan_run 0 "$(plan_answer '{"provider":"jane.doe@example.org","session":null,"weekly":null,"status":"Jane Doe","error":{"email":"jane.doe@example.org"},"usageMetadata":{"failureKind":"sk-ant-oat01-Zx81"}}')"
+plan_hides "private values in fixed fields" "Orca could not read the claude usage (unknown, unknown): no error text"
+
+# An outage of hours stays readable: an error is logged when it starts, when it
+# changes and once an hour, and so is its end.
+plan_forget
+plan_run 1 "$plan_down"
+plan_first=$(cat "$plan/journal")
+plan_run 1 "$plan_down"
+plan_logs "same error a minute later" ""
+plan_run 0 "$(plan_answer "$plan_limited")"
+plan_logs "another error" "Orca could not read the claude usage (error, rate-limited, next try after 2025-12-29T09:00:00Z): Claude usage is rate limited right now."
+plan_run 1 "$plan_down"
+plan_logs "the first error again" "$plan_first"
+touch -d '61 minutes ago' "$plan/state"/*
+plan_run 1 "$plan_down"
+plan_logs "same error an hour later" "$plan_first"
+plan_ok='{"provider":"claude","session":'$plan_window',"weekly":null,"updatedAt":1,"planType":"max_5x","status":"ok","error":null,"usageMetadata":{}}'
+plan_run 0 "$(plan_answer "$plan_ok")"
+plan_logs "recovery" "Orca reports the plan usage again"
+plan_run 0 "$(plan_answer "$plan_ok")"
+plan_logs "healthy, with a provider this context does not use" ""
+
+plan_run 0 "$(plan_answer null '{"status":"unavailable","error":"Codex not signed in"}')"
+plan_logs "no reading at all" "Orca has no plan usage reading for this context"
+
+# What the collector gets does not depend on what is logged.
+# plan_sends <what the case is> <expected points, one per line>
+plan_sends() {
+  local got
+  plan_count=$((plan_count + 1))
+  got=$(jq -r '.resourceMetrics[] | ([.resource.attributes[].value.stringValue] | join(" ")) as $from
+    | .scopeMetrics[].metrics[] | .name as $name | .gauge.dataPoints[]
+    | "\($from) \($name) \([.attributes[].value.stringValue] | join(" ")) \(.asDouble)"' "$plan/sent")
+  [ "$plan_status $got" = "0 $2" ] || { echo "plan usage, $1: exit $plan_status, sent '$got', expected '$2'"; plan_failed=1; }
+}
+plan_of='fleet-plan-usage me fleet.plan'
+plan_windows="$plan_of.used claude max_5x session 0.4
+$plan_of.resets_at claude max_5x session 1767000000
+$plan_of.window claude max_5x session 300
+$plan_of.up claude max_5x"
+plan_run 0 "$(plan_answer "$plan_ok")"
+plan_sends "healthy, with a provider this context does not use" "$plan_windows 1"
+plan_run 0 "$(plan_answer "$plan_limited")"
+plan_sends "provider error" "$plan_windows 0"
+plan_run 0 "$(plan_answer "$(jq -c '.usageMetadata = "x"' <<<"$plan_limited")")"
+plan_sends "provider error that cannot be described" "$plan_windows 0"
+plan_run 1 "$plan_down"
+plan_sends "failed command" "$plan_of.up orca unknown 0"
+plan_run 0 "$plan_down"
+plan_sends "ok false" "$plan_of.up orca unknown 0"
+
+[ "$plan_failed" = 0 ] || exit 1
+echo "plan-usage: $plan_count cases passed"
