@@ -49,6 +49,14 @@ let
     text = builtins.readFile ./crew-guard.sh;
   };
 
+  # Removes the folders old agent sessions left in /tmp
+  # (fleet-session-cleanup-<ctx>).
+  sessionCleanup = pkgs.writeShellApplication {
+    name = "fleet-session-cleanup";
+    runtimeInputs = with pkgs; [ coreutils findutils gawk gnugrep gnused ];
+    text = builtins.readFile ./session-cleanup.sh;
+  };
+
   setupScript = pkgs.writeShellApplication {
     name = "fleet-setup-user";
     runtimeInputs = (with pkgs; [ coreutils gnused gnugrep jq procps git gh bash nodejs_22 mise ]) ++ [ agents.orca agents.claude-code ];
@@ -249,7 +257,7 @@ in
         # agent-browser: headless browser for agents (visual-validation skill),
         # wrapped with its own Nix Chromium. gcx: Grafana from the command line,
         # pointed at this machine's Grafana by monitoring.nix.
-        ++ [ agents.orca agents.claude-code agents.agent-browser agents.gcx fleetCli crewGuard ];
+        ++ [ agents.orca agents.claude-code agents.agent-browser agents.gcx fleetCli crewGuard sessionCleanup ];
 
       # Per-user PATH (mise shims first) and global npm prefix, no sudo needed.
       environment.extraInit = ''
@@ -290,7 +298,7 @@ in
       # `fleet pair` reads it there. copytruncate keeps each file's owner, so
       # its context user can still read it.
       services.logrotate.settings.fleet = {
-        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" "keyring" ];
+        files = map (svc: "/var/log/fleet/${svc}-*.log") [ "setup" "agent-comments" "keyring" "session-cleanup" ];
         frequency = "weekly";
         rotate = 4;
         compress = true;
@@ -352,7 +360,7 @@ in
       systemd.tmpfiles.rules =
         lib.concatLists (lib.mapAttrsToList (ctx: _:
           map (svc: "f /var/log/fleet/${svc}-${ctx}.log 0600 ${ctx} users -")
-            [ "orca" "setup" "agent-comments" "keyring" ]) contexts);
+            [ "orca" "setup" "agent-comments" "keyring" "session-cleanup" ]) contexts);
 
       systemd.services = forContexts (ctx: c: {
         # Prepares the user: installs Orca's orca-cli and orchestration skills
@@ -535,6 +543,25 @@ in
             StandardError = "append:/var/log/fleet/agent-comments-${ctx}.log";
           };
         };
+
+        # Removes the user's session folders in /tmp/claude-<uid> that were
+        # unused for 3 days and are not open (nix/session-cleanup.sh). A
+        # tmpfiles age rule would take old files out of folders still in use.
+        # No sandboxing here: the script must see the user's processes and
+        # the real /tmp.
+        "fleet-session-cleanup-${ctx}" = {
+          description = "fleet: remove ${ctx}'s old agent session folders";
+          serviceConfig = {
+            Type = "oneshot";
+            User = ctx;
+            Slice = ctxSlice c;
+            Nice = 19;
+            IOSchedulingClass = "idle";
+            ExecStart = lib.getExe sessionCleanup;
+            StandardOutput = "append:/var/log/fleet/session-cleanup-${ctx}.log";
+            StandardError = "append:/var/log/fleet/session-cleanup-${ctx}.log";
+          };
+        };
       });
 
       # The same share of the machine for every context. The limits are
@@ -567,6 +594,14 @@ in
             timerConfig = {
               OnBootSec = "2min";
               OnUnitActiveSec = "1min";
+            };
+          };
+        } // {
+          "fleet-session-cleanup-${ctx}" = {
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = "*-*-* 04:30:00";
+              Persistent = true;
             };
           };
         });
