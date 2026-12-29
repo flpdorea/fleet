@@ -101,6 +101,15 @@ let
     cp -r ${lib.concatMapStringsSep " " pocockSkill pocockSkills} $out/
   '';
 
+  # The vitest queue (nix/vitest-queue/), loaded into every Node process of a
+  # context with vitestSlots. Node does not start when a file it must load is
+  # missing, and open sessions keep their NODE_OPTIONS for as long as they
+  # live. So it is copied out of the store, to a path that no rebuild,
+  # rollback or garbage collection removes. Never delete or move it there,
+  # also when the queue itself goes.
+  vitestQueueDir = "/var/lib/fleet/vitest-queue";
+  vitestQueue = "${vitestQueueDir}/preload.js";
+
   # The units `fleet start|stop|restart|run` acts on, which a context user may
   # manage for its own context only (the polkit rule below). Each runs as
   # that user, so this grants nothing it could not do to its own processes.
@@ -292,7 +301,38 @@ in
       + lib.concatStrings (lib.concatLists (lib.mapAttrsToList (ctx: c:
         lib.mapAttrsToList (name: value: ''
           if [ "$USER" = ${lib.escapeShellArg ctx} ]; then export ${name}=${lib.escapeShellArg value}; fi
-        '') (c.env or { })) contexts));
+        '') (c.env or { })) contexts))
+      # The vitest queue, for the contexts with vitestSlots. Only when its file
+      # is there, or no Node process would start. Two words, not --require=:
+      # Node 8 refuses that. Not in the Orca server's own environment: Electron
+      # has no use for it and warns about it.
+      + lib.concatStrings (lib.mapAttrsToList (ctx: _: ''
+        if [ "$USER" = ${lib.escapeShellArg ctx} ] && [ -r ${vitestQueue} ]; then
+          case " ''${NODE_OPTIONS-} " in
+            *${vitestQueue}*) ;;
+            *) export NODE_OPTIONS="''${NODE_OPTIONS:+$NODE_OPTIONS }--require ${vitestQueue}" ;;
+          esac
+        fi
+      '') (lib.filterAttrs (_: c: c ? vitestSlots) contexts));
+
+      # Installed whether or not a context uses it, so that a fix also reaches
+      # sessions from when one did. Each file is replaced in one step: a Node
+      # process may start at any moment. preload.js goes last, as it loads the other.
+      # An unchanged file is left alone, or every `node --watch` that loaded it
+      # restarts. After a failure the old files stay, and the lone `false` is
+      # what makes the activation count it: its ERR trap skips all but the last
+      # command of an && list.
+      system.activationScripts.fleetVitestQueue = ''
+        install -d -m 755 /var/lib/fleet ${vitestQueueDir}
+        for f in vitest-queue.js preload.js; do
+          new=${./vitest-queue}/$f old=${vitestQueueDir}/$f tmp=${vitestQueueDir}/.$f.new
+          [ -s $old ] && [ "$(sha256sum < $new)" = "$(sha256sum < $old)" ] && continue
+          install -m 644 $new $tmp && mv -fT $tmp $old && continue
+          rm -f $tmp
+          false
+          break
+        done
+      '';
 
       # Language runtimes: mise, configured system-wide (homes/mise.toml) and
       # installed per user by fleet-setup-<ctx>. gcc and make are for native

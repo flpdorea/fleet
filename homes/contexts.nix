@@ -19,5 +19,8 @@
       # at a time gets 2 as well: see docs/configuration.md.
       VITEST_MAX_WORKERS = "2";
     };
+    # Optional: how many vitest runs of this context may go at once; the others
+    # wait for their turn (nix/vitest-queue/). Without it there is no queue.
+    vitestSlots = 2;
   };
 }

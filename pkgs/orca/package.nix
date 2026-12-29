@@ -212,7 +212,11 @@ stdenvNoCC.mkDerivation {
       --suffix PATH : "${lib.makeBinPath runtimeTools}"
       --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ libglvnd ]}"
     )
-    makeWrapper "$out/lib/Orca/orca-ide" "$out/bin/orca-ide" "''${launcherArgs[@]}"
+    # The packaged app takes no NODE_OPTIONS and prints a warning when it is
+    # set, as fleet does for the vitest queue. Upstream's launcher below
+    # already removes it.
+    makeWrapper "$out/lib/Orca/orca-ide" "$out/bin/orca-ide" "''${launcherArgs[@]}" \
+      --unset NODE_OPTIONS
     wrapProgram "$out/lib/Orca/resources/bin/orca-ide" "''${launcherArgs[@]}"
     ln -s "$out/lib/Orca/resources/bin/orca-ide" "$out/bin/orca"
   '';

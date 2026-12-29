@@ -28,7 +28,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 ```nix
 {
   personal = { orcaPort = 6768; uid = 1000; };
-  work     = { orcaPort = 6769; uid = 1001; env.VITEST_MAX_WORKERS = "2"; };
+  work     = { orcaPort = 6769; uid = 1001; env.VITEST_MAX_WORKERS = "2"; vitestSlots = 2; };
 }
 ```
 
@@ -38,6 +38,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | `orcaPort` | The port that context's Orca server listens on. Must be unique. |
 | `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
 | `env` | Optional. Environment variables for this context only. They reach its login shells and the agents and terminals its Orca server starts, not its containers or the other services. Not for secrets: the values are readable by every user of the machine. |
+| `vitestSlots` | Optional. How many vitest runs of this context may go at once (see [Vitest queue](#vitest-queue)). Without it there is no queue. |
 
 `work` sets `VITEST_MAX_WORKERS = "2"`, because the overlapping vitest runs of several agents filled the machine's CPU. From Vitest 4 on, every run there then uses 2 workers, whatever `maxWorkers`, `fileParallelism` or `--maxWorkers` says. Vitest 3 and older ignore the variable. Two cases need a different value:
 
@@ -45,6 +46,38 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 - To run one with more, set the variable for that command: `VITEST_MAX_WORKERS=6 npx vitest run`.
 
 After `fleet rebuild`, new login shells and new terminals have a changed `env`, and so do agents started from then on; the first one started may still get the old values, because Orca refreshes its copy of the login environment in the background. What is already running keeps the old values. After removing a variable, also run `fleet restart orca` at a quiet moment (it kills the running agents): the server keeps the variable it started with and passes it on.
+
+### Vitest queue
+
+Several agents run vitest at the same time, and together they fill the CPU although each run has 2 workers. `work` sets `vitestSlots = 2`: two runs go at once, and the next one waits before it starts until one of them ends. It catches runs started with `npx vitest`, a package script, a direct path or a git hook.
+
+While it waits, a run says so on stderr, at the start and then every minute. Each run looks for a free slot every second, so the next one to go is not always the one that waited longest. After 30 minutes it starts anyway, so that hanging runs can't block every test. A slot is free as soon as its run ends, also when it was killed.
+
+These don't wait and take no slot: watch mode (`watch`, `dev`, `--watch`, or plain `vitest` where that version watches: in a terminal, and before 3.1.2 everywhere outside CI), commands that run no tests, such as `vitest list`, and a vitest started inside a run that is already going.
+
+- **Skip it once:** `FLEET_VITEST_QUEUE=off npx vitest run`.
+- **Turn it off, or change the number:** remove `vitestSlots` or change it, then `fleet rebuild`. That works at once for open sessions and waiting runs too, because the number is read from `/etc/fleet/contexts.json` on every try.
+
+What it does not catch:
+
+- Projects that set their own `NODE_OPTIONS` in a script: that replaces the context's.
+- A `next dev` of Next.js 15 whose project adds its own `--require` to the context's `NODE_OPTIONS`: Next joins the two into one path and Node does not start. Set `NODE_OPTIONS` without the context's there.
+- Containers. Don't pass the context's `NODE_OPTIONS` into one either: the file it names is not there, and Node would not start.
+- Sessions opened before the rebuild that turned it on.
+- Tests started by a program that uses vitest as a library.
+- Some commands with an unusual option before the command, such as `vitest --browser chrome run`. Put the command first.
+
+A project whose configuration turns watch mode on, or off, is seen as if it did not: with `watch: true` and no terminal, the run keeps its slot until it is closed.
+
+How it works: the login shells of the context set `NODE_OPTIONS="--require /var/lib/fleet/vitest-queue/preload.js"`, so every Node process loads that small file ([`nix/vitest-queue/`](../nix/vitest-queue)). It looks at the program's name and does nothing unless that is vitest. Any error in the queue itself lets the run start. A slot is a file in `/run/user/<uid>/fleet-vitest-queue` locked with `flock`.
+
+**Never delete `/var/lib/fleet/vitest-queue`**, even with the queue off: Node does not start when a file named in `NODE_OPTIONS` is missing, and sessions keep the variable they started with. That is why the files are copied there and not read from the Nix store: they survive rebuilds, rollbacks and garbage collection. To undo the variable in one shell, `unset NODE_OPTIONS`.
+
+Programs run with Node 20's experimental permission model (`--experimental-permission`) need `--allow-fs-read=/var/lib/fleet/vitest-queue/*` as well, or `NODE_OPTIONS` unset; with `--experimental-policy`, unset it. With `--permission` in Node 22, 24, 25 and 26, a script file starts without either, but code given with `-e` or `-p`, such as `node --permission -p 1`, needs one of the two.
+
+Node 24 and 26 don't start in a working folder that their user may not enter; without the variable they do. Start them from another folder, or `unset NODE_OPTIONS`. Node 20, 22 and 25 do start there.
+
+In the coverage table of `node --test`, `preload.js` is listed as an extra file, fully covered.
 
 ## Orca skills
 
