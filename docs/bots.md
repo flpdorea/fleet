@@ -30,7 +30,7 @@ A Claude Code bot also loads everything a Claude Code session of that user loads
 | reviewer | Decides whether failed checks are flaky or real, reviews pull requests and whether their evidence shows what was asked, security passes. Never approves. | Failed checks, new pull requests, merges, weekly |
 | releaser | Release readiness, what a rollback could not undo, changelog review, release notes. Never tags or publishes. | Weekday mornings |
 | maintainer | Dependencies, docs that drifted, abandoned worktrees, finished work with no pull request, old feature flags | Weekly |
-| operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Changes nothing in production alone, except turning a harmful feature flag off. | Deploys, daily backups, weekly capacity |
+| operator | Infrastructure issues through workers, alerts, deploys, backups, capacity. Changes nothing in production alone, except turning a harmful feature flag off. | Deploys, daily health check, weekly capacity |
 | researcher | Sourced reports on markets, competitors, users and technical options. Read-only. | Weekly watch |
 | product-manager | Turns ideas into specs and testable tickets by interviewing you. Files nothing before you approve its text. | Hand-offs only |
 | analyst | Explains what the usage numbers say and what cannot be measured. Reads PostHog when the crew plan's `tools` has it. Read-only. | Weekly numbers |

@@ -282,7 +282,7 @@ d.dashboard {
       content = ''
         Elsewhere: the plan's week in [Claude Code](/d/claude-overview), critical alerts in [Alerting](/alerting/list), unused skills in [Skills, hooks and MCP](/d/claude-extensions).
 
-        In the crew's weekly report, because someone has to look: proof in pull requests, backups, workarounds, nothing private made public, public ports.
+        In the crew's weekly report, because someone has to look: proof in pull requests, workarounds, nothing private made public, public ports.
       '';
       h = 6;
     })
