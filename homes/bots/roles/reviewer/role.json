@@ -9,7 +9,7 @@
   "automations": [
     { "name": "CI failed", "on": "github.ci_failed", "prompt": "A check failed. Use the ci-triage skill to decide whether it is flaky or real, with evidence, and report." },
     { "name": "New pull request review", "on": ["github.pr_opened", "github.pr_opened from=me"], "prompt": "Review this new pull request for bugs, missing tests and risky changes. Report here; do not comment on GitHub." },
-    { "name": "Security on merge", "on": ["github.pr_merged", "github.pr_merged from=me"], "prompt": "Use the security-pass skill on what this merge changed." },
+    { "name": "Security on merge", "on": "github.pr_merged", "prompt": "Use the security-pass skill on what this merge changed." },
     { "name": "Weekly security", "trigger": "weekly", "time": "09:00", "prompt": "Use the security-pass skill on the last week's merged changes and the open security alerts." }
   ],
   "mcp": [],

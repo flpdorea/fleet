@@ -7,7 +7,7 @@
   "effort": "high",
   "lookAround": false,
   "automations": [
-    { "name": "Deploy finished", "on": ["github.deploy_finished", "github.deploy_finished from=me"], "prompt": "A deploy finished. Use the incident-check skill to compare before and after for 30 minutes; propose a rollback if it degraded." },
+    { "name": "Deploy finished", "on": "github.deploy_finished", "prompt": "A deploy finished. Use the incident-check skill to compare before and after for 30 minutes; propose a rollback if it degraded." },
     { "name": "Daily backups", "trigger": "daily", "time": "08:00", "prompt": "Check the last backups of {{project}}; report only failures." },
     { "name": "Weekly capacity", "trigger": "weekly", "day": 5, "time": "10:00", "prompt": "Weekly capacity of {{project}}: disk, databases, storage and their trend." }
   ],

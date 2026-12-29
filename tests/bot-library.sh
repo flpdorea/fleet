@@ -33,6 +33,15 @@ jq -e --argjson roles "$(jq -s 'map(.role)' homes/bots/roles/*/role.json)" --arg
   bad "homes/bots/wizard.json: its order, starters or tools do not match the roles"
 [ -z "$(jq -r .title homes/bots/roles/*/role.json | sort | uniq -d)" ] || bad "two roles share a title"
 
+# Orca takes from=me on github.pr_opened only and refuses the automation
+# otherwise. "on" is one rule or a list, and from= may name several people.
+for file in homes/bots/roles/*/role.json homes/bots/recruiter/role.json; do
+  rules=$(jq -r '.automations[] | .name as $name | .on // empty | if type == "array" then .[] else . end
+    | select(test("^github\\.pr_opened(\\s|$)") | not) | select(test("\\sfrom=(\\S*,)?me(,|\\s|$)")) | "\($name): \(.)"' "$file") ||
+    bad "$file: cannot read what its automations run on"
+  [ -z "$rules" ] || bad "$file: from=me works on github.pr_opened only: $rules"
+done
+
 # Scripts are copied as they are; {{ }} there is a query's own syntax.
 unknown=$(grep -rnoE --exclude='*.sh' '\{\{[^}]*\}\}' homes/bots/roles homes/bots/recruiter homes/bots/CREW.md.tmpl | grep -vE '\{\{(name|project|repo|checkout|crew)\}\}$' || true)
 [ -z "$unknown" ] || bad "unknown placeholders: $unknown"
