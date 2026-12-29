@@ -249,12 +249,10 @@ in
       # Each context's own variables (env in homes/contexts.nix). Orca reads
       # a login shell's environment for the agents and terminals it starts,
       # so new ones follow a rebuild without restarting it.
-      + lib.concatStrings (lib.mapAttrsToList (ctx: c: lib.optionalString (c ? env) ''
-        if [ "$USER" = ${lib.escapeShellArg ctx} ]; then
-          ${lib.toShellVars c.env}
-          export ${toString (builtins.attrNames c.env)}
-        fi
-      '') contexts);
+      + lib.concatStrings (lib.concatLists (lib.mapAttrsToList (ctx: c:
+        lib.mapAttrsToList (name: value: ''
+          if [ "$USER" = ${lib.escapeShellArg ctx} ]; then export ${name}=${lib.escapeShellArg value}; fi
+        '') (c.env or { })) contexts));
 
       # Language runtimes: mise, configured system-wide (homes/mise.toml) and
       # installed per user by fleet-setup-<ctx>. gcc and make are for native

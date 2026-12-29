@@ -14,7 +14,9 @@
     env = {
       # Vitest starts about one worker per core. Runs of several agents
       # overlap here, and two of them were enough to fill the machine's CPU.
-      # This caps each run and wins over the project's own maxWorkers.
+      # This sets the workers of each run (Vitest 4 and later) and wins over
+      # the project's own setting, so a project that runs its test files one
+      # at a time gets 2 as well: see docs/configuration.md.
       VITEST_MAX_WORKERS = "2";
     };
   };

@@ -38,7 +38,10 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | `uid` | The Linux user's uid. Must be unique. It names the user's resource slice, `user-<uid>.slice` (see [Resource limits](architecture.md#resource-limits)). |
 | `env` | Optional. Environment variables for this context only. They reach its login shells and the agents and terminals its Orca server starts, not its containers or the other services. Not for secrets: the values are readable by every user of the machine. |
 
-`work` sets `VITEST_MAX_WORKERS = "2"`: each vitest run there uses at most two workers, whatever the project's `maxWorkers` or `--maxWorkers` says, because the overlapping runs of several agents filled the machine's CPU. To run one with more, set the variable for that command: `VITEST_MAX_WORKERS=6 npx vitest run`.
+`work` sets `VITEST_MAX_WORKERS = "2"`, because the overlapping vitest runs of several agents filled the machine's CPU. From Vitest 4 on, every run there then uses 2 workers, whatever `maxWorkers`, `fileParallelism` or `--maxWorkers` says. Vitest 3 and older ignore the variable. Two cases need a different value:
+
+- A project whose test files must run one at a time (`maxWorkers: 1` or `fileParallelism: false`) gets 2 workers too. Put `VITEST_MAX_WORKERS=1` in its test script.
+- To run one with more, set the variable for that command: `VITEST_MAX_WORKERS=6 npx vitest run`.
 
 After `fleet rebuild`, new login shells and new terminals have a changed `env`, and so do agents started from then on; the first one started may still get the old values, because Orca refreshes its copy of the login environment in the background. What is already running keeps the old values. After removing a variable, also run `fleet restart orca` at a quiet moment (it kills the running agents): the server keeps the variable it started with and passes it on.
 
