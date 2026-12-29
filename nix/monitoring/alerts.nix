@@ -159,14 +159,14 @@ let
         link = panel "fleet-services" "Memory pressure per context";
         channel = "warnings";
         # Pressure, not use: page cache alone can hold a context near its
-        # limit for hours while nothing waits. Ordinary bursts pass 20% for
-        # a minute or two; a context that is running out stays above it, and
+        # limit for hours while nothing waits. Ordinary bursts reach 30%
+        # for a moment; a context that is running out stays above it, and
         # minutes later hardly runs, so neither the window nor `for` can be
         # much longer.
-        expr = "100 * (${memoryPressure "2m"}) > 20";
-        for = "2m";
+        expr = "100 * (${memoryPressure "2m"}) > 30";
+        for = "1m";
         summary = "{{ $labels.fleet_context }} is short of memory: its tasks spend ${value}% of the time waiting for it";
-        description = "It can stop responding within minutes. As root, `ps -u {{ $labels.fleet_context }} -o pid,rss,comm --sort=-rss | head` shows what to stop.";
+        description = "It can stop responding within minutes. To find what to stop, as root: `systemd-cgtop -m {{ $labels.id }}` (services and containers) and `ps -u {{ $labels.fleet_context }} -o pid,rss,comm --sort=-rss | head` (processes).";
       })
       (rule {
         uid = "fleet-unit-restarts";
