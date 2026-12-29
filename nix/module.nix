@@ -267,7 +267,7 @@ in
         # cache mounts unused for 2 days go: once the whole cache is above
         # 13.8% of it, or above 512 MB without it.
         daemon.settings.builder.gc = {
-          defaultReservedSpace = "10GB";
+          defaultReservedSpace = dockerBuildCache;
           defaultMaxUsedSpace = dockerBuildCache;
         };
       };
