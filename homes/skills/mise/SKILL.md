@@ -31,7 +31,7 @@ Never install language runtimes with `nix profile`, `apt`, nvm, pyenv, rbenv, ru
 
 ## NixOS specifics
 
-- Runtimes are mise's prebuilt binaries, which run thanks to nix-ld. `all_compile = false` and `ruby.compile = false` in the fleet config keep it that way; don't set `compile` options back on, source builds fail here. If `mise install` starts ruby-build anyway, mise could not find a prebuilt Ruby for that version, often because of a GitHub API limit: retry later with `MISE_DEBUG=1` to see why.
+- Runtimes are mise's prebuilt binaries, which run thanks to nix-ld. `all_compile = false` and `ruby.compile = false` in the fleet config keep it that way; don't set `compile` options back on, source builds fail here. If `mise install` starts ruby-build anyway, mise could not find a prebuilt Ruby for that version; `MISE_DEBUG=1` shows why. On a 403 or 429 from the GitHub API, retry later. Otherwise that version has no prebuilt release: retrying won't help, so tell the user and suggest one listed in the releases of `jdx/ruby`.
 - `gcc`, `make` and `pkg-config` are installed for native extensions (node-gyp, gems, Python packages without wheels) and for linking Rust. If a build needs a system library's headers (openssl, libpq, libyaml...), run it inside a Nix shell that provides them, for example `nix shell nixpkgs#openssl.dev nixpkgs#pkg-config -c bundle install`.
 - A prebuilt binary that fails with a missing shared library needs that library in `programs.nix-ld.libraries` in `nix/module.nix` of the fleet repo: propose it with the `self-improve` skill.
 

@@ -133,7 +133,7 @@ Runtimes come from [mise](https://mise.jdx.dev), not from Nix: each project can 
 The same file sets three things the machine needs:
 
 - `all_compile = false`: nixpkgs builds mise to compile every runtime from source, which fails on NixOS. The upstream prebuilt binaries run through `nix-ld` instead.
-- `ruby.compile = false`: `all_compile = false` does not cover Ruby, which mise compiles by default until 2026.8.0. mise still falls back to compiling, which fails here, when it can't find a prebuilt Ruby, for example when the GitHub API refuses the lookup; run `mise install` again later.
+- `ruby.compile = false`: `all_compile = false` does not cover Ruby, which mise compiles by default until 2026.8.0. With it, mise 2026.5.12 still falls back to compiling, which fails here, when it can't find a prebuilt Ruby, for example when the GitHub API refuses the lookup; run `mise install` again later.
 - `trusted_config_paths = ["~/orca/workspaces"]`: agents open fresh worktrees there, and mise would otherwise refuse each new `mise.toml` until someone runs `mise trust`. Anything a repo's `mise.toml` declares (env vars, tasks) is trusted as a result.
 
 The shims directory (`~/.local/share/mise/shims`) comes first in the PATH of login shells and of the Orca servers, so agents get the right version in non-interactive shells without `mise activate`. `gcc`, `make` and `pkg-config` are installed system-wide for native extensions and for linking Rust.
