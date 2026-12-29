@@ -29,7 +29,8 @@ send() {
 note() {
   local last=${RUNTIME_DIRECTORY:-/dev/null}/problem now
   if [ -z "$1" ]; then
-    [ ! -e "$last" ] || { echo "Orca reports the plan usage again" >&2; rm -f "$last"; }
+    # Says so only once it is cleared: otherwise every healthy run would.
+    if [ -e "$last" ] && rm -f "$last" 2>/dev/null; then echo "Orca reports the plan usage again" >&2; fi
     return 0
   fi
   now=$(date +%s)

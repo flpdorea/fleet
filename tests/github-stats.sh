@@ -138,7 +138,7 @@ plan_run() {
   printf '%s' "$1" >"$plan/exit"
   printf '%s' "$2" >"$plan/stdout"
   printf '%s' "${3:-}" >"$plan/stderr"
-  rm -f "$plan/sent"
+  : >"$plan/sent"
   plan_status=0
   PLAN=$plan PATH=$plan/bin:$PATH RUNTIME_DIRECTORY=$plan/state FLEET_CONTEXT=me FLEET_OTLP_ENDPOINT=http://collector \
     bash -euo pipefail "$plan_script" >"$plan/journal" 2>&1 || plan_status=$?
@@ -267,6 +267,25 @@ plan_run 1 "$plan_down"
 plan_sends "failed command" "$plan_of.up orca unknown 0"
 plan_run 0 "$plan_down"
 plan_sends "ok false" "$plan_of.up orca unknown 0"
+
+# Logging never stops the sending, also when the last error cannot be cleared
+# or replaced. Root writes anywhere, so there these cases would prove nothing.
+plan_forget
+plan_run 1 "$plan_down"
+chmod 0400 "$plan/state/problem"
+chmod 0500 "$plan/state"
+if [ -w "$plan/state" ]; then
+  echo "plan-usage: skipped the cases for a folder that is not writable, run this as another user than root"
+else
+  plan_run 0 "$(plan_answer "$plan_ok")"
+  plan_sends "healthy, folder not writable" "$plan_windows 1"
+  plan_logs "healthy, folder not writable" ""
+  plan_run 0 "$(plan_answer "$plan_limited")"
+  plan_sends "provider error, folder not writable" "$plan_windows 0"
+  plan_run 1 "$plan_down"
+  plan_sends "failed command, folder not writable" "$plan_of.up orca unknown 0"
+fi
+chmod 0700 "$plan/state"
 
 [ "$plan_failed" = 0 ] || exit 1
 echo "plan-usage: $plan_count cases passed"
