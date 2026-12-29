@@ -71,7 +71,8 @@ claim() {
     bin=$(mktemp -d removing.XXXXXXXXXX) || return 1
     exec {bin_fd}<"$bin" || return 1
   fi
-  cd -P -- "$project" 2>/dev/null || return 1
+  # Without the ./, a project named - would be the previous folder.
+  cd -P -- "./$project" 2>/dev/null || return 1
   # stat does not follow a link, and .. is where this folder really is.
   mapfile -t ids < <(stat -c %d:%i .. "$root" . "../$project" 2>/dev/null)
   [ "${#ids[@]}" = 4 ] && [ "${ids[0]}" = "$root_id" ] && [ "${ids[1]}" = "$root_id" ] \
@@ -246,8 +247,10 @@ for folder in "${folders[@]}"; do
         session=./${folder##*/}
         look
         busy "$session" || read -r state bytes < <(usage "$session" moved)
-        # The whole of the user's folder may have been moved away as well.
-        if [ "$state" = idle ] && ! (cd -P "/proc/self/fd/$root_fd" && in_place); then state=unsure; fi
+        # The whole of the user's folder may have been moved away as well, or
+        # all that is in it, $bin included.
+        if [ "$state" = idle ] && ! { [ "$(stat -c %d:%i ..)" = "$root_id" ] \
+          && (cd -P "/proc/self/fd/$root_fd" && in_place); }; then state=unsure; fi
         if [ "$state" = idle ]; then
           # Read-only folders, such as Go's module cache, can't be emptied.
           if { find "$session" -xdev -type d ! -perm -u=rwx -exec chmod u+rwx {} + \

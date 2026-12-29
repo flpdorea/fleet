@@ -334,6 +334,15 @@ before mv <<<"mv \"\$@\"; mv '$root' '$work/moved-late'; ln -s '$work/moved-late
 run
 check test -e "$work/moved-late/-a-project/${swapped##*/}/scratchpad/deep/file"
 check says "removed 0 session folders"
+root=$work/emptied # all that is in it moved out, with the session set aside
+moved=$work/moved-all
+swapped=$(session)
+mkdir "$moved"
+before mv <<<"mv \"\$@\"; mv '$root'/* '$moved'; exit 0"
+run
+check test -e "$moved/-a-project/${swapped##*/}/scratchpad/deep/file"
+check says "removed 0 session folders"
+check says "1 that could not be checked"
 root=$work/swap-session
 swapped=$(session)
 before sort <<<"mv '$swapped' '$work/moved-session'; ln -s '$work/moved-session' '$swapped'"
@@ -407,6 +416,15 @@ made=$(date +%s)
 sleep 3
 HOME=$work/home FLEET_SESSIONS_ROOT=$root FLEET_NOW=$((made + 3 * day + 2)) bash -euo pipefail "$script" >"$work/out" 2>&1 || failed=1
 check gone "$idle"
+
+# A project named -, which cd takes for the previous folder.
+root=$work/dash
+dash=$root/-/$(uuid)
+mkdir -p "$dash"
+run
+check gone "$dash"
+check says "removed 1 session folders"
+check test "$(wc -l <"$work/out")" = 1 # no path in the log
 
 # Nothing to do, and no folder at all.
 root=$work/sessions
