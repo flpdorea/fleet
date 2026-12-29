@@ -142,6 +142,9 @@ let
     exit 1
   '';
 
+  # How much disk the Docker build cache of each context may keep.
+  dockerBuildCache = "20GB";
+
   miseConfig = lib.importTOML ../homes/mise.toml;
 
   # mise shims come first so project and default runtimes win over nodejs_22.
@@ -243,7 +246,20 @@ in
       virtualisation.docker.rootless = {
         enable = true;
         setSocketVariable = true;
+        # Docker removes build cache by itself, a minute after a build or a
+        # start, but by default only above 80% of the disk or with less than
+        # 20% of it free. The maximum is the limit. The reserved space also
+        # sets what cache mounts unused for 2 days may keep, 13.8% of it;
+        # without it, that is 512 MB.
+        daemon.settings.builder.gc = {
+          defaultReservedSpace = dockerBuildCache;
+          defaultMaxUsedSpace = dockerBuildCache;
+        };
       };
+      # Restarting the daemon stops the context's running containers, so a
+      # rebuild that changes it (these settings, a new Docker) leaves the old
+      # one running until the user restarts it: docs/operations.md.
+      systemd.user.services.docker.restartIfChanged = false;
 
       # Cloud images (Contabo's Ubuntu among them) leave an EFI partition on
       # the disk even though the machine boots GRUB from BIOS. systemd's

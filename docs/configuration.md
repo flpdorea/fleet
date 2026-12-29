@@ -11,6 +11,7 @@ Every change follows the same path: edit, commit, push, wait for CI, then run `f
 | Claude Code skills | `homes/skills/` |
 | Default language runtimes (mise) | `homes/mise.toml` |
 | Packages, firewall, services | `nix/module.nix` |
+| How much Docker build cache each context keeps | `dockerBuildCache` in `nix/module.nix` ([Docker build cache](#docker-build-cache)) |
 | Monitoring: collector, stores, Grafana, ports and retention | `nix/monitoring.nix` |
 | Grafana dashboards | `nix/monitoring/dashboards/` |
 | Alert rules and the Discord message | `nix/monitoring/alerts.nix` |
@@ -124,6 +125,18 @@ The same service also installs these skills in `~/.claude/skills`, replacing eac
 To add a skill by hand, create `homes/skills/<name>/SKILL.md`. To install another of Matt Pocock's, add its path to `pocockSkills` in `nix/module.nix`, along with every skill it calls; the evaluation CI runs fails if a listed one is missing upstream.
 
 Every key is documented in the [settings reference](https://code.claude.com/docs/en/settings-reference).
+
+## Docker build cache
+
+Each context's Docker daemon keeps at most about 20 GB of build cache. `dockerBuildCache` in `nix/module.nix` sets it, for every context alike, as Docker's own [garbage collection](https://docs.docker.com/build/cache/garbage-collection/) limit (`builder.gc` in the daemon's settings). Without it, Docker lets the cache grow to 80% of the disk, or until less than 20% of the disk is free.
+
+- Docker cleans up by itself, about a minute after a build and after the daemon starts, so a large build can pass the limit for a while.
+- Only build cache goes, starting with what was used longest ago and least often; never images, containers or volumes. Cache a running build uses stays.
+- Layers that an image also uses don't count towards the limit: they take that space as long as the image exists.
+- As Docker does by default, `RUN --mount=type=cache` folders, build contexts and Git checkouts go sooner: once unused for 2 days, when they pass about 2.8 GB together (13.8% of the limit).
+- Builders made with `docker buildx create --driver docker-container` keep a cache of their own, which this doesn't limit.
+
+A changed limit applies once the context's daemon restarts, which a rebuild doesn't do: see [Restarting Docker after an update](operations.md#restarting-docker-after-an-update). `tests/docker-build-cache.sh` checks the limit on a throwaway daemon.
 
 ## Language runtimes
 
