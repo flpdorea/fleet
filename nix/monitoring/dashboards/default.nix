@@ -8,6 +8,7 @@ let
   s = import ./statuspage.nix { inherit lib d; };
   args = { inherit lib d c s contexts; };
   dashboards = {
+    "fleet/goals" = import ./goals.nix args;
     "fleet/machine" = import ./machine.nix args;
     "fleet/services" = import ./services.nix args;
     "fleet/status" = import ./status.nix args;
