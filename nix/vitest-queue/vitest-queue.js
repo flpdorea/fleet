@@ -144,7 +144,7 @@ function wait() {
       return;
     }
     if (said < 0) {
-      say('waiting for a slot: ' + count + ' vitest runs at once is the limit here (FLEET_VITEST_QUEUE=off skips the queue)');
+      say('waiting for a slot, at most ' + count + ' vitest at once here (FLEET_VITEST_QUEUE=off skips the queue)');
       said = 0;
     } else if (waited - said >= noticeMs) {
       say('still waiting for a slot after ' + seconds(waited));
