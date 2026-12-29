@@ -87,7 +87,7 @@ masking='
 # The error in Orca's answer, or else in what it wrote to stderr.
 reason() {
   jq -er "$masking"' names as $names | .error | if type == "string" then masked($names)
-    else (.code | strings | tag) + ": " + (.message | if type == "string" then masked($names) else "no message" end) end' <<<"$out" 2>/dev/null \
+    else select(has("code") or has("message")) | (.code | tag) + ": " + (.message | if type == "string" then masked($names) else "no message" end) end' <<<"$out" 2>/dev/null \
     || jq -Rser "$masking"' split("\n") | map(select(test("\\S")))
       | (map(select(test("^\\w*error\\b"; "i")))[0] // .[0] // empty) | masked([])' "$err" 2>/dev/null \
     || echo "no readable error"

@@ -206,6 +206,8 @@ plan_run 1 "$(plan_error "Authorization: token Zx81 then password Zx81, refresh 
 plan_hides "secrets without a sign before them" "$plan_cli: runtime_error: Authorization=[token] then password=[token] refresh token=[token] [token]"
 plan_run 1 '{"ok":false,"error":{"code":"runtime_timeout"}}'
 plan_logs "error without a message" "$plan_cli: runtime_timeout: no message"
+plan_run 1 '{"ok":false,"error":{"code":-32000,"message":"boom"}}'
+plan_logs "error without a text code" "$plan_cli: unknown: boom"
 plan_run 1 "$(plan_error "$(printf 'ab %.0s' {1..200})")"
 plan_logs "long message" "$plan_cli: runtime_error: $(printf 'ab %.0s' {1..100})..."
 plan_run 0 "$(plan_accounts "$(plan_answer '{"status":"error","error":"Claude usage is unavailable.","buckets":[{"name":"Claude","usedPercent":1}]}' '{"status":"error","error":"no network","planType":"plus"}')")"
