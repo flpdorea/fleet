@@ -318,11 +318,19 @@ in
       # Installed whether or not a context uses it, so that a fix also reaches
       # sessions from when one did. Each file is replaced in one step: a Node
       # process may start at any moment. preload.js goes last, as it loads the other.
+      # An unchanged file is left alone, or every `node --watch` that loaded it
+      # restarts. After a failure the old files stay, and the lone `false` is
+      # what makes the activation count it: its ERR trap skips all but the last
+      # command of an && list.
       system.activationScripts.fleetVitestQueue = ''
         install -d -m 755 /var/lib/fleet ${vitestQueueDir}
         for f in vitest-queue.js preload.js; do
-          install -m 644 ${./vitest-queue}/$f ${vitestQueueDir}/.$f.new \
-            && mv -fT ${vitestQueueDir}/.$f.new ${vitestQueueDir}/$f
+          new=${./vitest-queue}/$f old=${vitestQueueDir}/$f tmp=${vitestQueueDir}/.$f.new
+          [ -s $old ] && [ "$(sha256sum < $new)" = "$(sha256sum < $old)" ] && continue
+          install -m 644 $new $tmp && mv -fT $tmp $old && continue
+          rm -f $tmp
+          false
+          break
         done
       '';
 

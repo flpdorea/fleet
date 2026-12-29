@@ -80,4 +80,22 @@ for f in preload.js vitest-queue.js; do
   check "$f as in the repository" same "$(cmp -s "nix/vitest-queue/$f" "$tmp/lib/vitest-queue/$f" && echo same)"
 done
 
+# An unchanged file stays the same file: node --watch restarts when one it
+# loaded is replaced.
+files() { stat -c '%n %i %y' "$tmp/lib/vitest-queue/"*.js; }
+before=$(files)
+bash -e "$tmp/install"
+check "unchanged files are left alone" "$before" "$(files)"
+
+# A failed copy, as on a full disk, keeps the old files and counts as a failure,
+# through the ERR trap that NixOS sets around the snippets. Without the line that
+# makes the folders: that one failing would be counted by itself.
+for f in preload.js vitest-queue.js; do echo old >"$tmp/lib/vitest-queue/$f"; done
+mkdir "$tmp/bin"
+printf '#!/bin/sh\necho "install: No space left on device" >&2\nexit 1\n' >"$tmp/bin/install"
+chmod +x "$tmp/bin/install"
+{ echo "status=0; trap 'status=1' ERR"; sed '/^install -d /d' "$tmp/install"; echo 'echo "status $status"'; } >"$tmp/install-trap"
+check "a failed copy is counted" "status 1" "$(PATH="$tmp/bin:$PATH" bash "$tmp/install-trap" 2>/dev/null)"
+check "a failed copy keeps the old files" "old old" "$(cd "$tmp/lib/vitest-queue" && cat preload.js vitest-queue.js | paste -sd " ")"
+
 exit "$fail"
