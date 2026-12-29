@@ -123,14 +123,16 @@ problems() {
       ((.tools // [])[] | . as $tool | [$lib[] | select(.tools | index($tool)) | .role]
         | if . == [] then "no role knows the tool \"\($tool)\"" elif . - $mine == . then "no bot of this crew uses \($tool): add \(join(" or ")), or drop the tool" else empty end)
   ' <<<"$1" || return 1
-  local checkout repo
+  local checkout repo remotes
   checkout=$(jq -r '.checkout // ""' <<<"$1")
   if [ -z "$checkout" ]; then echo "Orca has no checkout of this repository: add the project to Orca, or pass --checkout"
   elif ! git -C "$checkout" rev-parse --git-dir >/dev/null 2>&1; then echo "$checkout is not a git checkout"
   else
     repo=$(jq -r '.repo | ascii_downcase' <<<"$1")
-    git -C "$checkout" config --get-regexp '^remote\..*\.url$' 2>/dev/null |
-      sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\L\1#p' | grep -qxF "$repo" ||
+    # Read first: grep -q in the pipe would stop a sed that is still writing.
+    remotes=$(git -C "$checkout" config --get-regexp '^remote\..*\.url$' 2>/dev/null |
+      sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\L\1#p') || remotes=
+    grep -qxF "$repo" <<<"$remotes" ||
       echo "$checkout is a checkout of another repository"
   fi
 }

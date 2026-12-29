@@ -30,8 +30,11 @@ for env in deploy tailscale packages; do
   gh api -X PUT "repos/$repo/environments/$env" --input - --silent <<<'{
     "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}
   }'
-  if ! gh api "repos/$repo/environments/$env/deployment-branch-policies" \
-    --jq '.branch_policies[].name' | grep -qxF main; then
+  # Read first, here and below: grep -q in a pipe would stop a gh that is still
+  # writing, and what exists would look missing. A failed read stops the script.
+  policies=$(gh api "repos/$repo/environments/$env/deployment-branch-policies" \
+    --jq '.branch_policies[].name')
+  if ! grep -qxF main <<<"$policies"; then
     gh api -X POST "repos/$repo/environments/$env/deployment-branch-policies" \
       -f name=main -f type=branch --silent
   fi
@@ -43,7 +46,8 @@ done
 # the PR requirement. The private half lives only in the deploy environment's
 # DEPLOY_KEY secret; when that secret is missing, a new key replaces the old one.
 key_title="deploy (workflows on main)"
-if ! gh secret list --repo "$repo" --env deploy --json name --jq '.[].name' | grep -qxF DEPLOY_KEY; then
+deploy_secrets=$(gh secret list --repo "$repo" --env deploy --json name --jq '.[].name')
+if ! grep -qxF DEPLOY_KEY <<<"$deploy_secrets"; then
   gh api "repos/$repo/keys" --jq '.[] | select(.title == "'"$key_title"'") | .id' |
     while read -r id; do gh api -X DELETE "repos/$repo/keys/$id" --silent; done
   tmp=$(mktemp -d)

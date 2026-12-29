@@ -150,8 +150,11 @@ echo "installing the caveman plugin"
 # (homes/bots/README.md). They need the network, and usually `gh auth login`
 # for rate limits; a failure must not block the rest of the setup, and the
 # next rebuild retries.
+# The list is read first: grep -q in a pipe would stop a gh that is still
+# writing, and an installed extension would look missing.
+extensions=$(gh extension list 2>/dev/null) || extensions=
 for ext in github/gh-stack basecamp/gh-signoff; do
-  if gh extension list 2>/dev/null | grep -q "$ext"; then
+  if grep -q "$ext" <<<"$extensions"; then
     gh extension upgrade "${ext#*/}" >/dev/null 2>&1 || true
   else
     echo "installing the ${ext#*/} extension"
