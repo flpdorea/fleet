@@ -739,6 +739,10 @@ in
         User = ctx;
         Slice = "user-${toString c.uid}.slice";
         ExecStart = lib.getExe planUsage;
+        # Holds the last error logged, so a repeat is not logged every minute.
+        RuntimeDirectory = "fleet-plan-usage-${ctx}";
+        RuntimeDirectoryMode = "0700";
+        RuntimeDirectoryPreserve = true;
       };
     }) contexts;
     systemd.timers = lib.mapAttrs' (ctx: _: lib.nameValuePair "fleet-plan-usage-${ctx}" {
