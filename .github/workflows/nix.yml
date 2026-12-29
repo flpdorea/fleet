@@ -57,11 +57,11 @@ jobs:
       - name: Test the session cleanup
         run: tests/session-cleanup.sh
 
-      - name: Test the Docker build cache limit
-        run: tests/docker-build-cache.sh
-
       - name: Test the vitest queue
         run: tests/vitest-queue.sh
+
+      - name: Test the Docker build cache limit
+        run: tests/docker-build-cache.sh
 
       # zizmor audits the workflows for security problems (template injection,
       # unpinned actions, leaked credentials); actionlint checks they are valid.
