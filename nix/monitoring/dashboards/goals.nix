@@ -8,7 +8,8 @@
 { lib, d, c, ... }:
 
 let
-  repo = ''vcs_repository_name="$repo"'';
+  # Whatever the case: a crew plan keeps the name as its owner typed it.
+  repo = ''vcs_repository_name=~"(?i)$repo"'';
   last = m: f: "last_over_time(${m}{${repo}${lib.optionalString (f != "") ", ${f}"}}[1h])";
   # One value, whichever contexts have a crew for the repository.
   one = q: "max(${q})";
@@ -16,7 +17,8 @@ let
   # The crew's bots, and each one's sessions, labelled `bot` and `role`. A
   # session is a bot's when Orca's plugin tags it with the bot, workers
   # included, or when it ran in the bot's home.
-  members = f: "max by (bot, role) (last_over_time(fleet_crew_bot{${repo}${f}}[$__range] @ end()))";
+  # A bot whose role just changed has both for an hour: count it once.
+  members = "topk by (bot) (1, max by (bot, role) (last_over_time(fleet_crew_bot{${repo}}[1h] @ end())))";
   seen = f: "max_over_time(orca_agent_session_info{${f}}[$__range] @ end())";
   named = label: q: ''max by (session_id, bot) (label_replace(${q}, "bot", "$1", "${label}", "(.+)"))'';
   sessions = lib.concatStrings [
@@ -26,8 +28,9 @@ let
     (named "orca_workspace" (seen ''orca_bot="", orca_workspace_kind="bot"''))
     ")"
   ];
-  crewSessions = f: "(${sessions} * on (bot) group_left (role) ${members f})";
-  ofCrew = f: cost: "sum(${c.total cost} * on (session_id) group_left (bot, role) ${crewSessions f})";
+  crewSessions = "(${sessions} * on (bot) group_left (role) ${members})";
+  # f narrows the roles counted, as in ', role!="builder"'.
+  ofCrew = f: cost: "sum(sum by (role) (${c.total cost} * on (session_id) group_left (bot, role) ${crewSessions}) * on (role) group_left () group by (role) (last_over_time(fleet_crew_bot{${repo}${f}}[1h] @ end())))";
 
   # Everything spent on the project: the sessions in its repository, and the
   # crew's own chats, which run in no repository.
@@ -38,6 +41,9 @@ let
   count = q: range: "sum(count_over_time(${q} [${range}]))";
   # $__range_s is the dashboard's range in seconds.
   days = "($__range_s / 86400)";
+  # Zero when the repository's agents were at work and there was none of q;
+  # nothing when they weren't, so that no data doesn't read as a goal met.
+  orZero = q: "(${q} or ${count (events "api_request") "$__range"} * 0)";
 
   # No figure is below zero, so the first color only shows without data: a
   # goal nobody could measure is neither met nor missed.
@@ -45,7 +51,7 @@ let
   atLeast = target: d.steps [ [ "#4a4d55" null ] [ "red" 0 ] [ "green" target ] ];
   # In a trend, only the target is drawn.
   line = target: d.steps [ [ "green" null ] [ "red" target ] ];
-  goal = args: d.stat ({ graph = false; colorMode = "background"; noValue = "No data"; } // args);
+  goal = args: d.stat ({ w = 6; graph = false; colorMode = "background"; noValue = "No data"; } // args);
   # A trend with its target drawn as a line.
   trend = args: d.timeseries ({ w = 8; thresholdStyle = "line"; colorMode = "palette-classic"; } // args);
 in
@@ -64,15 +70,15 @@ d.dashboard {
   panels = [
     (d.text {
       content = ''
-        Green meets its goal in [docs/goals.md](https://github.com/flpdorea/fleet/blob/main/docs/goals.md), red misses it, gray has no data. The targets are fleet's: for another repository, read the values, not the colors. Usage covers the time range chosen above. GitHub figures say what it covers in their description, and need a [crew](https://github.com/flpdorea/fleet/blob/main/docs/bots.md) for the repository.
+        Green meets its goal in [docs/goals.md](https://github.com/flpdorea/fleet/blob/main/docs/goals.md), red misses it, gray has no data. The targets are fleet's: for another repository, read the values, not the colors. Usage covers the time range above. GitHub's figures need a [crew](https://github.com/flpdorea/fleet/blob/main/docs/bots.md) for the repository.
       '';
-      h = 3;
+      h = 4;
     })
 
-    (d.row "Work quality and flow")
+    (d.row "Work quality and setup")
     (goal {
-      title = "main green ≥ 98%";
-      description = "Share of the nix workflow's runs that passed, among the last 100 runs of any workflow on the default branch.";
+      title = "main ≥ 98%";
+      description = "Share of the nix workflow's runs that passed, among its last 100 on the default branch.";
       targets = [ (d.promInstant (one (last "fleet_github_workflow_passed_ratio" ''workflow="nix"'')) "") ];
       unit = "percentunit";
       decimals = 1;
@@ -86,6 +92,22 @@ d.dashboard {
       decimals = 0;
       thresholds = atMost 0.1001;
     })
+    (goal {
+      title = "Open alerts = 0";
+      description = "Open Dependabot and secret scanning alerts on GitHub. The goal gives each a day; this turns red at once.";
+      targets = [ (d.promInstant "sum(max by (kind) (${last "fleet_github_alerts_open" ""}))" "") ];
+      decimals = 0;
+      thresholds = atMost 1;
+    })
+    (goal {
+      title = "Updates work";
+      description = "Whether the last run of the packages workflow passed. It opens a pull request for each new release of a pinned package; the goal also wants those merged within two weeks, which the review wait shows.";
+      targets = [ (d.promInstant (one (last "fleet_github_workflow_last" ''workflow="packages"'')) "") ];
+      mappings = d.valueMappings { "0" = [ "Failing" "red" ]; "1" = [ "Working" "green" ]; };
+      thresholds = atLeast 1;
+    })
+
+    (d.row "Flow and autonomy")
     (goal {
       title = "Review wait ≤ 3 d";
       description = "How long the oldest pull request that is ready for review has waited, now.";
@@ -111,14 +133,14 @@ d.dashboard {
       thresholds = atMost 86400;
     })
     (goal {
-      title = "Open alerts = 0";
-      description = "Open Dependabot and secret scanning alerts on GitHub.";
-      targets = [ (d.promInstant "sum(max by (kind) (${last "fleet_github_alerts_open" ""}))" "") ];
-      decimals = 0;
-      thresholds = atMost 1;
+      title = "Prompts ≤ 2/day";
+      description = "Tool calls that stopped for the owner's permission, per day of the time range. Questions asked with AskUserQuestion don't count. Too low when monitoring is younger than the range.";
+      targets = [ (d.lokiInstant ''${orZero (count ''${events "tool_decision"} | source=~"user.*" | tool_name!="AskUserQuestion"'' "$__range")} / ${days}'') ];
+      decimals = 1;
+      thresholds = atMost 2.01;
     })
 
-    (d.row "Token use and autonomy")
+    (d.row "Token use")
     (goal {
       title = "Per PR ≤ 10 USD";
       description = "Everything spent on the repository over the time range, the crew's own chats included, divided by the pull requests merged in it. ${c.valueNote} Too high while the range starts before GitHub's figures do.";
@@ -150,23 +172,8 @@ d.dashboard {
       decimals = 1;
       thresholds = atMost 0.1501;
     })
-    (goal {
-      title = "Prompts ≤ 2/day";
-      description = "Tool calls that stopped for the owner's permission, per day of the time range. Questions asked with AskUserQuestion don't count.";
-      targets = [ (d.lokiInstant ''(${count ''${events "tool_decision"} | source=~"user.*" | tool_name!="AskUserQuestion"'' "$__range"} or vector(0)) / ${days}'') ];
-      decimals = 1;
-      thresholds = atMost 2.01;
-    })
-    (goal {
-      title = "Tool fails ≤ 5%";
-      description = "Share of the agents' tool calls that failed.";
-      targets = [ (d.lokiInstant ''(${count ''${events "tool_result"} | success="false"'' "$__range"} or vector(0)) / ${count (events "tool_result") "$__range"}'') ];
-      unit = "percentunit";
-      decimals = 1;
-      thresholds = atMost 0.0501;
-    })
 
-    (d.row "Machine and setup")
+    (d.row "Machine and tools")
     (goal {
       title = "Disk / < 85%";
       description = "How full the machine's disk is, now.";
@@ -176,28 +183,19 @@ d.dashboard {
       thresholds = atMost 85;
     })
     (goal {
-      title = "OOM kills = 0";
+      title = "OOMs = 0";
       description = "Processes the kernel killed for lack of memory.";
       targets = [ (d.promInstant "sum(increase(node_vmstat_oom_kill[$__range]))" "") ];
       decimals = 0;
       thresholds = atMost 1;
     })
     (goal {
-      title = "Updates work";
-      description = "Whether the last run of the packages workflow passed. It opens a pull request for each new release of a pinned package.";
-      targets = [ (d.promInstant (one (last "fleet_github_workflow_last" ''workflow="packages"'')) "") ];
-      mappings = d.valueMappings { "0" = [ "Failing" "red" ]; "1" = [ "Working" "green" ]; };
-      thresholds = atLeast 1;
-    })
-    (d.text {
-      title = "Not on this page";
-      content = ''
-        Elsewhere: the plan's week in [Claude Code](/d/claude-overview), critical alerts in [Alerting](/alerting/list), unused skills in [Skills, hooks and MCP](/d/claude-extensions).
-
-        In the crew's weekly report: proof, backups, workarounds, privacy, public ports.
-      '';
-      w = 12;
-      h = 4;
+      title = "Tool fails ≤ 5%";
+      description = "Share of the agents' tool calls that failed.";
+      targets = [ (d.lokiInstant ''${orZero (count ''${events "tool_result"} | success="false"'' "$__range")} / ${count (events "tool_result") "$__range"}'') ];
+      unit = "percentunit";
+      decimals = 1;
+      thresholds = atMost 0.0501;
     })
 
     (d.row "Over time")
@@ -252,6 +250,41 @@ d.dashboard {
       max = 100;
       thresholds = line 85;
       legend = "hidden";
+    })
+    (trend {
+      title = "Time to merge";
+      description = "The median of the last 30 days. The line is the goal.";
+      targets = [ (d.prom (one (last "fleet_github_pulls_merge_time_seconds" "")) "median") ];
+      unit = "s";
+      thresholds = line 86400;
+      legend = "hidden";
+    })
+    ((trend {
+      title = "Input from the cache";
+      description = "The line is the goal: above it is met.";
+      targets = [ (d.prom ''sum(${c.perStep (c.tokens ''${repo}, type="cacheRead"'')}) / sum(${c.perStep (c.tokens ''${repo}, type=~"input|cacheRead|cacheCreation"'')})'' "from the cache") ];
+      unit = "percentunit";
+      max = 1;
+      thresholds = line 0.9;
+      legend = "hidden";
+    }) // c.every "1h")
+    ((trend {
+      title = "Tool calls that failed";
+      description = "The line is the goal.";
+      targets = [ (d.loki ''${count ''${events "tool_result"} | success="false"'' "$__auto"} / ${count (events "tool_result") "$__auto"}'' // { legendFormat = "failed"; }) ];
+      unit = "percentunit";
+      thresholds = line 0.05;
+      legend = "hidden";
+    }) // c.every "1h")
+
+    (d.text {
+      title = "Not on this page";
+      content = ''
+        Elsewhere: the plan's week in [Claude Code](/d/claude-overview), critical alerts in [Alerting](/alerting/list), unused skills in [Skills, hooks and MCP](/d/claude-extensions).
+
+        In the crew's weekly report, because someone has to look: proof in pull requests, backups, workarounds, nothing private made public, public ports.
+      '';
+      h = 6;
     })
   ];
 }
