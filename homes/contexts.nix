@@ -21,6 +21,6 @@
     };
     # Optional: how many vitest runs of this context may go at once; the others
     # wait for their turn (nix/vitest-queue/). Without it there is no queue.
-    vitestSlots = 2;
+    vitestSlots = 3;
   };
 }
