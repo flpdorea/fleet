@@ -30,11 +30,11 @@ You merge only what a builder of your crew handed back to you on an item you now
    bash skills/merge-check/merge-gate.sh --merge [--low-risk] <repo> <pr>:<sha> [<pr>:<sha>...]
    ```
 
-   It re-reads the level, checks, sign-off, threads, files and commits, then merges. List a stack whole, bottom to top. Pass `--low-risk` only when the reviewer's verdict says low-risk for every pull request listed. Never merge any other way.
+   It re-reads the level, checks, sign-off, threads, files and commits, then merges. List a stack whole, bottom to top: with a `signoff` script, only its top needs the sign-off. Pass `--low-risk` only when the reviewer's verdict says low-risk for every pull request listed. Never merge any other way.
 
    - `MERGED`: close the item with the links and say in your chat what you merged.
    - `WAIT`: in the same turn, wait with `gh pr checks <n> --repo <repo> --watch` (at least three minutes when it was just marked ready) and run it again, three times at most. Still `WAIT`: step 5.
    - `UPDATE`: ask the builder, with `--type question`, to update the branch and reply with the new SHAs, then ask for a new verdict. Once per item: a second time, step 5.
    - `UNVERIFIED`: the merge was started. Set the item to Needs you at once, saying that it may have merged something nobody reviewed, with the script's line. Don't merge anything else until the owner answers.
-   - `OWNER`: step 5. If all it says is that the reviewer has not signed a commit it passed, ask the reviewer once to sign it, then run it again.
+   - `OWNER`: step 5. If all it says is that the reviewer has not signed a commit it passed (in a stack, the top), ask the reviewer once to sign it, then run it again.
 5. **Leave it to the owner**: set the item to Needs you, with the links, why you didn't merge and what the reviewer said, then reassign it to the owner (`--to owner`). You no longer hold it, so don't check it again.

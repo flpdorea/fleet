@@ -14,23 +14,34 @@ trap 'rm -rf "$work"' EXIT
 export HOME=$work/home XDG_CACHE_HOME=$work/cache GATE_SLEEP=0 SIGNOFF_MIN_FREE_MB=1 FAKE=$work/fake SECRET_TOKEN=leak
 export GIT_CONFIG_GLOBAL=$work/gitconfig
 crew=$HOME/.config/fleet/crews/o/r
-mkdir -p "$crew" "$FAKE" "$work/bin"
+mkdir -p "$crew" "$FAKE/prs" "$FAKE/compare" "$work/bin"
 git config --global user.name Tester
 git config --global user.email tester@example.com
 git config --global init.defaultBranch main
 
+# One pull request, $FAKE/pr at commit $FAKE/sha, answers for every number, unless
+# $FAKE/prs/<number> exists. $FAKE/compare/<base>...<head> is GitHub's answer
+# for that pair.
 cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
+pair=${2##*/compare/}
+[[ $* =~ (n=|pr\ view\ )([0-9]+) ]] && pr=$FAKE/prs/${BASH_REMATCH[2]}
+[ -e "${pr:-}" ] || pr=$FAKE/pr
 case "$*" in
   "extension list") cat "$FAKE/extensions" && [ ! -e "$FAKE/no-list" ] ;;
-  *stacks*) echo '[]' ;;
-  *compare/main...*) cat "$FAKE/behind" ;;
-  *graphql*StatusContext{state\ context}*) cat "$FAKE/pr" ;;
+  *stacks*) cat "$FAKE/stacks" ;;
+  *compare/*) if [ -e "$FAKE/compare/$pair" ]; then jq -r "$4" "$FAKE/compare/$pair"
+    elif [[ $pair == main...* ]]; then cat "$FAKE/behind"
+    else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
+  *graphql*StatusContext{state\ context}*) cat "$pr" ;;
   *pulls/*/files*) echo '[{"filename":"a.txt"}]' ;;
   "repo clone "*) git clone -q "$FAKE/repo" "$4" ;;
   "signoff "*) [ ! -e "$FAKE/refuse" ] && [ "$GH_REPO" = o/r ] && echo "$*" >>"$FAKE/signed" ;;
   "pr merge "*) touch "$FAKE/merged" ;;
-  "pr view "*) echo "MERGED $(cat "$FAKE/sha")" ;;
+  "stack merge "*) echo "$GH_REPO $*" >"$FAKE/merged" ;;
+  "pr view "*"--json headRefOid "*) jq -r .data.repository.pullRequest.headRefOid "$pr" ;;
+  "pr view "*) if [ "$pr" = "$FAKE/pr" ]; then echo "MERGED $(cat "$FAKE/sha")"
+    else echo "MERGED $(jq -r .data.repository.pullRequest.headRefOid "$pr")"; fi ;;
   "api repos/o/r --jq .default_branch") echo main ;;
   *) echo "fake gh: $*" >&2; exit 1 ;;
 esac
@@ -64,6 +75,7 @@ checks() {
 }
 git init -q "$FAKE/repo"
 echo 0 >"$FAKE/behind"
+echo '[]' >"$FAKE/stacks"
 signoff_extension='gh signoff	basecamp/gh-signoff	v0'
 echo "$signoff_extension" >"$FAKE/extensions"
 echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
@@ -172,6 +184,106 @@ expect 0 OK bash "$gate" o/r "3:$sha"
 expect 0 MERGED bash "$gate" --merge o/r "3:$sha"
 echo '{"merge":"peer-review","signoff":"signoff"}' >"$crew/crew.json"
 expect 1 OWNER bash "$gate" --merge o/r "3:$sha"
+
+# merge-gate.sh on a stack of three, #3 at the bottom and #5 on top.
+s3=$(printf '3%.0s' {1..40}) s4=$(printf '4%.0s' {1..40}) s5=$(printf '5%.0s' {1..40})
+stack=("3:$s3" "4:$s4" "5:$s5")
+green='{"context": "ci", "state": "SUCCESS"}' signed='{"context": "signoff", "state": "SUCCESS"}'
+# layer <number> <sha> <its base> [<check>...]
+layer() {
+  local n=$1 sha=$2 base=$3
+  shift 3
+  pr ci SUCCESS
+  jq --arg sha "$sha" --arg base "$base" --arg head "b$n" --argjson checks "$(jq -sc . <<<"$*")" '.data.repository.pullRequest |= (
+    .headRefOid = $sha | .baseRefName = $base | .headRefName = $head | .commits.nodes[0].commit |= (.oid = $sha
+      | .statusCheckRollup = if $checks == [] then null else {contexts: {totalCount: ($checks | length), nodes: $checks}} end))' "$FAKE/pr" >"$FAKE/prs/$n"
+}
+# contains <base> <head> <the commit where they meet> <behind_by>
+contains() { jq -n --arg meet "$3" --argjson behind "$4" '{status: (if $behind == 0 then "ahead" else "diverged" end), ahead_by: 1, behind_by: $behind, merge_base_commit: {sha: $meet}}' >"$FAKE/compare/$1...$2"; }
+# reset: the top is signed, the layers below have only another green check.
+reset() {
+  rm -f "$FAKE/merged" "$FAKE"/compare/*
+  layer 3 "$s3" main "$green"
+  layer 4 "$s4" b3 "$green"
+  layer 5 "$s5" b4 "$signed"
+  contains "$s3" "$s5" "$s3" 0
+  contains "$s4" "$s5" "$s4" 0
+}
+echo '[{"open": true, "pull_requests": [{"number": 3, "state": "open"}, {"number": 4, "state": "open"}, {"number": 5, "state": "open"}]}]' >"$FAKE/stacks"
+echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
+reset
+expect 0 OK bash "$gate" o/r "${stack[@]}"
+check test ! -e "$FAKE/merged"
+expect 0 "MERGED: 3,4,5" bash "$gate" --merge o/r "${stack[@]}"
+check grep -qx "o/r stack merge 5 --yes --squash" "$FAKE/merged"
+expect 1 "OWNER: list the whole stack" bash "$gate" o/r "${stack[@]:0:2}"
+# The top's sign-off covers lower layers without a check of their own.
+layer 3 "$s3" main
+layer 4 "$s4" b3 '{"status": "COMPLETED", "conclusion": "SKIPPED"}' '{"status": "COMPLETED", "conclusion": "NEUTRAL"}'
+expect 0 "MERGED: 3,4,5" bash "$gate" --merge o/r "${stack[@]}"
+# Not without a sign-off script.
+rm -f "$FAKE/merged"
+echo '{"merge":"all"}' >"$crew/crew.json"
+expect 1 "OWNER: #3: its checks are missing" bash "$gate" --merge o/r "${stack[@]}"
+layer 3 "$s3" main "$green"
+expect 1 "OWNER: #4: no check ran" bash "$gate" --merge o/r "${stack[@]}"
+layer 4 "$s4" b3 "$green"
+rm "$FAKE"/compare/*
+expect 0 OK bash "$gate" o/r "${stack[@]}"
+echo '{"merge":"all","signoff":"signoff"}' >"$crew/crew.json"
+# Only the top's sign-off counts.
+reset
+layer 3 "$s3" main "$signed"
+layer 4 "$s4" b3 "$signed"
+layer 5 "$s5" b4 "$green"
+expect 1 "OWNER: #5: the reviewer has not signed" bash "$gate" --merge o/r "${stack[@]}"
+layer 5 "$s5" b4
+expect 1 "OWNER: #5: the reviewer has not signed" bash "$gate" --merge o/r "${stack[@]}"
+# The top has to contain every layer, not only the one below it.
+reset
+contains "$s3" "$s5" "$sha" 1
+expect 1 "OWNER: #3: the top of the stack, #5, does not contain its commit" bash "$gate" --merge o/r "${stack[@]}"
+reset
+contains "$s4" "$s5" "$s3" 1
+expect 1 "OWNER: #4: the top of the stack, #5, does not contain its commit" bash "$gate" --merge o/r "${stack[@]}"
+# GitHub can't answer, or answers something else.
+reset
+rm "$FAKE/compare/$s3...$s5"
+expect 1 "OWNER: #3: could not check that the top of the stack" bash "$gate" --merge o/r "${stack[@]}"
+echo '{}' >"$FAKE/compare/$s3...$s5"
+expect 1 "OWNER: #3: could not check that the top of the stack" bash "$gate" --merge o/r "${stack[@]}"
+# Only the top must not be behind the default branch.
+reset
+contains main "$s5" "$sha" 2
+expect 5 "UPDATE: #5" bash "$gate" --merge o/r "${stack[@]}"
+reset
+contains main "$s3" "$sha" 2
+expect 0 OK bash "$gate" o/r "${stack[@]}"
+# GitHub's own merge state still counts on every layer.
+jq '.data.repository.pullRequest.mergeStateStatus = "BEHIND"' "$FAKE/prs/3" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/3"
+expect 5 "UPDATE: #3" bash "$gate" --merge o/r "${stack[@]}"
+# So do the checks a lower layer has.
+reset
+layer 4 "$s4" b3 "$green" '{"status": "COMPLETED", "conclusion": "FAILURE"}'
+expect 1 "OWNER: #4: a check failed" bash "$gate" --merge o/r "${stack[@]}"
+layer 4 "$s4" b3 "$green" '{"context": "signoff", "state": "FAILURE"}'
+expect 1 "OWNER: #4: a check failed" bash "$gate" --merge o/r "${stack[@]}"
+layer 4 "$s4" b3 "$green" '{"status": "IN_PROGRESS", "conclusion": null}'
+expect 4 "WAIT: #4" bash "$gate" --merge o/r "${stack[@]}"
+layer 4 "$s4" b3 "$green"
+jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 101' "$FAKE/prs/4" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/4"
+expect 1 "OWNER: #4: its checks are missing or too many to read" bash "$gate" --merge o/r "${stack[@]}"
+jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts = {totalCount: 1, nodes: null}' "$FAKE/prs/4" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/4"
+expect 1 "OWNER: could not verify" bash "$gate" --merge o/r "${stack[@]}"
+check test ! -e "$FAKE/merged"
+# A single pull request needs its own sign-off.
+echo '[]' >"$FAKE/stacks"
+layer 3 "$s3" main "$green"
+expect 1 "OWNER: #3: the reviewer has not signed" bash "$gate" --merge o/r "3:$s3"
+layer 3 "$s3" main
+expect 1 "OWNER: #3: the reviewer has not signed" bash "$gate" --merge o/r "3:$s3"
+check test ! -e "$FAKE/merged"
+rm "$FAKE"/prs/*
 
 # usage.sh: every query is written down, one per line.
 cat >"$work/bin/gcx" <<'GCX'

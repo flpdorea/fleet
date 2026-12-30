@@ -60,8 +60,9 @@ case $level in
   low-risk) $low_risk || owner "the crew merges only low-risk changes, and the reviewer did not call this one low-risk" ;;
   *) owner "the merge level is '${level:-missing}'" ;;
 esac
-# A plan that names a sign-off script wants the reviewer's sign-off on every
-# commit (its signoff skill).
+# A plan that names a sign-off script wants the reviewer's sign-off (its signoff
+# skill) on the last commit listed. In a stack, which merges whole, that covers
+# the layers below, so they may have no checks. Those they have still count.
 signoff=$(jq -r 'if (.signoff // "") != "" then "yes" else "no" end' <<<"$plan")
 
 # A stack merges whole or not at all.
@@ -83,9 +84,17 @@ query='query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:
     commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){totalCount nodes{
       ... on CheckRun{status conclusion} ... on StatusContext{state context}}}}}}}}}}'
 
+last=${!#}
+top=${last%%:*} top_sha=${last#*:}
 base=
 for arg in "$@"; do
   n=${arg%%:*} sha=${arg#*:}
+  # What shows that its checks passed: its own, a sign-off too, or the top's.
+  proof=checks
+  if [ "$signoff" = yes ]; then
+    proof=top
+    [ "$n" != "$top" ] || proof=signoff
+  fi
   # GitHub works out the merge state on demand: UNKNOWN means ask again.
   for try in 1 2 3 4 5; do
     data=$(gh api graphql -f owner="${repo%%/*}" -f name="${repo#*/}" -F n="$n" -f query="$query" | jq -ce '.data.repository | select(.pullRequest)')
@@ -94,9 +103,9 @@ for arg in "$@"; do
   done
   default=$(jq -r .defaultBranchRef.name <<<"$data")
   method=$(jq -r '.viewerDefaultMergeMethod | ascii_downcase' <<<"$data")
-  reason=$(jq -r --arg sha "$sha" --arg base "${base:-$default}" --arg signoff "$signoff" '
+  reason=$(jq -r --arg sha "$sha" --arg base "${base:-$default}" --arg proof "$proof" '
     .mergeQueue as $queue | .pullRequest as $p
-    | ($p.commits.nodes[0].commit) as $c | ($c.statusCheckRollup.contexts) as $checks
+    | ($p.commits.nodes[0].commit) as $c | ($c.statusCheckRollup.contexts) as $checks | (if $checks == null then [] else $checks.nodes end) as $nodes
     | if $queue != null then "the branch has a merge queue"
       elif $p.state != "OPEN" then "it is \($p.state)"
       elif $p.isDraft then "it is a draft"
@@ -107,12 +116,12 @@ for arg in "$@"; do
       elif ($p.reviewDecision // "APPROVED") != "APPROVED" then "its review decision is \($p.reviewDecision)"
       elif $p.reviewThreads.totalCount > 100 or any($p.reviewThreads.nodes[]; .isResolved | not) then "it has open review threads"
       elif any($p.timelineItems.nodes[]; (.createdAt | fromdate) > now - 180) then "WAIT it was marked ready under three minutes ago, so checks may still start"
-      elif $signoff == "yes" and $checks == null then "the reviewer has not signed it off"
-      elif $checks == null or $checks.totalCount > 100 then "its checks are missing or too many to read"
-      elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["SUCCESS","SKIPPED","NEUTRAL","PENDING","EXPECTED"] | index($r) | not) then "a check failed"
-      elif any($checks.nodes[]; (.conclusion // .state // "PENDING") as $r | ["PENDING","EXPECTED"] | index($r)) then "WAIT checks are still running"
-      elif all($checks.nodes[]; (.conclusion // .state) != "SUCCESS") then "no check ran"
-      elif $signoff == "yes" and all($checks.nodes[]; (.context // "" | ascii_downcase) != "signoff" or .state != "SUCCESS") then "the reviewer has not signed it off"
+      elif $proof == "signoff" and $checks == null then "the reviewer has not signed it off"
+      elif ($proof != "top" and $checks == null) or $checks.totalCount > 100 then "its checks are missing or too many to read"
+      elif any($nodes[]; (.conclusion // .state // "PENDING") as $r | ["SUCCESS","SKIPPED","NEUTRAL","PENDING","EXPECTED"] | index($r) | not) then "a check failed"
+      elif any($nodes[]; (.conclusion // .state // "PENDING") as $r | ["PENDING","EXPECTED"] | index($r)) then "WAIT checks are still running"
+      elif $proof != "top" and all($nodes[]; (.conclusion // .state) != "SUCCESS") then "no check ran"
+      elif $proof == "signoff" and all($nodes[]; (.context // "" | ascii_downcase) != "signoff" or .state != "SUCCESS") then "the reviewer has not signed it off"
       elif $p.mergeStateStatus == "UNKNOWN" then "WAIT GitHub has not worked out its merge state"
       elif $p.mergeStateStatus == "BEHIND" then "UPDATE its branch is behind \($p.baseRefName)"
       elif $p.mergeStateStatus != "CLEAN" then "GitHub calls its merge state \($p.mergeStateStatus)"
@@ -124,9 +133,14 @@ for arg in "$@"; do
     *) owner "#$n: ${reason:-could not check it}" ;;
   esac
 
-  # The sign-off ran on the commit alone, so it only holds while the commit
-  # contains everything on the default branch.
-  if [ "$signoff" = yes ]; then
+  # The sign-off ran on the top commit alone, so it only holds while that commit
+  # contains everything on the default branch, and only covers the layers whose
+  # reviewed commit it contains: then that commit is where the two meet.
+  if [ "$proof" = top ]; then
+    meet=$(gh api "repos/$repo/compare/$sha...$top_sha" --jq .merge_base_commit.sha) && [[ $meet =~ ^[0-9a-f]{40}$ ]] ||
+      owner "#$n: could not check that the top of the stack, #$top, contains its commit"
+    [ "$meet" = "$sha" ] || owner "#$n: the top of the stack, #$top, does not contain its commit, so the sign-off does not cover it"
+  elif [ "$proof" = signoff ]; then
     behind=$(gh api "repos/$repo/compare/$default...$sha" --jq .behind_by)
     [ "$behind" = 0 ] || { echo "UPDATE: #$n: its branch is $behind commits behind $default, so its sign-off no longer holds"; exit 5; }
   fi
@@ -154,7 +168,6 @@ else
     head=$(gh pr view "${arg%%:*}" --repo "$repo" --json headRefOid -q .headRefOid)
     [ "$head" = "${arg#*:}" ] || owner "#${arg%%:*}: its commit is not the one reviewed"
   done
-  top=${numbers[-1]}
   GH_REPO=$repo gh stack merge "$top" --yes "--$method" || failed=true
 fi
 # From here on something may have merged, even if the command failed: only
