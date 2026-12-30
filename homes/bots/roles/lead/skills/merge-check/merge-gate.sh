@@ -105,7 +105,7 @@ for arg in "$@"; do
   method=$(jq -r '.viewerDefaultMergeMethod | ascii_downcase' <<<"$data")
   reason=$(jq -r --arg sha "$sha" --arg base "${base:-$default}" --arg proof "$proof" '
     .mergeQueue as $queue | .pullRequest as $p
-    | ($p.commits.nodes[0].commit) as $c | ($c.statusCheckRollup.contexts) as $checks | (if $checks == null then [] else $checks.nodes end) as $nodes
+    | ($p.commits.nodes[0].commit) as $c | ($c.statusCheckRollup.contexts) as $checks | ($checks.nodes // []) as $nodes
     | if $queue != null then "the branch has a merge queue"
       elif $p.state != "OPEN" then "it is \($p.state)"
       elif $p.isDraft then "it is a draft"
@@ -117,7 +117,7 @@ for arg in "$@"; do
       elif $p.reviewThreads.totalCount > 100 or any($p.reviewThreads.nodes[]; .isResolved | not) then "it has open review threads"
       elif any($p.timelineItems.nodes[]; (.createdAt | fromdate) > now - 180) then "WAIT it was marked ready under three minutes ago, so checks may still start"
       elif $proof == "signoff" and $checks == null then "the reviewer has not signed it off"
-      elif ($proof != "top" and $checks == null) or $checks.totalCount > 100 then "its checks are missing or too many to read"
+      elif ($proof != "top" and $checks == null) or $checks.totalCount > 100 or ($proof == "top" and ($checks.totalCount // 0) != ($nodes | length)) then "its checks are missing or too many to read"
       elif any($nodes[]; (.conclusion // .state // "PENDING") as $r | ["SUCCESS","SKIPPED","NEUTRAL","PENDING","EXPECTED"] | index($r) | not) then "a check failed"
       elif any($nodes[]; (.conclusion // .state // "PENDING") as $r | ["PENDING","EXPECTED"] | index($r)) then "WAIT checks are still running"
       elif $proof != "top" and all($nodes[]; (.conclusion // .state) != "SUCCESS") then "no check ran"

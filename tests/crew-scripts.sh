@@ -200,6 +200,8 @@ layer() {
 }
 # contains <base> <head> <the commit where they meet> <behind_by>
 contains() { jq -n --arg meet "$3" --argjson behind "$4" '{status: (if $behind == 0 then "ahead" else "diverged" end), ahead_by: 1, behind_by: $behind, merge_base_commit: {sha: $meet}}' >"$FAKE/compare/$1...$2"; }
+# with <number> <jq edit>: changes what GitHub says about a pull request.
+with() { jq ".data.repository.pullRequest |= ($2)" "$FAKE/prs/$1" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/$1"; }
 # reset: the top is signed, the layers below have only another green check.
 reset() {
   rm -f "$FAKE/merged" "$FAKE"/compare/*
@@ -260,7 +262,7 @@ reset
 contains main "$s3" "$sha" 2
 expect 0 OK bash "$gate" o/r "${stack[@]}"
 # GitHub's own merge state still counts on every layer.
-jq '.data.repository.pullRequest.mergeStateStatus = "BEHIND"' "$FAKE/prs/3" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/3"
+with 3 '.mergeStateStatus = "BEHIND"'
 expect 5 "UPDATE: #3" bash "$gate" --merge o/r "${stack[@]}"
 # So do the checks a lower layer has.
 reset
@@ -271,10 +273,36 @@ expect 1 "OWNER: #4: a check failed" bash "$gate" --merge o/r "${stack[@]}"
 layer 4 "$s4" b3 "$green" '{"status": "IN_PROGRESS", "conclusion": null}'
 expect 4 "WAIT: #4" bash "$gate" --merge o/r "${stack[@]}"
 layer 4 "$s4" b3 "$green"
-jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 101' "$FAKE/prs/4" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/4"
-expect 1 "OWNER: #4: its checks are missing or too many to read" bash "$gate" --merge o/r "${stack[@]}"
-jq '.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts = {totalCount: 1, nodes: null}' "$FAKE/prs/4" >"$FAKE/pr2" && mv "$FAKE/pr2" "$FAKE/prs/4"
-expect 1 "OWNER: could not verify" bash "$gate" --merge o/r "${stack[@]}"
+# A list of checks that is not all there: too long, cut short or missing.
+for contexts in '.totalCount = 101' '.totalCount = 2' '.nodes = []' '.nodes = null'; do
+  layer 4 "$s4" b3 "$green"
+  with 4 ".commits.nodes[0].commit.statusCheckRollup.contexts |= ($contexts)"
+  expect 1 "OWNER: #4: its checks are missing or too many to read" bash "$gate" --merge o/r "${stack[@]}"
+done
+reset
+with 5 '.commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 101'
+expect 1 "OWNER: #5: its checks are missing or too many to read" bash "$gate" --merge o/r "${stack[@]}"
+# What has nothing to do with checks is asked of every layer.
+while IFS='|' read -r edit why; do
+  reset
+  with 4 "$edit"
+  expect 1 "OWNER: #4: $why" bash "$gate" --merge o/r "${stack[@]}"
+done <<'EDITS'
+.state = "CLOSED"|it is CLOSED
+.isDraft = true|it is a draft
+.isCrossRepository = true|it comes from a fork
+.baseRefName = "main"|it targets main, not b3
+.headRefOid = "moved"|its commit is not the one reviewed
+.autoMergeRequest = {}|auto-merge is on
+.reviewDecision = "CHANGES_REQUESTED"|its review decision is
+.reviewThreads.nodes = [{"isResolved": false}]|it has open review threads
+.mergeStateStatus = "BLOCKED"|GitHub calls its merge state BLOCKED
+.changedFiles = 2|could not list every file
+EDITS
+# With --merge the script compares the commits twice, so check the first alone.
+reset
+with 4 '.headRefOid = "moved"'
+expect 1 "OWNER: #4: its commit is not the one reviewed" bash "$gate" o/r "${stack[@]}"
 check test ! -e "$FAKE/merged"
 # A single pull request needs its own sign-off.
 echo '[]' >"$FAKE/stacks"

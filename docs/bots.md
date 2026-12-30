@@ -156,7 +156,7 @@ A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in c
 
 fleet installs the hook through `homes/claude-settings.json` and the extension through `fleet-setup-<ctx>`. Installing them changes nothing for a project without a crew.
 
-The hook reads the text of a command, so it stops mistakes, not an agent set on getting around it, and it covers Claude Code only. For a real lock, run `gh signoff install` in the project: it adds a ruleset that requires the status. GitHub offers rulesets on private repositories only on paid plans, and repository admins, so your bots too, can bypass it. GitHub applies the rules of the default branch to [every layer of a stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so with that ruleset a stack should need every layer signed again.
+The hook reads the text of a command, so it stops mistakes, not an agent set on getting around it, and it covers Claude Code only. For a real lock, run `gh signoff install` in the project: it adds a ruleset that requires the status. GitHub offers rulesets on private repositories only on paid plans, and repository admins, so your bots too, can bypass it. GitHub applies the rules of the default branch to [every layer of a stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so with that ruleset every layer of a stack should still need a sign-off, or the merge goes to you.
 
 ### What the rules can't do
 
