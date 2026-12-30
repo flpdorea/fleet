@@ -132,15 +132,17 @@ Projects need different amounts of review, so each crew plan sets `merge`:
 
 Always yours to merge: changes to `.orca/` (Orca's own project settings), agent instructions and hooks, CI workflows, secrets, access or repository settings; changes that make checks prove less; and merges that publish by themselves. Where a merge deploys by itself, the level covers that deploy too, so choose `all` only where a bad deploy is cheap.
 
-Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, run `fleet crew set <crew> --merge <level>`: the merge script reads it again at every merge.
+Whatever the level, the lead merges only what a builder handed back to it, after the reviewer passes that exact commit. A script (`roles/lead/skills/merge-check/merge-gate.sh`) then re-reads the level, checks, review threads and changed files from GitHub and merges. A stack merges whole; `gh stack merge` cannot pin commits, so the script compares them right before and after. Every layer needs checks of its own, unless the crew plan names a [sign-off](#sign-off) script: a workflow limited to pull requests into the default branch leaves the upper ones without any, and the stack goes to you. A missing level means `peer-review`. A crew without a lead or a reviewer merges nothing. To change a level, run `fleet crew set <crew> --merge <level>`: the merge script reads it again at every merge.
 
 ### Sign-off
 
 Off unless a crew plan asks for it, and meant for a project whose checks can't run on GitHub Actions. `signoff` in the crew plan names a check script in the crew's folder ([format](../homes/bots/README.md#sign-off-script)). It adds to GitHub's checks and doesn't replace them: a check that fails, even because the account can't run it, still blocks the merge, so first stop such workflows from starting on pull requests. Then:
 
 1. The builder hands back a pull request, and the lead asks the reviewer for a verdict.
-2. The reviewer reviews the commit. If it passes, its `signoff` skill runs the script on a clean copy of that commit on this machine and posts a `signoff` status on GitHub with [gh-signoff](https://github.com/basecamp/gh-signoff), green or red.
+2. The reviewer reviews the commit. If it passes, its `signoff` skill runs the script on a clean copy of that commit, in a stack only the top one, on this machine and posts a `signoff` status on GitHub with [gh-signoff](https://github.com/basecamp/gh-signoff), green or red.
 3. The lead's merge script refuses a commit without a green one, and one that no longer contains the latest default branch, since the checks ran on the commit alone.
+
+A stack merges whole, so it needs one sign-off, on its top commit, which must contain the reviewed commit of every layer below. Those layers may have no checks, but one that failed or still runs stops the merge. The cost: nobody notices a lower layer that only works together with the ones above it. The reviewer still reads every layer.
 
 A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in crews, with or without sign-off. It knows a crew's bot by the crew file its `SOUL.md` names:
 
@@ -154,7 +156,7 @@ A Claude Code hook, `fleet-crew-guard` (`nix/crew-guard.sh`), backs this up in c
 
 fleet installs the hook through `homes/claude-settings.json` and the extension through `fleet-setup-<ctx>`. Installing them changes nothing for a project without a crew.
 
-The hook reads the text of a command, so it stops mistakes, not an agent set on getting around it, and it covers Claude Code only. For a real lock, run `gh signoff install` in the project: it adds a ruleset that requires the status. GitHub offers rulesets on private repositories only on paid plans, and repository admins, so your bots too, can bypass it.
+The hook reads the text of a command, so it stops mistakes, not an agent set on getting around it, and it covers Claude Code only. For a real lock, run `gh signoff install` in the project: it adds a ruleset that requires the status. GitHub offers rulesets on private repositories only on paid plans, and repository admins, so your bots too, can bypass it. GitHub applies the rules of the default branch to [every layer of a stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so with that ruleset every layer of a stack should still need a sign-off, or the merge goes to you.
 
 ### What the rules can't do
 
